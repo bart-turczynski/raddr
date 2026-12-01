@@ -120,7 +120,8 @@ would inherit it.
   `rocker/r-ver:4.1.3` with no apt step, and that image has no curl binary:
   every R curl since 7.0.0 wants libcurl >= 7.73, focal has 7.68, and curl's
   configure then fetches a static libcurl with that binary or fails.
-  rcmdcheck, oysteR and rosv all need curl. `x-floor` (on `.t2-job`) keeps
+  rcmdcheck, rosv and the OSS Index audit's client all need curl. `x-floor`
+  (on `.t2-job`) keeps
   the former `deep-check:floor` install (the 2026-04-21 p3m snapshot, the
   apt line, every Suggests package, the vctrs assert) and runs
   `R CMD check --as-cran` with incoming off; `.gitlab-ci.yml` has the
@@ -150,10 +151,10 @@ would inherit it.
   `t2-check-release`, `t2-check-oldrel`, `t2-check-devel`, `t2-locale` and
   `t3-manual` it finds `OSSINDEX_USER` and `OSSINDEX_TOKEN` (project
   variables reach every job they are not scoped away from) and calls OSS
-  Index, and `test-osv.R` calls osv.dev. An OSS Index outage, an HTTP 429,
-  a new advisory, or the shutdown of the endpoint oysteR 0.1.4 calls
-  (2026-12-31) turns all of them red, and on a `v*` tag that blocks
-  `pages`. Scoping the credentials to the audit job is a fleet follow-up
+  Index (Sonatype Guide's compatibility endpoint, through
+  `helper-guide.R`'s client since SEOR-xrxmvpnd), and `test-osv.R` calls
+  osv.dev. A Guide outage, an HTTP 429 or a new advisory turns all of them
+  red, and on a `v*` tag that blocks `pages`. Scoping the credentials to the audit job is a fleet follow-up
   (seor SEOR-yrsmlrvp).
 - **T1 drops `test-security.R`'s two offline tests.** `exclude_tests` drops
   the whole file, so the allow-list well-formedness test and the validator's

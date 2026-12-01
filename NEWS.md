@@ -1,7 +1,7 @@
 # raddr 0.1.2.9000
 
 * raddr now requires R >= 4.1.0, up from 4.0.0 (`SEOR-lavybtkr`).
-* `oysteR` and `rosv` are new in `Suggests` (`SEOR-fftbjnpl`).
+* `curl`, `jsonlite` and `rosv` are new in `Suggests` (`SEOR-fftbjnpl`).
 * `addr_registry_outdated()`'s help says what `TRUE` means; with the current snapshot it turns `TRUE` on 2026-10-10 (`RADD-poetjkbw`).
 * `addr_global_reachability()`'s help lists all four blocks that answer `NA`, 6to4 and Teredo included.
 * The documentation site moved to <https://bart-turczynski.gitlab.io/raddr/> (`SEOR-hcmtspmv`).
