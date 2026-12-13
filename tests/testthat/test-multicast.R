@@ -1,7 +1,7 @@
 # IPv6 multicast structure: RFC 4291 section 2.7, with the scope names of
 # RFC 7346 section 2. Expected values below are written from the RFC text.
 
-# One address per scope the registry question cannot tell apart: interface-local,
+# One address per scope that classification cannot tell apart: interface-local,
 # link-local, site-local, organization-local and global.
 scoped <- c("ff01::1", "ff02::1", "ff05::1", "ff08::1", "ff0e::1")
 

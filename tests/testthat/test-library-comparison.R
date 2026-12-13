@@ -51,6 +51,29 @@ test_that("raddr matches its recorded library-comparison IANA classification", {
     iana$raddr_iana_globally_reachable
   )
   expect_equal(fmt_lgl(gr), iana$raddr_global_reachability)
+
+  fmt_na <- function(x) ifelse(is.na(x), "NA", as.character(x))
+  mc <- addr_multicast(ra)
+  expect_equal(fmt_na(mc$scope), iana$raddr_multicast_scope)
+  expect_equal(fmt_na(mc$scope_name), iana$raddr_multicast_scope_name)
+  expect_equal(fmt_na(mc$flags), iana$raddr_multicast_flags)
+})
+
+test_that("the library-comparison suite covers five multicast scopes", {
+  iana <- utils::read.csv(
+    test_path("fixtures", "library-comparison", "classify-iana.csv"),
+    colClasses = "character",
+    na.strings = character(),
+    check.names = FALSE
+  )
+  scoped <- iana[iana$raddr_multicast_scope != "NA", ]
+
+  # Written from RFC 7346 section 2, not read back from raddr.
+  expect_equal(
+    scoped$address, c("ff01::1", "ff02::1", "ff05::1", "ff08::1", "ff0e::1")
+  )
+  expect_equal(scoped$raddr_multicast_scope, c("1", "2", "5", "8", "14"))
+  expect_equal(scoped$raddr_multicast_flags, rep("0", 5L))
 })
 
 test_that("library-comparison version manifest records current registry hash", {

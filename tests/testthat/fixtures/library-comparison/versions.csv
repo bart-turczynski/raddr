@@ -14,5 +14,5 @@
 "glibc","ldd (Ubuntu GLIBC 2.39-0ubuntu8.7) 2.39"
 "parse_corpus_rows","2063"
 "parse_corpus_sha256","ead4b1299bb95c4c4b9975a72461a8eb2ed84199c0a88033cbc46ea7dadf0286"
-"classify_corpus_rows","55"
-"classify_corpus_sha256","de2c8ab21cecc6cc71e3af6b8f1b65c966d7e01d6d5fcc7dcb2353335ed52e2c"
+"classify_corpus_rows","57"
+"classify_corpus_sha256","a5ed663fb14af4431342ca17690d37c30098a514c999756f09e2bbf9215ff350"

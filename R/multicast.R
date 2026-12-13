@@ -1,9 +1,9 @@
 # The IPv6 multicast scope and flags fields. See docs/architecture.md section
 # 5.3.1, which reserved the word `scope` for exactly this.
 #
-# These are read from the address and not from a registry, so they are not fields
-# of `raddr_class`: that record holds no address, and the column nearest to scope
-# is `category`, which answers `multicast` for all of `ff00::/8`.
+# Both are read from the address and not from a registry, so `raddr_class` does
+# not carry them: that record holds no address, and its nearest column is
+# `category`, which answers `multicast` for all of `ff00::/8`.
 
 # RFC 4291 section 2.7: bits 0-7 are all ones, bits 8-11 are `flgs` and bits
 # 12-15 are `scop`, bit 0 being the most significant.
