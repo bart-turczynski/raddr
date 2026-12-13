@@ -80,6 +80,17 @@ TEMPLATES = [
     "ff01::1%{lo}",
     "ff05::1%{lo}",
     "ff12::1%{lo}",
+    # glibc takes a name on ff01:: and musl does not, so the multicast test is
+    # on the scope nibble: does the flags nibble matter, and does any other
+    # scope pass?
+    "ff11::1%{lo}",
+    "ff31::1%{lo}",
+    "ff32::1%{lo}",
+    "fff1::1%{lo}",
+    "fff2::1%{lo}",
+    "ff00::1%{lo}",
+    "ff03::1%{lo}",
+    "ff0e::1%{lo}",
     "fec0::1%{lo}",
     "febf::1%{lo}",
     "fe7f::1%{lo}",
