@@ -32,12 +32,12 @@ bundled registries' CSV and XML files from iana.org and compares them with
 
 | Reason | Meaning | What to do |
 | --- | --- | --- |
-| `CHANGED` | The parsed table or the editorial date differs. `[registry]` lines can change what raddr answers; `[text]` lines are citations and notes | Review the lines, then run `data-raw/build-registry.R` |
+| `CHANGED` | The parsed table or the editorial date differs. `[registry]` lines can change a classification or a policy value; `[text]` lines are citations, notes and footnote markers; a `[date]` line is the editorial date | Review the lines, then run `data-raw/build-registry.R` |
 | `DATE UNREADABLE` | The XML arrived without a date `xml_last_updated()` can read | Fix the lookup in `data-raw/registry-tools.R` |
 | `FETCH FAILED` | A file did not arrive after three tries. It says nothing about the registry | Run the script by hand; if it fails again, check the URL |
 
 It runs on the weekly schedule only, never in a `RELEASE=1` or `v*` tag
-pipeline, so run the script by hand before a release. It sits in the `report`
+pipeline; *Before a CRAN release* has the manual run. It sits in the `report`
 stage with `needs: []`, so a red run skips neither `coverage` nor the audits.
 
 ## Before a CRAN release
@@ -52,6 +52,8 @@ stage with `needs: []`, so a red run skips neither `coverage` nor the audits.
 3. The R-hub amd64 run, win-builder and the dependency-floor re-measurement,
    as `docs/verification-gates.md` gives them (*Linux amd64 is checked at
    release*, *Dependency floors are re-measured at release*).
+4. Run `Rscript data-raw/check-registry-upstream.R` on the Mac: an edit at
+   IANA since the last weekly run shows up here and nowhere else.
 
 ## The hook, once per clone
 

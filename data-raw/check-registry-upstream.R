@@ -36,9 +36,11 @@ undated <- "DATE UNREADABLE"
 unfetched <- "FETCH FAILED"
 
 # The columns that hold citations and prose. A difference in any other column,
-# or a block added or removed, can change what raddr answers about an address.
-# A difference in these alone cannot, which is what happened on 2026-12-13: all
-# 51 `rfc` values changed form and no classification moved.
+# or a block added or removed, can change a classification or a policy value. A
+# difference in these alone cannot, which is what happened on 2026-12-13: all 51
+# `rfc` values changed form and no classification moved. It is still worth
+# reading: addr_classify() returns `rfc` and `footnotes`, and a new footnote
+# marker is a new caveat.
 text_columns <- c("rfc", "notes", "footnotes")
 
 # Derived from `block`, so a difference there would be reported twice.
@@ -50,31 +52,47 @@ problem <- function(reason, source, detail) {
 
 # --- fetching ---------------------------------------------------------------
 
+# What the first lines of each kind of file must hold. Loose on purpose: a
+# renamed column or root element has to get past this and be reported as what it
+# is, and only a body that is not the file at all is stopped here.
+file_shape <- c(csv = ",", xml = "<[?]xml|<registry")
+
 # Returns NULL when the file arrived, else why it did not. Any warning counts
 # as a failure: download.file() reports a short read with a warning alone.
 #
-# A web page in place of the file counts too. IANA has served an HTML error body
-# under a .csv name (see `sources`), and read as a registry it would be reported
-# as a changed table.
+# An error page in place of the file counts too, HTML or plain text. IANA has
+# served one under a .csv name (see `sources`), and read as a registry it would
+# be reported as a changed table.
 fetch_once <- function(url, dest) {
-  failure <- tryCatch(
+  tryCatch(
     {
       status <- utils::download.file(url, dest, mode = "wb", quiet = TRUE)
-      if (status != 0L) paste("download.file() returned", status)
+      if (status != 0L) {
+        paste("download.file() returned", status)
+      } else {
+        not_the_file(dest)
+      }
     },
     warning = conditionMessage,
     error = conditionMessage
   )
-  if (!is.null(failure)) {
-    return(failure)
-  }
-  if (!file.exists(dest) || file.size(dest) == 0) {
+}
+
+not_the_file <- function(path) {
+  if (!file.exists(path) || file.size(path) == 0) {
     return("the server sent an empty file")
   }
-  start <- readLines(dest, n = 5L, warn = FALSE)
+  start <- readLines(path, n = 5L, warn = FALSE)
   html <- "<!doctype html|<html"
   if (any(grepl(html, start, ignore.case = TRUE, useBytes = TRUE))) {
     return("the server sent a web page, not the file")
+  }
+  kind <- tools::file_ext(path)
+  if (!any(grepl(file_shape[[kind]], start, useBytes = TRUE))) {
+    return(paste(
+      "the server sent something other than the file, starting",
+      show_value(substr(iconv(start[1L], "UTF-8", "ASCII", "?"), 1L, 60L))
+    ))
   }
   NULL
 }
@@ -184,15 +202,23 @@ check_table <- function(key, src, bundled, waits) {
 }
 
 # xml_last_updated() gives its reason as a warning. This returns the date with
-# that reason beside it, for the report.
+# that reason beside it, for the report. Bytes it cannot read at all, such as
+# invalid UTF-8, are an error there and one more unreadable date here: one bad
+# file must not stop the other sources from being checked.
 read_date <- function(path, label = path) {
   seen <- new.env(parent = emptyenv())
   seen$why <- character()
-  date <- withCallingHandlers(
-    xml_last_updated(path, label),
-    warning = function(w) {
-      seen$why <- c(seen$why, conditionMessage(w))
-      invokeRestart("muffleWarning")
+  date <- tryCatch(
+    withCallingHandlers(
+      xml_last_updated(path, label),
+      warning = function(w) {
+        seen$why <- c(seen$why, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    ),
+    error = function(e) {
+      seen$why <- paste0("cannot read ", label, ": ", conditionMessage(e))
+      NA_character_
     }
   )
   list(date = date, why = seen$why)
@@ -261,7 +287,7 @@ report <- function(problems) {
   if (changed %in% reasons_in(problems)) {
     cat(
       if (any(startsWith(details, "[registry]"))) {
-        "A [registry] difference can change what raddr answers.\n"
+        "A [registry] difference can change a classification or policy value.\n"
       } else {
         "Only citations, notes or dates differ in what could be compared.\n"
       }
@@ -456,6 +482,24 @@ upstream_cases <- function() {
       writeLines(c("<!DOCTYPE html>", "<html>"), served_path(s$v4$url))
       s
     }, unfetched, "a web page"),
+    list("a text error in place of a CSV", function(s) {
+      writeLines("Access denied", served_path(s$v4$url))
+      s
+    }, unfetched, "\"Access denied\""),
+    list("a text error in place of an XML", function(s) {
+      writeLines("Access denied", served_path(s$v4$xml))
+      s
+    }, unfetched, "\"Access denied\""),
+    list("a damaged compressed CSV", function(s) {
+      damaged <- as.raw(c(0x1f, 0x8b, 0x08, rep(0x00, 7), 0xff, 0xff, 0xff))
+      writeBin(damaged, served_path(s$v4$url))
+      s
+    }, unfetched, "v4.csv"),
+    list("invalid UTF-8 in an XML, a change elsewhere", function(s) {
+      cat("\xff", file = served_path(s$v4$xml), append = TRUE)
+      edit(s$v6$url, "[RFC 3056]", "[RFC 9999]")
+      s
+    }, c(changed, undated), "[text] 2002::/16 `rfc`"),
     list("all three at once", function(s) {
       edit(s$v4$url, "[RFC 1918]", "[RFC 9999]")
       edit(s$v4$xml, "<updated>", "<revised>")
