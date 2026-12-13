@@ -948,6 +948,27 @@ test_that("6to4 requires a global unicast V4ADDR, and Teredo its client", {
                    character())
 })
 
+test_that("an embedded multicast address draws each mechanism's MUST code", {
+  # RFC 3056 section 9 names multicast among the V4ADDRs that are not global
+  # unicast, and the other two rules share the antecedent. The rules fire on an
+  # affirmative FALSE, so an NA here would silence all three without an error.
+  # 224.0.0.1 in each wrapper; Teredo stores its client complemented.
+  multicast <- c(
+    nat64_wk_embedded_not_global = "64:ff9b::e000:1",
+    sixtofour_embedded_not_global = "2002:e000:1::",
+    teredo_client_not_global = "2001:0:4136:e378:8000:63bf:1fff:fffe"
+  )
+  for (code in names(multicast)) {
+    expect_identical(codes_of(multicast[[code]])[[1L]], code, info = code)
+  }
+
+  # Both ends of 224.0.0.0/4, and the unicast /8 below it, which draws nothing.
+  expect_identical(
+    codes_of("2002:efff:ffff::")[[1L]], "sixtofour_embedded_not_global"
+  )
+  expect_identical(codes_of("2002:dfff:ffff::")[[1L]], character())
+})
+
 test_that("IANA's declined policy stays declined, and fires no MUST", {
   # 192.88.99.0/24 is the ONE IPv4 block where "is this global" has no answer:
   # IANA withdrew it and published no policy column at all. Its 6to4 image is
@@ -1139,6 +1160,18 @@ test_that("every IPv4 /8 gets an answer from one layer or the other", {
   expect_length(got, 256L)
   expect_false(anyNA(got))
   expect_identical(sum(got), 220L)
+})
+
+test_that("the space around the multicast blocks answers TRUE or FALSE", {
+  # 223/8 is the last unicast /8 and 240/4 is reserved. `fec0::/10` and
+  # `4000::/3` are unallocated: IANA delegates no unicast space outside
+  # 2000::/3, so FALSE is an answer there rather than a reading of silence.
+  expect_identical(
+    addr_global_reachability(addr_pton(c(
+      "223.255.255.255", "240.0.0.1", "fec0::1", "4000::1"
+    ))),
+    c(TRUE, FALSE, FALSE, FALSE)
+  )
 })
 
 test_that("the accessor takes an address, a classification or an embedding", {
