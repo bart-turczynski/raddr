@@ -474,7 +474,7 @@ copyrights <- paste(
     "It is a sha256 over a canonical manifest of the four source keys and",
     "their per-file checksums, in the order listed above. It says which bytes",
     "are installed; it does not say whether they are current, which is what",
-    "the two `Updated` dates are for.",
+    "the `Updated` dates are for.",
     "",
     "IANA registry data is dedicated to the public domain under CC0 1.0",
     "Universal <https://creativecommons.org/publicdomain/zero/1.0/>. The",

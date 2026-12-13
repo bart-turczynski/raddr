@@ -4,6 +4,14 @@ output: github_document
 
 <!-- README.md is generated from README.Rmd. Please edit that file. -->
 
+```{r setup, include = FALSE}
+# The trailing-whitespace hook would strip the "#> " lines the knit writes, and
+# the README drift gate would then fail.
+knitr::knit_hooks$set(
+  document = function(x) gsub("[ \t]+(?=\n|$)", "", x, perl = TRUE)
+)
+```
+
 # raddr <img src="man/figures/logo.png" align="right" height="139" alt="hex logo, white on black" />
 
 <!-- badges: start -->
@@ -60,30 +68,15 @@ and no system libraries. It performs no network access and depends only on
 
 ## Example
 
-```r
+```{r example, collapse = TRUE, comment = "#>"}
 library(raddr)
 
 addr_parse("0177.0.0.1")
-#> <raddr_parse[1]>
-#> [1] 127.0.0.1
-#> Status: divergent 1
-#>
-#> [1] "0177.0.0.1"
-#>   strict  <rejected: leading_zero>
-#>   whatwg  127.0.0.1
-#>   pton    177.0.0.1
-#>   aton    127.0.0.1
 
 # The browser reading reaches loopback; the inet_pton reading reaches a
 # routable address.
 addr_classify(addr_whatwg("0177.0.0.1"))
-#> <raddr_class[1]>
-#> [1] loopback 127.0.0.0/8
-#> Registry: special-purpose 2025-10-09
 addr_classify(addr_pton("0177.0.0.1"))
-#> <raddr_class[1]>
-#> [1] global 177.0.0.0/8
-#> Registry: address space 2025-10-10
 ```
 
 ## Learn more

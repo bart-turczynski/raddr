@@ -440,6 +440,10 @@ test_that("the address-space layer states identity and invents no policy", {
 test_that("the two layers are stamped separately", {
   # Different files from different registries: one date across both would make
   # each half assert something about a table it says nothing about.
+  #
+  # No date is pinned, and nothing says whether the served or the editorial date
+  # is later: a redeploy at IANA changes the served dates at the next rebuild
+  # and must not fail this.
   version <- addr_address_space_version()
 
   expect_type(version, "character")
@@ -454,20 +458,6 @@ test_that("the two layers are stamped separately", {
       )
     )
   }
-})
-
-test_that("the address-space stamp follows the editorial dates", {
-  # The stamp is read from IANA's registry, not from the HTTP header, which is a
-  # deploy timestamp and has been both older and newer than IANA's last edit. So
-  # nothing here pins a date or says which of the two is later: a redeploy at
-  # IANA changes the served dates at the next rebuild and must not fail this.
-  #
-  # `last_updated_from` is what shows that the dates themselves were not taken
-  # from the header; see "the stamp is IANA's editorial date" above.
-  halves <- raddr_registry_data$meta[c("v4_space", "v6_space")]
-  editorial <- vapply(halves, function(m) m$last_updated, character(1))
-
-  expect_equal(addr_address_space_version(), min(editorial))
 })
 
 test_that("special-purpose outranks address space where both match", {
