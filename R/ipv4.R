@@ -189,7 +189,7 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
 #' 2^31 returns `NA` in silence (section 11).
 #'
 #' @param x A character vector.
-#' @param rules A list from [ipv4_rules()].
+#' @param rules A list from `ipv4_rules()`.
 #' @param codes Whether to collect reason codes. Off by default: the six
 #'   single-dialect parsers return a bare address and have nowhere to put them,
 #'   so they should not pay for them. [addr_parse()] turns them on.

@@ -3,7 +3,7 @@
 * The bundled IANA registries are refreshed (retrieved 2026-12-13): `rfc` values now read like `[RFC 791, Section 3.2]`, and no classification changes (`RADD-vrgkuyxk`).
 * raddr now requires R >= 4.1.0, up from 4.0.0 (`SEOR-lavybtkr`).
 * `curl`, `jsonlite` and `rosv` are new in `Suggests` (`SEOR-fftbjnpl`).
-* `addr_registry_outdated()`'s help says what `TRUE` means; with the current snapshot it turns `TRUE` on 2026-10-10 (`RADD-poetjkbw`).
+* `addr_registry_outdated()`'s help says what `TRUE` means: IANA's last edit is over `max_age` days old, which need not mean your copy is behind (`RADD-poetjkbw`).
 * `addr_global_reachability()`'s help lists all four blocks that answer `NA`, 6to4 and Teredo included.
 * The documentation site moved to <https://bart-turczynski.gitlab.io/raddr/> (`SEOR-hcmtspmv`).
 * New `vignette("why-raddr")` shows where IP address parsers disagree, with measured divergence tables.

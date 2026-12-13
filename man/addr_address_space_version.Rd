@@ -25,21 +25,21 @@ across both would make each half assert something about a table it says
 nothing about -- the same reason the transition overlay carries its own
 stamp (\code{addr_transition_version()}).
 
-The separation is not theoretical. These two registries carry editorial dates
-of \code{2025-10-10} and \code{2025-10-23}, and neither is the date of either
-special-purpose registry.
+IANA edits each registry independently, so the two stamps can differ, and a
+newer date on one pair says nothing about the other.
 }
 
 \section{This pair is why the stamp is editorial}{
 
 
 raddr used to stamp from the \code{Last-Modified} header the CSVs are served with.
-For these two that header was wrong in both directions. The first snapshot
-was served with \code{2025-10-09} and \code{2025-10-11} against editorial dates of
-\code{2025-10-10} and \code{2025-10-23}, a day or more too old. This one is served
-with \code{2026-10-13} for both against the same editorial dates, a year too new.
-Neither difference has anything to do with the data, so the stamp comes from
-the registry itself instead.
+For these two that header has been wrong in both directions. The files
+vendored for raddr 0.1.2 were served with \code{2025-10-09} and \code{2025-10-11}
+against editorial dates of \code{2025-10-10} and \code{2025-10-23}, a day or more too
+old. Fetched again on 2026-12-13, they were served with \code{2026-10-13} for both
+against the same editorial dates, a year too new. Neither difference has
+anything to do with the data, so the stamp comes from the registry itself
+instead.
 }
 
 \examples{

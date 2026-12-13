@@ -199,12 +199,12 @@ addr_address_space <- function() {
 #' which earlier versions of raddr used. That header is a site **deploy**
 #' timestamp: unrelated CSVs across different IANA registries are served with
 #' the same timestamp to the second, and at least one IANA registry has been
-#' edited months after the `Last-Modified` its own export still carries. In this
-#' snapshot three of the four files are served with a date a year newer than
-#' IANA's last edit, so the header would report old data as fresh. The served
-#' header is still recorded in the package's internal metadata, because it is a
-#' fact about the fetch -- it is simply not an answer to "when did IANA last
-#' change this".
+#' edited months after the `Last-Modified` its own export still carries. The
+#' error runs the other way too: after a redeploy, a file can be served with a
+#' date much newer than IANA's last edit, so the header would report old data as
+#' fresh. The served header is still recorded in the package's internal
+#' metadata, because it is a fact about the fetch -- it is simply not an answer
+#' to "when did IANA last change this".
 #'
 #' Content identity is tracked separately and exactly, by a sha256 per file and
 #' by the single snapshot id [addr_registry_snapshot()] returns.
@@ -229,9 +229,8 @@ addr_address_space <- function() {
 #' fails in is the safe one.
 #'
 #' The stamp is also the **older** of the two halves, because a snapshot is only
-#' as current as its stalest part. In this snapshot IANA last edited the IPv4
-#' special-purpose registry on `2026-12-08` and the IPv6 one on `2025-10-09`, so
-#' the stamp is the latter.
+#' as current as its stalest part. IANA edits the IPv4 and IPv6 registries
+#' independently, so one half can be much newer than the stamp.
 #'
 #' @section No refresh:
 #'
@@ -306,19 +305,19 @@ addr_registry_outdated <- function(max_age = 365) {
 #' nothing about -- the same reason the transition overlay carries its own
 #' stamp (`addr_transition_version()`).
 #'
-#' The separation is not theoretical. These two registries carry editorial dates
-#' of `2025-10-10` and `2025-10-23`, and neither is the date of either
-#' special-purpose registry.
+#' IANA edits each registry independently, so the two stamps can differ, and a
+#' newer date on one pair says nothing about the other.
 #'
 #' @section This pair is why the stamp is editorial:
 #'
 #' raddr used to stamp from the `Last-Modified` header the CSVs are served with.
-#' For these two that header was wrong in both directions. The first snapshot
-#' was served with `2025-10-09` and `2025-10-11` against editorial dates of
-#' `2025-10-10` and `2025-10-23`, a day or more too old. This one is served
-#' with `2026-10-13` for both against the same editorial dates, a year too new.
-#' Neither difference has anything to do with the data, so the stamp comes from
-#' the registry itself instead.
+#' For these two that header has been wrong in both directions. The files
+#' vendored for raddr 0.1.2 were served with `2025-10-09` and `2025-10-11`
+#' against editorial dates of `2025-10-10` and `2025-10-23`, a day or more too
+#' old. Fetched again on 2026-12-13, they were served with `2026-10-13` for both
+#' against the same editorial dates, a year too new. Neither difference has
+#' anything to do with the data, so the stamp comes from the registry itself
+#' instead.
 #'
 #' @return A length-1 `character` `"YYYY-MM-DD"` date, or `NA_character_` when
 #'   either half of the snapshot is undated.
