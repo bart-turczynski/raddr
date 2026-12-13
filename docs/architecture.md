@@ -573,7 +573,8 @@ The committed zoned rows inside the block all start at `fe80`. The upper bound
 was run by hand on macOS 26.7.1 **[verified 2026-12-13]**: `febf::1%lo0` gives
 `febf:1::1` and `febf:abcd::1%1` gives `febf::1`, while `fe7f:abcd::1%lo0` and
 `fec0:abcd::1%lo0` are unchanged. The same run showed that an **empty** zone
-clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. No fixture holds these
+clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. raddr keeps `abcd` there
+and marks nothing, so that difference goes unreported. No fixture holds these
 rows.
 
 **On glibc and musl the fold cannot arise, because `inet_pton` takes no zone ID
