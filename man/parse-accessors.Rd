@@ -26,8 +26,11 @@ addr_input(x)
 \item{x}{A \code{raddr_parse} vector.}
 
 \item{dialect}{One of \code{"strict"}, \code{"whatwg"}, \code{"pton"}, \code{"aton"},
-\code{"getaddrinfo"} or \code{"curl"}. For \code{addr_codes()}, \code{NULL} unions every
-dialect's codes.}
+\code{"getaddrinfo"}, \code{"curl"}, \code{"pton_glibc"}, \code{"aton_glibc"},
+\code{"getaddrinfo_glibc"}, \code{"pton_musl"}, \code{"aton_musl"} or
+\code{"getaddrinfo_musl"}. For \code{addr_codes()}, \code{NULL} unions the codes of the
+four primitives the record stores, so it leaves out \code{whitespace},
+\code{bad_zone} and \code{zone_scope_not_permitted}, which only the others raise.}
 }
 \value{
 \code{addr_reading()} a \code{raddr_address}; \code{addr_outcome()} a factor with levels
@@ -37,9 +40,10 @@ character vectors; \code{addr_status()} a factor with levels \code{"ok"},
 \code{addr_is_divergent()} a logical vector.
 }
 \description{
-Accessors on a \code{\link[=addr_parse]{addr_parse()}} result. All of them admit the two compositions
-as well as the four primitives: the record stores only the primitives, and
-\code{getaddrinfo} and \code{curl} are resolved from those on request (section 3.2).
+Accessors on a \code{\link[=addr_parse]{addr_parse()}} result. The ones that take a \code{dialect} admit
+every dialect in \link{dialects}, not only the four primitives the record stores:
+\code{getaddrinfo} and \code{curl} are resolved from those on request, and the glibc
+and musl readings from the stored input.
 }
 \details{
 \code{dialect} is a \strong{view selector on output, not a leniency knob on input}. The
@@ -60,7 +64,8 @@ interfaces. raddr's reading keeps the bits as written and the zone in
 
 The code appears for \code{dialect = "pton"} and in the \code{NULL} union, and not for
 \code{"getaddrinfo"} or \code{"curl"}, whose readings always have the second hextet of
-such an address cleared.
+such an address cleared. No glibc or musl dialect has it either: their
+\code{inet_pton()} takes no zone ID.
 }
 
 \examples{
@@ -72,6 +77,10 @@ addr_outcome(p, "strict")
 addr_codes(p, "strict")
 addr_status(p)
 addr_is_divergent(p)
+
+# What a Linux resolver makes of the same strings
+addr_reading(p, "getaddrinfo_glibc")
+addr_codes(addr_parse("::1\%eth0"), "getaddrinfo_glibc")
 
 # Accepted, with a code: Apple's bits for this literal depend on the host
 zoned <- addr_parse("fe80::1\%lo0")

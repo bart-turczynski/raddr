@@ -53,15 +53,16 @@ document. That difference is why only the classify layer is graded:
 table(registry$layer, registry$strength, useNA = "ifany")
 ```
 
-`strength` is `NA` for all sixteen parse codes, and that is the honest value
+`strength` is `NA` for all eighteen parse codes, and that is the honest value
 rather than a placeholder. "This dialect wanted digits here" is not a rule with
 normative force; it is a description of a grammar.
 
 ### A helper for the examples below
 
 Parse codes are per-dialect, so the interesting question about any example is
-always *which dialects said this*. One helper answers it for every example in
-the next section:
+always *which dialects said this*. One helper answers it for the examples in
+the next section. It leaves out the glibc and musl dialects, except where a code
+is theirs alone:
 
 ```{r}
 codes_by_dialect <- function(literal) {
@@ -140,8 +141,9 @@ the last, treating it as zero, and WHATWG has no such carve-out — a bare `0x`
 is simply zero there. It is a small, real difference between two widely
 deployed number parsers.
 
-*Detection and precision.* Only `aton` raises it, and only in the final part;
-`0x.1` and `0x.0x.0` parse without complaint. The other dialects reach a
+*Detection and precision.* Of the dialects below only `aton` raises it, and only
+in the final part; `0x.1` and `0x.0x.0` parse without complaint. `aton_glibc` and
+`aton_musl` raise it in any part. The other dialects reach a
 different objection to the same text, which is why the example below shows
 three different sets of codes for one literal.
 
@@ -162,7 +164,7 @@ at logs.
 four parts the final part is bounded by `256^(5-k) - 1`, so `127.16777215` is
 fine and `127.16777216` is not. With one part there is no check at all and the
 value is truncated modulo 2^32 — which is why `4294967296` is `0.0.0.0` under
-`aton` and rejected everywhere else.
+`aton`. That is Apple's; the glibc and musl dialects raise this code on it.
 
 ```{r}
 codes_by_dialect("256.1.1.1")
@@ -213,9 +215,9 @@ all.
 people type, and not in the address grammars. The code marks that boundary
 rather than pretending the text was malformed.
 
-*Detection and precision.* Raised by the two paper dialects only. The reality
-dialects read the zone and keep it beside the bits, where it takes no part in
-equality.
+*Detection and precision.* Raised by the two paper dialects, and by `pton_glibc`
+and `pton_musl`, whose `inet_pton()` takes no zone either. The Apple dialects
+read the zone and keep it beside the bits, where it takes no part in equality.
 
 ```{r}
 codes_by_dialect("fe80::1%lo0")
@@ -237,6 +239,45 @@ per-dialect.
 
 ```{r}
 codes_by_dialect("fe80::1%lo0%en0")
+```
+
+### `bad_zone`
+
+*Meaning.* The zone ID is empty, contains whitespace, or is a number over
+4294967295.
+
+*Why it is a signal.* Apple's `getaddrinfo` accepts all three, so the same text
+is an address on a Mac and an error on a Linux host.
+
+*Detection and precision.* Only `getaddrinfo_glibc` and `getaddrinfo_musl` raise
+it, and whatever the address is. They are resolved on request, so
+`addr_codes(p)` without a dialect does not show it.
+
+```{r}
+p <- addr_parse(c("fe80::1%", "fe80::1%4294967296"))
+addr_codes(p, "getaddrinfo_glibc")
+addr_outcome(p, "getaddrinfo")
+```
+
+### `zone_scope_not_permitted`
+
+*Meaning.* The zone ID is a name, and this dialect takes a name only on an
+address confined to a link.
+
+*Why it is a signal.* The zone itself is fine, and so is the address. A Linux
+`getaddrinfo` refuses the pair: `eth0` on `fe80::1` is a destination, and on
+`2001:db8::1` it is an error. A number is accepted on both.
+
+*Detection and precision.* Only `getaddrinfo_glibc` and `getaddrinfo_musl` raise
+it. Names are taken on `fe80::/10` and on link-local multicast, and by glibc on
+interface-local multicast too. The absence of the code does not mean a real host
+would accept the name: it must also have an interface called that, which raddr
+cannot check.
+
+```{r}
+p <- addr_parse(c("2001:db8::1%eth0", "2001:db8::1%2", "ff01::1%eth0"))
+addr_codes(p, "getaddrinfo_glibc")
+addr_codes(p, "getaddrinfo_musl")
 ```
 
 ### `zone_fold_host_dependent`

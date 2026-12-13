@@ -16,11 +16,14 @@ Treat every address literal as attacker-controlled. It enters through:
 - `addr_parse(x)`: the four primitive readings at once (`strict`, `whatwg`,
   `pton`, `aton`), with per-dialect outcomes and reason codes. The
   compositions below are not in it; call them directly.
-- The six single-dialect parsers: `addr_strict()` (RFC dotted-quad, RFC 4291),
+- The single-dialect parsers: `addr_strict()` (RFC dotted-quad, RFC 4291),
   `addr_whatwg()` (WHATWG URL host parser), `addr_pton()` and `addr_aton()`
   (Apple libc), and the compositions `addr_getaddrinfo()` (pton, then aton,
   behind a whitespace gate, plus the `fe80::/10` scope lift) and `addr_curl()`
-  (aton, then getaddrinfo).
+  (aton, then getaddrinfo). Six more read a literal as Linux does:
+  `addr_pton_glibc()`, `addr_aton_glibc()`, `addr_getaddrinfo_glibc()` and the
+  three `_musl` ones. They lift no scope, and their `getaddrinfo` has a zone
+  rule of its own.
 - The decoders `hex_to_addr()`, `binary_to_addr()`, `bytes_to_addr()` and
   `integer_to_addr()`, which take strings, raw vectors or numbers.
 - Everything downstream of a parsed value: `addr_classify()`,
@@ -39,7 +42,7 @@ contradicts the bundled snapshot is in scope.
 
 Most, in order:
 
-- `R/ipv4.R`: the vectorized IPv4 number parser and its four rule sets (hex,
+- `R/ipv4.R`: the vectorized IPv4 number parser and its six rule sets (hex,
   octal, leading zeros, 1-4 parts, trailing dot, 2^32 wrap, stop at whitespace,
   digitless `0x`). Every rule is a claim about one standard or implementation.
 - `R/ipv6.R`: hextet validation, `::` elision, the dotted-quad tail, zone IDs.
@@ -118,7 +121,8 @@ sources. The rubric:
   other non-global ranges; a dialect reading that differs from the standard or
   implementation it names (an `addr_whatwg()` result a WHATWG-conformant parser
   would not produce, an `addr_pton()` / `addr_aton()` result the recorded Apple
-  oracle contradicts), so a caller checks one host and connects to another;
+  oracle contradicts, or a `_glibc` / `_musl` result the recorded Linux one
+  contradicts), so a caller checks one host and connects to another;
   `addr_within_any()` answering `FALSE` for an address inside a block, or
   accepting a malformed block instead of raising `raddr_error_block`; a
   decoder (`hex_to_addr()` and siblings) returning a different address than
@@ -141,12 +145,14 @@ These are documented design choices (`docs/architecture.md`):
   vector or a `raddr_parse` (principle P1: a string is never classified).
 - The single-dialect parsers return `NA` with no reason on rejection; the
   outcome-bearing form is `addr_parse()` (section 6.1).
-- The reality dialects model **Apple** libc, not glibc or musl. The image runs
-  glibc, whose `inet_pton()` rejects leading zeros Apple accepts; that
-  divergence is recorded in the Linux fixtures and asserted by
-  `test-libc.R`, not a bug.
+- `addr_pton()`, `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` model
+  **Apple** libc on every host. The image runs glibc, whose `inet_pton()` rejects
+  leading zeros Apple accepts; compare that libc with the `_glibc` functions.
+  `test-libc.R` asserts both, against the recorded fixtures.
+- `addr_getaddrinfo_glibc()` and `addr_getaddrinfo_musl()` accept a zone name
+  that the host may not have (`fe80::1%bogus0`). raddr reads no interface table.
 - `addr_getaddrinfo()` and `addr_curl()` lift the second hextet of a
-  `fe80::/10` address into the zone; reality dialects accept any zone text
+  `fe80::/10` address into the zone; the Apple dialects accept any zone text
   (`%bogus0`); the zone never affects equality.
 - `addr_whatwg()` is the WHATWG IPv4/IPv6 host parser only. It does not
   percent-decode or run IDNA; that is `rurl`'s and `punycoder`'s job. A

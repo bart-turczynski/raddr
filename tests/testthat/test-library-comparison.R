@@ -22,6 +22,31 @@ test_that("raddr matches its recorded library-comparison parse classes", {
   }
 })
 
+test_that("the Linux dialects match the live glibc and musl columns", {
+  # A second glibc beside test-libc.R's: 2.39 in the pinned image, not 2.36.
+  cls <- utils::read.csv(
+    test_path("fixtures", "library-comparison", "parse-classes.csv"),
+    colClasses = "character",
+    na.strings = character(),
+    check.names = FALSE
+  )
+  live <- c(pton = "pton", aton = "aton", getaddrinfo = "gai")
+  for (primitive in names(live)) {
+    for (libc in c("glibc", "musl")) {
+      # The image's own libc is glibc, so its columns are named `libc_*`.
+      prefix <- if (libc == "glibc") "libc_" else "musl_"
+      ours <- cls[[paste("raddr", primitive, libc, sep = "_")]]
+      theirs <- cls[[paste0(prefix, live[[primitive]])]]
+      # The containers have no interface called `lo0`.
+      expect_identical(
+        cls$id[ours != theirs],
+        if (primitive == "getaddrinfo") "v6_zone_named" else character(),
+        label = paste(primitive, libc)
+      )
+    }
+  }
+})
+
 test_that("raddr matches its recorded library-comparison IANA classification", {
   iana <- utils::read.csv(
     test_path("fixtures", "library-comparison", "classify-iana.csv"),

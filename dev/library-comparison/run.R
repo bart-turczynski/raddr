@@ -269,6 +269,12 @@ parse_classes <- data.frame(
   raddr_aton = cls_raddr$raddr_aton,
   raddr_getaddrinfo = cls_raddr$raddr_getaddrinfo,
   raddr_curl = cls_raddr$raddr_curl,
+  raddr_pton_glibc = cls_raddr$raddr_pton_glibc,
+  raddr_aton_glibc = cls_raddr$raddr_aton_glibc,
+  raddr_getaddrinfo_glibc = cls_raddr$raddr_getaddrinfo_glibc,
+  raddr_pton_musl = cls_raddr$raddr_pton_musl,
+  raddr_aton_musl = cls_raddr$raddr_aton_musl,
+  raddr_getaddrinfo_musl = cls_raddr$raddr_getaddrinfo_musl,
   python = cls_py[[1L]],
   python_zone = escape_control(cls_py[[2L]]),
   go = cls_go[[1L]],
@@ -324,11 +330,13 @@ parse_corpus_sha <- digest::digest(
   serialize = FALSE
 )
 
+# The Linux dialects are left out of the corpus triage: `pton_*` would add
+# itself to every "other_dialect" label without saying anything new.
 raddr_corpus <- lapply(
-  all_dialects,
+  core_dialects,
   function(d) normalize_raddr(dialect_fn(d)(literals))
 )
-names(raddr_corpus) <- all_dialects
+names(raddr_corpus) <- core_dialects
 
 py_c <- run_nul_pairs(
   "python3", file.path(adapter_dir, "parse-python.py"), literals, 2L, "c-py"
@@ -363,7 +371,7 @@ triage_peer <- function(peer) {
   non_paper <- which(out == "non_paper_reading")
   if (length(non_paper)) {
     out[non_paper] <- vapply(non_paper, function(i) {
-      hits <- all_dialects[
+      hits <- core_dialects[
         vapply(raddr_corpus, function(x) peer[[i]] == x[[i]], logical(1L))
       ]
       hits <- setdiff(hits, "strict")

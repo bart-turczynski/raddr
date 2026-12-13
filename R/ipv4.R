@@ -190,7 +190,7 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
 #'
 #' @param x A character vector.
 #' @param rules A list from `ipv4_rules()`.
-#' @param codes Whether to collect reason codes. Off by default: the six
+#' @param codes Whether to collect reason codes. Off by default: the
 #'   single-dialect parsers return a bare address and have nowhere to put them,
 #'   so they should not pay for them. [addr_parse()] turns them on.
 #'
@@ -374,6 +374,21 @@ rules_aton <- ipv4_rules(
   empty_hex_final = FALSE
 )
 
+# glibc 2.36 and musl 1.2.5, measured by data-raw/oracle-libc-linux.sh. Both
+# reject the overflow and the digitless "0x" that Apple accepts, and they differ
+# from each other by one flag: glibc stops at whitespace as Apple does, and musl
+# rejects it. Their `inet_pton` accepts exactly what `rules_strict` does, so it
+# gets no rule set of its own.
+rules_aton_glibc <- ipv4_rules(
+  hex = TRUE, octal = TRUE, leading_zeros = TRUE, parts = NULL,
+  trailing_dot = FALSE, wrap = FALSE, stop_at_space = TRUE, empty_hex = FALSE
+)
+
+rules_aton_musl <- ipv4_rules(
+  hex = TRUE, octal = TRUE, leading_zeros = TRUE, parts = NULL,
+  trailing_dot = FALSE, wrap = FALSE, stop_at_space = FALSE, empty_hex = FALSE
+)
+
 # A 32-bit value as the signed word the record stores. 2^31 lands on
 # NA_integer_, which is the 0x80000000 bit pattern and not missingness
 # (section 5.1.1) -- so `addr_aton("2147483648")` is 128.0.0.0 and equals
@@ -433,10 +448,10 @@ parse_dialect <- function(x, rules, rules6 = NULL, arg = "x") {
   parse_dialect_full(x, rules, rules6, arg = arg, codes = FALSE)$address
 }
 
-# The same engine, returning the reason codes alongside. The six single-dialect
+# The same engine, returning the reason codes alongside. The single-dialect
 # parsers return a bare `raddr_address` (section 6.1) and have nowhere to put a
-# mask, so they go through the wrapper above and pay for nothing; `addr_parse()`
-# is the only caller that asks for both.
+# mask, so they ask for none and pay for nothing; `addr_parse()` and the
+# accessors that resolve a Linux dialect ask for both.
 parse_dialect_full <- function(x, rules, rules6 = NULL, arg = "x",
                                codes = FALSE) {
   if (!is.character(x)) {

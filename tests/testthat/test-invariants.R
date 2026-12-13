@@ -127,7 +127,7 @@ test_that("a canonical rendering parses back to the address it rendered", {
     expect_identical(addr_zone(back), addr_zone(a))
   }
 
-  # And over every address the six dialects can produce out of the hostile
+  # And over every address the dialects can produce out of the hostile
   # corpus, not only the drawn ones: whatever raddr renders, raddr reads.
   literals <- corpus_literals()
   for (dialect in all_dialects) {
@@ -253,7 +253,7 @@ test_that("section 5.2.1's two silences are told apart on every row", {
 
 test_that("the record's readings are the standalone parsers' answers", {
   # Two surfaces over one grammar: the record computes four readings at once
-  # and resolves the two compositions on request (section 3.2), while the six
+  # and resolves the other dialects on request (section 3.2), while the
   # exported parsers each answer alone. Nothing forces them to agree except
   # this.
   #

@@ -59,6 +59,15 @@ browser will not dial.
 Whenever the answer matters, read the per-dialect outcome instead.
 }
 
+\section{What is not in the record}{
+
+
+The two compositions and the six Linux readings (see \link{dialects}) are worked
+out when you ask for them with \code{\link[=addr_reading]{addr_reading()}}, \code{\link[=addr_outcome]{addr_outcome()}} or
+\code{\link[=addr_codes]{addr_codes()}}. They play no part in the status or in printing. \code{pton} and
+\code{aton} here are Apple's.
+}
+
 \section{Printing}{
 
 

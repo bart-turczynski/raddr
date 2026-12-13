@@ -35,11 +35,13 @@ normalize <- function(address) {
   out
 }
 
+# The Linux dialects are left out: `pton_*` would add itself to every label that
+# says which dialect a peer agrees with, without saying anything new.
 raddr_readings <- lapply(
-  all_dialects,
+  core_dialects,
   function(dialect) normalize(dialect_fn(dialect)(literal))
 )
-names(raddr_readings) <- all_dialects
+names(raddr_readings) <- core_dialects
 
 split_pairs <- function(fields, n, implementation) {
   if (length(fields) != 2L * n) {
@@ -136,7 +138,7 @@ triage_peer <- function(peer) {
     matches <- vapply(
       non_paper,
       function(i) {
-        dialects <- all_dialects[
+        dialects <- core_dialects[
           vapply(raddr_readings, function(x) peer[[i]] == x[[i]], logical(1L))
         ]
         dialects <- setdiff(dialects, "strict")

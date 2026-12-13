@@ -21,7 +21,8 @@ Three questions section 3.5.3 could not settle from the Apple corpus alone:
   second hextet -- section 3.5.3 records that Apple's does, and `addr_curl()`
   inherits it through the section 3.2 composition;
 * which addresses may carry a zone at all. Apple takes one on anything; the
-  question is whether that is universal.
+  question is whether that is universal, and whether a numeric zone is held to
+  the same rule as a name.
 
 The `input` column is the literal after substitution, so the fixture is readable
 on its own; `template` keeps the unsubstituted form so rows line up across
@@ -62,6 +63,59 @@ TEMPLATES = [
     "1:2:3:4:5:6:7:8%{lo}",
     # a second interface, to show the index is the interface's and not a constant
     "fe80::1%{other}",
+    # a numeric zone on an address outside the two link-local blocks: is the
+    # restriction on the address, or only on the interface name?
+    "2001:db8::1%1",
+    "::1%1",
+    "::%1",
+    "::ffff:1.2.3.4%1",
+    "1:2:3:4:5:6:7:8%1",
+    "ff01::1%1",
+    "ff02::1%1",
+    "ff05::1%1",
+    "fec0::1%1",
+    "febf::1%1",
+    # the same addresses with a name that resolves: where the blocks end
+    "::ffff:1.2.3.4%{lo}",
+    "ff01::1%{lo}",
+    "ff05::1%{lo}",
+    "ff12::1%{lo}",
+    # glibc takes a name on ff01:: and musl does not, so the multicast test is
+    # on the scope nibble: does the flags nibble matter, and does any other
+    # scope pass?
+    "ff11::1%{lo}",
+    "ff31::1%{lo}",
+    "ff32::1%{lo}",
+    "fff1::1%{lo}",
+    "fff2::1%{lo}",
+    "ff00::1%{lo}",
+    "ff03::1%{lo}",
+    "ff0e::1%{lo}",
+    "fec0::1%{lo}",
+    "febf::1%{lo}",
+    "fe7f::1%{lo}",
+    # what counts as a number, and how large one may be
+    "fe80::1%0",
+    "fe80::1%4294967295",
+    "fe80::1%4294967296",
+    "fe80::1%18446744073709551617",
+    "fe80::1%01",
+    "fe80::1%00000000000000000000000001",
+    "fe80::1%0x1",
+    "fe80::1%+1",
+    "fe80::1%-1",
+    "fe80::1%1x",
+    "2001:db8::1%4294967295",
+    "2001:db8::1%4294967296",
+    # whitespace around a zone that is otherwise good, and a malformed one
+    "fe80::1% 1",
+    "fe80::1%1 ",
+    "fe80::1%{lo} ",
+    "fe80::1 %1",
+    "fe80::1%",
+    "2001:db8::1%",
+    "fe80::1%1%1",
+    "fe80::1%{lo}%{lo}",
 ]
 
 
