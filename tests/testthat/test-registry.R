@@ -179,8 +179,8 @@ test_that("the version stamp is a date, or honestly unknown", {
 })
 
 test_that("the stamp is IANA's editorial date, not the served header", {
-  # Pinned on the FIELD the stamp is built from rather than on its value. See
-  # the address-space pair below for the case where the two numbers differ.
+  # Pinned on the FIELD the stamp is built from rather than on its value,
+  # which the next rebuild can change.
   for (key in c("v4", "v6", "v4_space", "v6_space")) {
     meta <- raddr_registry_data$meta[[key]]
 
@@ -454,50 +454,20 @@ test_that("the two layers are stamped separately", {
       )
     )
   }
-
-  # And the halves genuinely differ, so the "older of the two" rule is doing
-  # real work.
-  expect_false(identical(
-    raddr_registry_data$meta$v4_space$last_updated,
-    raddr_registry_data$meta$v6_space$last_updated
-  ))
 })
 
-test_that("this pair is the one where editorial and served dates disagree", {
-  # The reason the stamp is read from IANA's registry rather than taken from the
-  # HTTP header: here the header names a date IANA does not claim.
+test_that("the address-space stamp follows the editorial dates", {
+  # The stamp is read from IANA's registry, not from the HTTP header, which is a
+  # deploy timestamp and has been both older and newer than IANA's last edit. So
+  # nothing here pins a date or says which of the two is later: a redeploy at
+  # IANA changes the served dates at the next rebuild and must not fail this.
   #
-  # Pinned on both sources so a future rebuild that silently reverted to the
-  # header would fail here rather than ship a plausible wrong number.
-  v4 <- raddr_registry_data$meta$v4_space
-  v6 <- raddr_registry_data$meta$v6_space
+  # `last_updated_from` is what shows that the dates themselves were not taken
+  # from the header; see "the stamp is IANA's editorial date" above.
+  halves <- raddr_registry_data$meta[c("v4_space", "v6_space")]
+  editorial <- vapply(halves, function(m) m$last_updated, character(1))
 
-  expect_equal(v4$last_updated, "2025-10-10")
-  expect_equal(v4$last_modified_date, "2026-10-13")
-  expect_equal(v6$last_updated, "2025-10-23")
-  expect_equal(v6$last_modified_date, "2026-10-13")
-
-  # Both halves disagree with their header, in the same direction: the export
-  # was redeployed a year after IANA's last edit. (In the first snapshot it was
-  # the other way round: the edit came after the deploy.)
-  #
-  # Compared as `Date`, not as the stored strings. The strings are ISO-8601, so
-  # lexicographic order IS date order and the comparison was never wrong -- but
-  # `expect_gt()` is documented over numbers, and testthat < 3.3.0 built its
-  # failure message with `act$val - exp$val` and then forced that message even
-  # when the expectation PASSED (3.2.3, R/expectation.R:52-53). So `expect_gt()`
-  # on character errored unconditionally there, with "non-numeric argument to
-  # binary operator". That was the seventh failure in docs/r-floor-check.md, and
-  # like the other six it was a dependency-version artifact rather than anything
-  # to do with R 4.0. `as.Date()` states the intent and leaves the message
-  # formattable on every testthat: the difference is a `difftime`, which
-  # `sprintf("%.3g", ...)` accepts.
-  expect_gt(as.Date(v4$last_modified_date), as.Date(v4$last_updated))
-  expect_gt(as.Date(v6$last_modified_date), as.Date(v6$last_updated))
-
-  # And the stamp follows the editorial dates, so it does not claim the
-  # freshness the header would.
-  expect_equal(addr_address_space_version(), "2025-10-10")
+  expect_equal(addr_address_space_version(), min(editorial))
 })
 
 test_that("special-purpose outranks address space where both match", {

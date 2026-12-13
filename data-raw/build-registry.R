@@ -464,7 +464,7 @@ copyrights <- paste(
     "",
     "`Updated` above is IANA's own `Last Updated` field, its editorial date,",
     "and not the HTTP `Last-Modified` the export is served with -- that header",
-    "is a site deploy timestamp and misdates three of these four files.",
+    "is a site deploy timestamp, which can be older or newer than the edit.",
     "",
     "The four together are identified by one content-addressed snapshot id,",
     "reported by addr_registry_snapshot():",

@@ -54,7 +54,7 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' the same address named on two interfaces. Query [addr_zone()] when the
 #' interface matters.
 #'
-#' Ordering is **total**, so [sort()] and [order()] work on a vector mixing
+#' Ordering is **total**, so [sort()] and [order()][base::order] work on a vector mixing
 #' families: IPv4 sorts before IPv6, and the 4-in-6 form sorts with IPv6 by its
 #' full 128 bits. Ordering agrees with equality -- `x == y` implies
 #' `vctrs::vec_compare(x, y)` is `0`.

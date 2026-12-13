@@ -15,7 +15,7 @@
 #' @param leading_zeros Whether a hextet may carry leading zeros. The RFC 4291
 #'   grammar caps a hextet at four hex digits outright; Apple `inet_pton` caps
 #'   the four at *significant* digits and lets the zeros run as wide as they
-#'   like, so `0000000000001::` is `1::` **[verified 2026-07-26]**.
+#'   like, so `0000000000001::` is `1::` **(verified 2026-07-26)**.
 #' @param zone `"reject"` if the dialect has no zone ID at all, `"any"` if it
 #'   accepts one. See section 3.5 for why the paper dialects reject.
 #' @param tail The IPv4 rule set the dotted-quad tail is read under. Both
@@ -50,8 +50,8 @@ ipv6_pieces <- function(s) {
 #' Parse an IPv6 literal
 #'
 #' @param x A character vector.
-#' @param rules A list from [ipv6_rules()].
-#' @param codes Whether to collect reason codes. See [parse_ipv4_addr()].
+#' @param rules A list from `ipv6_rules()`.
+#' @param codes Whether to collect reason codes. See `parse_ipv4_addr()`.
 #'
 #' @return A list with `w1`-`w4` (doubles in `[0, 2^32)`), `zone` (character,
 #'   `NA` where the literal carried none), `four_in_six` (logical), `ok`, and

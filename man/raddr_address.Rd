@@ -69,7 +69,7 @@ does not participate}: \verb{fe80::1\%lo0} equals \verb{fe80::1\%en0}, because t
 the same address named on two interfaces. Query \code{\link[=addr_zone]{addr_zone()}} when the
 interface matters.
 
-Ordering is \strong{total}, so \code{\link[=sort]{sort()}} and \code{\link[=order]{order()}} work on a vector mixing
+Ordering is \strong{total}, so \code{\link[=sort]{sort()}} and \link[base:order]{order()} work on a vector mixing
 families: IPv4 sorts before IPv6, and the 4-in-6 form sorts with IPv6 by its
 full 128 bits. Ordering agrees with equality -- \code{x == y} implies
 \code{vctrs::vec_compare(x, y)} is \code{0}.

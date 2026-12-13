@@ -50,12 +50,12 @@ It is deliberately \strong{not} the \code{Last-Modified} header the CSV is serve
 which earlier versions of raddr used. That header is a site \strong{deploy}
 timestamp: unrelated CSVs across different IANA registries are served with
 the same timestamp to the second, and at least one IANA registry has been
-edited months after the \code{Last-Modified} its own export still carries. In this
-snapshot three of the four files are served with a date a year newer than
-IANA's last edit, so the header would report old data as fresh. The served
-header is still recorded in the package's internal metadata, because it is a
-fact about the fetch -- it is simply not an answer to "when did IANA last
-change this".
+edited months after the \code{Last-Modified} its own export still carries. The
+error runs the other way too: after a redeploy, a file can be served with a
+date much newer than IANA's last edit, so the header would report old data as
+fresh. The served header is still recorded in the package's internal
+metadata, because it is a fact about the fetch -- it is simply not an answer
+to "when did IANA last change this".
 
 Content identity is tracked separately and exactly, by a sha256 per file and
 by the single snapshot id \code{\link[=addr_registry_snapshot]{addr_registry_snapshot()}} returns.
@@ -82,9 +82,8 @@ That is what makes reading the editorial date acceptable at all: the mode it
 fails in is the safe one.
 
 The stamp is also the \strong{older} of the two halves, because a snapshot is only
-as current as its stalest part. In this snapshot IANA last edited the IPv4
-special-purpose registry on \code{2026-12-08} and the IPv6 one on \code{2025-10-09}, so
-the stamp is the latter.
+as current as its stalest part. IANA edits the IPv4 and IPv6 registries
+independently, so one half can be much newer than the stamp.
 }
 
 \section{No refresh}{
