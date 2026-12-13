@@ -560,7 +560,14 @@ bytes. The measurement sharpens that in three ways it did not say:
   `fe80:abcd::1%lo0` is `fe80:1::1`, and `abcd` is gone. The hextet is
   **cleared even when no index replaces it**: `fe80:abcd::1%1` is `fe80::1`,
   so a zone that names no interface still changes the bits of an address whose
-  second hextet was not zero.
+  second hextet was not zero. Both Apple fixtures hold that row.
+
+The block, the resolvable-name rule and the overwrite were re-measured through
+PHP's `inet_pton` **[verified 2026-07-27]**, which is a different binding to the
+same libc, and all three reproduce exactly —
+`fe80::1%lo0` gives `fe800001…`, while `%1`, `%bogus0`, `%LO0` and
+`%99999999999` write no index. That rules out the oracle's Python binding as the
+source of the behavior, so the fold is libc's.
 
 The committed zoned rows inside the block all start at `fe80`. The upper bound
 was run by hand on macOS 26.7.1 **[verified 2026-12-13]**: `febf::1%lo0` gives
@@ -568,12 +575,6 @@ was run by hand on macOS 26.7.1 **[verified 2026-12-13]**: `febf::1%lo0` gives
 `fec0:abcd::1%lo0` are unchanged. The same run showed that an **empty** zone
 clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. No fixture holds these
 rows.
-
-All three were re-measured through PHP's `inet_pton` **[verified 2026-07-27]**,
-which is a different binding to the same libc, and all three reproduce exactly —
-`fe80::1%lo0` gives `fe800001…`, while `%1`, `%bogus0`, `%LO0` and
-`%99999999999` write no index. That rules out the oracle's Python binding as the
-source of the behavior, so the fold is libc's.
 
 **On glibc and musl the fold cannot arise, because `inet_pton` takes no zone ID
 at all [verified 2026-07-29].** Any literal containing a `%` is a rejection
