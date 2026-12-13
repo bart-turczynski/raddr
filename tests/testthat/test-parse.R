@@ -195,6 +195,75 @@ test_that("an accepted or shrugged-at row carries no codes", {
   expect_identical(addr_codes(p), list(character(), character()))
 })
 
+# --- Apple's zone fold (section 3.5.3, RADD-kpysgnpr) --------------------------
+#
+# Apple's `inet_pton()` rewrites the second hextet of a zoned fe80::/10 address
+# from the host's interface table. raddr keeps the bits and the zone apart.
+
+# The /10 is stated from section 3.5.3. The committed Apple rows with a zone all
+# start at fe80, so `febf` is the rule's bound and not a measurement.
+zone_fold_inputs <- c(
+  "fe80::1%lo0", "FE80::1%lo0", "fe80:abcd::1%lo0", "fe80::%lo0",
+  "fe80::1%1", "fe80:abcd::1%1", "fe80::1%bogus0", "fe80::1%lo0 ",
+  "febf::1%lo0"
+)
+
+test_that("a zoned link-local literal reads the same, fold or no fold", {
+  p <- addr_parse(zone_fold_inputs)
+  expect_true(all(addr_outcome(p, "pton") == "ok"))
+  expect_true(all(addr_status(p) == "divergent"))
+  expect_identical(
+    sub("%.*$", "", addr_format(addr_reading(p, "pton"))),
+    c(
+      "fe80::1", "fe80::1", "fe80:abcd::1", "fe80::", "fe80::1",
+      "fe80:abcd::1", "fe80::1", "fe80::1", "febf::1"
+    )
+  )
+  expect_identical(
+    addr_zone(addr_reading(p, "pton")),
+    c("lo0", "lo0", "lo0", "lo0", "1", "1", "bogus0", "lo0 ", "lo0")
+  )
+})
+
+test_that("a zoned link-local literal carries no code on pton", {
+  p <- addr_parse(zone_fold_inputs)
+  expect_true(all(lengths(addr_codes(p, "pton")) == 0L))
+})
+
+test_that("the other dialects' codes on those rows are theirs alone", {
+  p <- addr_parse(zone_fold_inputs)
+  for (dialect in c("strict", "whatwg")) {
+    expect_true(
+      all(vapply(
+        addr_codes(p, dialect), identical, logical(1L), "zone_not_permitted"
+      )),
+      info = dialect
+    )
+  }
+  for (dialect in c("aton", "getaddrinfo", "curl")) {
+    expect_true(all(lengths(addr_codes(p, dialect)) == 0L), info = dialect)
+  }
+})
+
+test_that("an accepted pton row the fold cannot reach carries no code", {
+  # No zone, an empty zone, and zones on addresses either side of fe80::/10.
+  p <- addr_parse(c(
+    "fe80::1", "fe80:abcd::1", "fe80::1%", "fe7f::1%lo0",
+    "fe7f:ffff::1%lo0", "fec0::%lo0", "fec0::1%lo0", "ff02::1%lo0",
+    "2001:db8::1%lo0", "::1%lo0", "::ffff:1.2.3.4%lo0"
+  ))
+  expect_true(all(addr_outcome(p, "pton") == "ok"))
+  expect_true(all(lengths(addr_codes(p, "pton")) == 0L))
+})
+
+test_that("a rejected zoned link-local row carries only its rejection code", {
+  p <- addr_parse(c("fe80::1%lo0%en0", "fe80::g%lo0", "fe80::1 %lo0"))
+  expect_identical(
+    addr_codes(p, "pton"),
+    list("multiple_zones", "bad_hextet", "bad_hextet")
+  )
+})
+
 # --- The compositions are resolved, not stored (section 3.2) ------------------
 
 test_that("addr_reading() reproduces every single-dialect parser exactly", {
