@@ -125,6 +125,8 @@ Selected rows from `tests/testthat/fixtures/library-comparison/classify-iana.csv
 
 ## Matrix 4: Feature completeness
 
+The peer cells of the "IPv6 multicast scope and flags" row come from a one-off run in the pinned image on 2026-12-13. No committed fixture holds them, so `replicate.sh` does not check them.
+
 | Capability | `raddr` | R `ipaddress` | R `iptools` | Python `ipaddress` | Go `net/netip` | Rust `std::net` |
 |---|---|---|---|---|---|---|
 | Multi-dialect parsing (`strict` + `whatwg` + libc + `curl`) | Yes (6) | No (1, OS-varying) | No (1, OS-varying) | No (1) | No (1) | No (1) |
