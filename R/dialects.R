@@ -70,7 +70,8 @@
 #' address. It takes a zone **name** only on an address in `fe80::/10` or a
 #' multicast address of link-local scope such as `ff02::1`; glibc takes one on
 #' interface-local multicast such as `ff01::1` as well, and musl does not. An
-#' empty zone, a larger number and a zone containing whitespace are rejected.
+#' empty zone, a larger number and a zone containing whitespace are rejected (of
+#' whitespace, only a space was measured).
 #'
 #' **A name must also exist on the host.** A real `getaddrinfo()` rejects
 #' `fe80::1%eth0` on a machine that has no `eth0`. raddr cannot look, so it

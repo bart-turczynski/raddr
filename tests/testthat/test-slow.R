@@ -33,7 +33,8 @@ test_that("the corpus is worth running two implementations over", {
     function(d) sum(!is.na(addr_family(dialect_fn(d)(literals)))),
     integer(1)
   )
-  expect_true(all(accepted > 400L))
+  expect_true(all(accepted[core_dialects] > 500L))
+  expect_true(all(accepted[linux_dialects] > 400L))
   expect_true(all(accepted < length(literals)))
 
   # Every dialect differs from every other one somewhere in here, except that

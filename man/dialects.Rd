@@ -121,7 +121,8 @@ A Linux \code{getaddrinfo()} takes a \strong{numeric} zone, up to 4294967295, on
 address. It takes a zone \strong{name} only on an address in \verb{fe80::/10} or a
 multicast address of link-local scope such as \verb{ff02::1}; glibc takes one on
 interface-local multicast such as \verb{ff01::1} as well, and musl does not. An
-empty zone, a larger number and a zone containing whitespace are rejected.
+empty zone, a larger number and a zone containing whitespace are rejected (of
+whitespace, only a space was measured).
 
 \strong{A name must also exist on the host.} A real \code{getaddrinfo()} rejects
 \verb{fe80::1\%eth0} on a machine that has no \code{eth0}. raddr cannot look, so it

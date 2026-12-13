@@ -673,15 +673,22 @@ A Linux `getaddrinfo` asks first whether the zone is a number:
   the one known IPv6 difference between the two.
 - the name must **resolve**. `%bogus0` and the wrong-case `%LO` are rejections.
   Apple accepts either and reports scope 0.
-- an empty zone and a zone with whitespace in it are rejections.
+- an empty zone is a rejection, and so is each recorded zone with a space in it
+  (`% 1`, `%1 `, `%lo `).
 
 The third is a question about the host, so raddr does not answer it: the Linux
 dialects accept a name on an address that may carry one, keep the text, and say
 in `?dialects` that a real host must also have the interface. `bad_zone` and
-`zone_scope_not_permitted` name the other rejections. Whitespace is refused
-outright rather than passed as a name, because no Linux interface can have one in
-its name. `test-libc.R` lists the recorded rows that differ on this account one
-by one.
+`zone_scope_not_permitted` name the other rejections. `test-libc.R` lists the
+recorded rows that differ on this account one by one.
+
+**Whitespace in a zone is modeled, and only partly measured.** raddr refuses it
+outright as `bad_zone` rather than passing it as a name. The recorded rows hold
+only a space, and they show a rejection, not its cause. Tab, CR, LF, VT and FF
+follow from Linux's rule that an interface name contains no whitespace; nobody
+has measured them. raddr does not otherwise check names, so other text that no
+Linux interface can be named (a `/` or `:`, or an over-long name) is still
+accepted as a name.
 
 Six fixture rows are therefore expected to differ from the `pton` oracle column,
 and `tests/testthat/test-ipv6.R` names them individually rather than matching a

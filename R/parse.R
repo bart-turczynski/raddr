@@ -407,16 +407,32 @@ composed_reading <- function(x, dialect) {
   gai
 }
 
+# One grammar of a Linux dialect. Its codes are settled here, against its own
+# acceptance and attempt, so that a composition unions only the reasons of a
+# part that declined, as `addr_codes()` does from the stored columns for Apple.
+linux_part <- function(x, v4, v6, codes) {
+  part <- parse_dialect_full(x, v4, v6, codes = codes)
+  if (codes) {
+    colon <- grepl(":", x, fixed = TRUE) & !is.na(x)
+    part$mask <- settle_mask(
+      part$mask,
+      accepted = !is.na(field(part$address, "family")),
+      attempt = ip_attempt(x, colon, !is.null(v6))
+    )
+  }
+  part
+}
+
 # One Linux dialect over a character vector: the address and, if asked for, the
 # reason codes. Apple's `getaddrinfo` ends by lifting the scope out of
 # fe80::/10; neither Linux libc does, so there is no such step here.
 linux_reading <- function(x, dialect, codes = FALSE) {
   rules <- linux_rules[[dialect]]
-  first <- parse_dialect_full(x, rules$v4, rules$v6, codes = codes)
+  first <- linux_part(x, rules$v4, rules$v6, codes)
   if (is.null(rules$fallback)) {
     return(first)
   }
-  second <- parse_dialect_full(x, rules$fallback, codes = codes)
+  second <- linux_part(x, rules$fallback, NULL, codes)
   gated <- gai_whitespace(x)
   mask <- bitwOr(first$mask, second$mask)
   mask[gated] <- bitwOr(mask[gated], code_bit("whitespace"))

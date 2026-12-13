@@ -454,16 +454,33 @@ test_that("each Linux rejection names its own reason", {
   expect_identical(
     as.character(addr_outcome(p, "aton_musl"))[[4L]], "not_an_address"
   )
+  # The fallback's reasons are in the union (`empty_hex`), but only the reasons
+  # of a primitive that declined: `inet_aton` reads "1.2.3.4 " under glibc, and
+  # the gate alone refuses it.
   glibc <- c(
+    "", "out_of_range+wrong_part_count",
+    "not_a_number+empty_hex+wrong_part_count", "whitespace",
     "", "zone_scope_not_permitted", "bad_zone", "bad_zone", "bad_zone",
     "multiple_zones", "", "bad_hextet", "bad_hextet+whitespace", ""
   )
-  expect_identical(codes("getaddrinfo_glibc")[5:14], glibc)
+  expect_identical(codes("getaddrinfo_glibc"), glibc)
   musl <- glibc
-  musl[[7L]] <- "zone_scope_not_permitted"
-  expect_identical(codes("getaddrinfo_musl")[5:14], musl)
-  for (dialect in c("getaddrinfo_glibc", "getaddrinfo_musl")) {
-    expect_true("whitespace" %in% addr_codes(p, dialect)[[4L]])
+  musl[[11L]] <- "zone_scope_not_permitted"
+  expect_identical(codes("getaddrinfo_musl"), musl)
+})
+
+test_that("the whitespace gate adds no reason a primitive did not have", {
+  # Neither primitive takes "hello world" for an address, so neither has a
+  # reason to refuse it. Apple's composition says the same.
+  p <- addr_parse(c("1.2.3.4 ", "hello world"))
+  for (dialect in c("getaddrinfo", "getaddrinfo_glibc", "getaddrinfo_musl")) {
+    expect_identical(
+      addr_codes(p, dialect), list("whitespace", "whitespace"), info = dialect
+    )
+    expect_identical(
+      as.character(addr_outcome(p, dialect)), rep("rejected", 2L),
+      info = dialect
+    )
   }
 })
 

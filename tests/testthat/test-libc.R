@@ -490,6 +490,9 @@ test_that("the Linux dialects keep the shape of the other parsers", {
     expect_error(read(1), class = "vctrs_error_cast")
   }
   # A colon after whitespace is still IPv4 to an `inet_aton` that stops there.
+  # Not a measured literal: both answers are derived from the recorded
+  # `1.2.3.4 x` row of ipv4-libc-{glibc,musl}.csv, which glibc's `inet_aton`
+  # reads as 1.2.3.4 and musl's rejects.
   expect_identical(bare(addr_aton_glibc("1.2.3.4 :5")), "1.2.3.4")
   expect_identical(bare(addr_aton_musl("1.2.3.4 :5")), "")
 })

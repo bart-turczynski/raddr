@@ -87,10 +87,18 @@ zone_is_number <- function(zone) {
   grepl("^[0-9]+\\z", zone, perl = TRUE)
 }
 
-# The zones glibc and musl `getaddrinfo` reject whatever the address: an empty
-# one, a number over 32 bits, and one containing whitespace, which no Linux
-# interface can be named. A double compares any digit run against 2^32 - 1
-# correctly, since it is only inexact far above it.
+# The zones the glibc and musl `getaddrinfo` dialects reject whatever the
+# address: an empty one, a number over 32 bits, and one containing whitespace.
+#
+# The first two are measured. Of whitespace, the recorded rows hold only a
+# space, and they show a rejection, not its cause. Tab, CR, LF, VT and FF are
+# modeled from Linux's rule that an interface name contains no whitespace, not
+# measured.
+# raddr does not check names beyond that: other text no Linux interface can be
+# named (a "/" or ":", or an over-long name) is still accepted as a name.
+#
+# A double compares any digit run against 2^32 - 1 correctly, since it is only
+# inexact far above it.
 zone_is_bad <- function(zone) {
   over <- zone_is_number(zone)
   over[over] <- as.numeric(zone[over]) > 4294967295
