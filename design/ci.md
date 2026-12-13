@@ -3,7 +3,7 @@
 raddr runs fleet-ci's tiered CI (seor ADR 0012) since the fleet-ci migration
 (`SEOR-aukvuvtw`, 2026-10-30). `.gitlab-ci.yml` includes fleet-ci's
 `templates/r-package.yml`, pinned by commit SHA (v1.3.0), and sets only
-package variables plus one `x-*` job, `x-floor`; `.fleet-ci.yml` holds the
+package variables plus two `x-*` jobs, `x-floor` and `x-registry`; `.fleet-ci.yml` holds the
 local gate's settings, and `.fleet-ci/` is fleet-ci's vendored gate (re-run
 fleet-ci's `bin/vendor`, never edit it). The job names below are the
 template's. The former shape, `data-raw/verify.sh` run by a `verify` pre-push
@@ -14,8 +14,8 @@ hook and by `check:linux-release` on every push to `main`, is recorded in
 | --- | --- | --- |
 | hygiene hooks | pre-commit, at commit and at push | `.pre-commit-config.yaml`. At commit: the hygiene fixers (end of file, trailing whitespace, line endings; fixtures and `.fleet-ci/` excluded), the large-file, merge-conflict, YAML and case-conflict checks, codespell, and `floor-drift` when a floor input changes. At push: codespell again, the citation, BugReports, NEWS-terseness and toolchain checks, the `check-news.py` self-test when that script changes, and the `fleet-ci-hook-installed` check (refuses the push when fleet-ci's hook is not installed) |
 | T0 | every push whose diff against `main` is docs-only (`docs/**/*.md`, `design/**/*.md`, `_pkgdown.yml`, minus `.fleet-ci.yml`'s `docs_exclude`), locally, the pre-push hook | the gate's docs tier, `.fleet-ci/gate` in the fleet image (`fleet-r`): spelling, the pkgdown destination check and `pkgdown::check_pkgdown()` |
-| T1 | every other push, locally, the pre-push hook | the gate's full tier: T0's checks, then floor drift with its self-test (`data-raw/check-floor-drift.R`), lintr, docs drift (`scripts/check-docs-drift.R`), the URL check (`data-raw/check-urls.R`), README drift (`scripts/check-readme-drift.sh`), the NEWS heading (`scripts/check-news-version.R`), and one `R CMD check --as-cran --no-manual` (`NOT_CRAN=true`, incoming checks off) that fails on an ERROR, a WARNING, a failed test or a skip not on `allowed_skips` |
-| T2 | the weekly `deep-check` schedule; every T3 run | `t2-check-release`, `t2-check-oldrel`, `t2-check-devel`, `x-floor` (R 4.1.3, in place of `t2-floor`), `t2-locale` (`R CMD check` under `LC_ALL=C`), `t2-ascran` (incoming and URLs on), `coverage` (fails below 95%), `osv-audit`, `security-audit`, `citation-version` |
+| T1 | every other push, locally, the pre-push hook | the gate's full tier: T0's checks, then floor drift with its self-test (`data-raw/check-floor-drift.R`), lintr, docs drift (`scripts/check-docs-drift.R`), the URL check (`data-raw/check-urls.R`), README drift (`scripts/check-readme-drift.sh`), the NEWS heading (`scripts/check-news-version.R`), the offline self-test of the IANA check (`data-raw/check-registry-upstream.R --self-test`), and one `R CMD check --as-cran --no-manual` (`NOT_CRAN=true`, incoming checks off) that fails on an ERROR, a WARNING, a failed test or a skip not on `allowed_skips` |
+| T2 | the weekly `deep-check` schedule; every T3 run | `t2-check-release`, `t2-check-oldrel`, `t2-check-devel`, `x-floor` (R 4.1.3, in place of `t2-floor`), `t2-locale` (`R CMD check` under `LC_ALL=C`), `t2-ascran` (incoming and URLs on), `coverage` (fails below 95%), `osv-audit`, `security-audit`, `citation-version`; on the schedule only, `x-registry` |
 | T3 | a `RELEASE=1` web pipeline on `main`; a `v*` tag | all of T2 plus `t3-manual` (the PDF manual); the tag, or `RELEASE=1` on a tag, adds `pages` |
 
 Pushes to `main` or a branch, merge requests and API pipelines (`glab ci run`)
@@ -23,6 +23,22 @@ create no pipeline at all, and neither does a web pipeline without
 `RELEASE=1` (or `PAGES=1` on a tag). An empty pipeline list is not a pass:
 the merge gate is the local gate (T0 or T1), run before the branch leaves the
 machine.
+
+## The weekly IANA check
+
+`x-registry` runs `data-raw/check-registry-upstream.R`, which fetches the four
+bundled registries' CSV and XML files from iana.org and compares them with
+`R/sysdata.rda`. It is red for three reasons, named on the log's last line:
+
+| Reason | Meaning | What to do |
+| --- | --- | --- |
+| `CHANGED` | The parsed table or the editorial date differs. `[registry]` lines can change what raddr answers; `[text]` lines are citations and notes | Review the lines, then run `data-raw/build-registry.R` |
+| `DATE UNREADABLE` | The XML arrived without a date `xml_last_updated()` can read | Fix the lookup in `data-raw/registry-tools.R` |
+| `FETCH FAILED` | A file did not arrive after three tries. It says nothing about the registry | Run the script by hand; if it fails again, check the URL |
+
+It runs on the weekly schedule only, never in a `RELEASE=1` or `v*` tag
+pipeline, so run the script by hand before a release. It sits in the `report`
+stage with `needs: []`, so a red run skips neither `coverage` nor the audits.
 
 ## Before a CRAN release
 
@@ -86,9 +102,9 @@ feasibility and URL checks, before a submission.
 
 These live in GitLab's project settings, so a clone does not carry them:
 
-- **Pipeline schedule 4467064** (Build > Pipeline schedules), "Weekly deep
-  check (fleet standard)", `0 21 * * 2` Europe/Warsaw on `main`, carrying
-  `SCHEDULE_KIND=deep-check` (read back 2026-10-30). Required: it is T2's only
+- **Pipeline schedule 4467064** (Build > Pipeline schedules), "Weekly T2
+  (fleet standard)", `0 21 * * 6` Europe/Warsaw on `main`, carrying
+  `SCHEDULE_KIND=deep-check` (read back 2026-12-13). Required: it is T2's only
   unattended run, and every pipeline on `main` carries `coverage`, so the
   coverage badge reads it.
 - **Pipeline schedule 4472813**, `SCHEDULE_KIND=dependency-audit`. The

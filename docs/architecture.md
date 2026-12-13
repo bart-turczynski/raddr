@@ -2264,7 +2264,8 @@ date as `<updated>` directly under the root `<registry>`.
   search stops at the first nested `<registry>`, `<record>` or `<people>`. A
   renamed, duplicated, empty, misformatted or commented-out date, one that only
   a nested element carries, an HTML error page and an empty file each yield `NA`
-  with a warning; each was exercised by mutating a saved file.
+  with a warning. `data-raw/check-registry-upstream.R --self-test` covers each
+  case, and the local gate runs it.
 - `--input DIR` reads `<stem>.xml` first, then an archived `<stem>.xhtml`, then
   the sidecar. The page reader is kept unchanged so that archives from before
   the redesign still rebuild their stamp; it refuses a redesigned page.
@@ -2275,6 +2276,15 @@ date as `<updated>` directly under the root `<registry>`.
 The served headers now err the other way. Three of the four files are served
 with `2026-10-13`, a year after IANA's last edit, so the header rule would today
 report unchanged data as fresh.
+
+**A weekly check asks IANA (`RADD-bihdbisc`, 2026-12-13).** `--check` compares
+committed files with each other, and `addr_registry_outdated()` reports age, so
+neither notices an edit at IANA. `data-raw/check-registry-upstream.R` does: it
+compares the parsed upstream tables and editorial dates with the bundled ones,
+and reports a change, an unreadable date and a failed fetch as three separate
+reasons. It never compares served headers, for the reason above. It is
+maintainer tooling run by CI (`design/ci.md`); the package still makes no
+network request.
 
 #### 7.1.2 One snapshot id, and why one is safe here **[implemented 2026-07-30]**
 
