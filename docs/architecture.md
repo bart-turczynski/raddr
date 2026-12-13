@@ -2185,8 +2185,9 @@ from the three whitespace hooks. **A vendoring pattern needs an exemption from
 the repo's formatting, or the formatting silently invalidates the provenance.**
 
 **An undated snapshot is outdated (see §7.2 for the overlay's own stamp).** The
-CSVs carry no version field, so the stamp is scraped (§7.1.1). The stamp is the
-**older** of the two halves, and is `NA` if either half is undated;
+CSVs carry no version field, so the stamp is read from the registry XML
+(§7.1.1). The stamp is the **older** of the two halves, and is `NA` if either
+half is undated;
 `addr_registry_outdated()` then returns `TRUE`. Treating absence of evidence as
 evidence of freshness is the one failure a staleness check exists to prevent.
 
@@ -2260,10 +2261,10 @@ a bet on both. The registry's XML, a sibling of the CSV export, carries the same
 date as `<updated>` directly under the root `<registry>`.
 
 - Exactly one such element is required, and only the root's own counts: the
-  search stops at the first nested `<registry>`. A renamed, duplicated, empty,
-  misformatted, commented-out or sub-registry-only date, an HTML error page and
-  an empty file each yield `NA` with a warning; each was exercised by mutating a
-  saved file.
+  search stops at the first nested `<registry>`, `<record>` or `<people>`. A
+  renamed, duplicated, empty, misformatted or commented-out date, one that only
+  a nested element carries, an HTML error page and an empty file each yield `NA`
+  with a warning; each was exercised by mutating a saved file.
 - `--input DIR` reads `<stem>.xml` first, then an archived `<stem>.xhtml`, then
   the sidecar. The page reader is kept unchanged so that archives from before
   the redesign still rebuild their stamp; it refuses a redesigned page.

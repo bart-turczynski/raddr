@@ -736,10 +736,11 @@ iso_date_or_na <- function(x, label) {
 # root `<registry>` element, and it is already ISO upstream, so unlike
 # http_date_to_iso() this needs no month map.
 #
-# Only the ROOT registry's own date counts. Sub-registries are nested
-# `<registry>` elements that may carry dates of their own, so the search stops
-# where the first one opens. `<created>` is a different element and cannot be
-# mistaken for this one.
+# Only the ROOT registry's own date counts. Sub-registries, records and people
+# may carry dates of their own, so the search stops where the first of them
+# opens. All three kinds matter: ipv4-address-space.xml has no sub-registry, and
+# its records sit directly under the root. `<created>` is a different element
+# and cannot be mistaken for this one.
 #
 # Exactly one such element is required. Every failure -- not a registry file, no
 # element, several elements, a value that is not a date -- returns NA with a
@@ -753,11 +754,12 @@ xml_last_updated <- function(path, label = path) {
   # A commented-out element is not an element.
   xml <- gsub("(?s)<!--.*?-->", "", xml, perl = TRUE)
 
-  opens <- gregexpr("<registry[[:space:]>]", xml)[[1]]
+  root <- regexpr("<registry[[:space:]>]", xml)
   found <- character()
-  if (opens[1] > 0L) {
-    end <- if (length(opens) > 1L) opens[2] - 1L else nchar(xml)
-    head <- substr(xml, opens[1], end)
+  if (root > 0L) {
+    head <- substring(xml, root + nchar("<registry"))
+    nested <- "(?s)<(registry|record|people)[\\s/>].*$"
+    head <- sub(nested, "", head, perl = TRUE)
     found <- regmatches(
       head, gregexpr("<updated>[^<]*</updated>", head)
     )[[1]]
