@@ -198,7 +198,12 @@ test_that("glibc and musl inet_pton take no zone ID at all", {
     d <- zone_native(libc)
     zoned <- grepl("%", d$input, fixed = TRUE)
     expect_false(any(nzchar(d$pton[zoned])), label = libc)
-    expect_true(all(nzchar(apple$pton[zoned])), label = libc)
+    # Apple refuses three of them, and for the literal rather than the zone:
+    # whitespace in the address, and a second "%".
+    malformed <- c("fe80::1 %1", "fe80::1%1%1", "fe80::1%{lo}%{lo}")
+    expect_identical(
+      d$template[zoned & !nzchar(apple$pton)], malformed, label = libc
+    )
   }
 })
 
@@ -268,7 +273,7 @@ test_that("Linux getaddrinfo zones only a scoped address, and a real name", {
   # far the Linux reading of a zoned literal can be read across.
   for (libc in c("glibc", "musl")) {
     d <- zone_native(libc)
-    # Link-local and multicast carry a zone; global, loopback and a full-arity
+    # Link-local and multicast carry a name; global, loopback and a full-arity
     # unicast address do not.
     expect_identical(d["fe80::1%{lo}", "gai_scope"], "1", label = libc)
     expect_identical(d["ff02::1%{lo}", "gai_scope"], "1", label = libc)
@@ -290,5 +295,61 @@ test_that("Linux getaddrinfo zones only a scoped address, and a real name", {
   for (accepted in c("2001:db8::1%{lo}", "::1%{lo}", "1:2:3:4:5:6:7:8%{lo}",
                      "fe80::1%{LO}", "fe80::1%bogus0")) {
     expect_true(nzchar(apple[accepted, "getaddrinfo"]), label = accepted)
+  }
+})
+
+test_that("the name rule is the address's; a number is taken anywhere", {
+  # Recorded 2026-12-13. The rows above are all names, and read alone they say
+  # that a global address carries no zone on Linux. It carries a numeric one.
+  anywhere <- c(
+    "2001:db8::1%1", "::1%1", "::%1", "::ffff:1.2.3.4%1",
+    "1:2:3:4:5:6:7:8%1", "ff01::1%1", "ff02::1%1", "ff05::1%1", "fec0::1%1",
+    "febf::1%1"
+  )
+  nowhere <- paste0(
+    c("2001:db8::1", "::1", "1:2:3:4:5:6:7:8", "::ffff:1.2.3.4", "ff00::1",
+      "ff03::1", "ff05::1", "ff0e::1", "fec0::1", "fe7f::1"),
+    "%{lo}"
+  )
+  for (libc in c("glibc", "musl")) {
+    d <- zone_native(libc)
+    expect_identical(d[anywhere, "gai_scope"], rep("1", 10L), label = libc)
+    expect_false(any(nzchar(d[nowhere, "getaddrinfo"])), label = libc)
+    link <- paste0(c("fe80::1", "febf::1", "ff02::1", "ff12::1", "ff32::1",
+                     "fff2::1"), "%{lo}")
+    expect_identical(d[link, "gai_scope"], rep("1", 6L), label = libc)
+  }
+})
+
+test_that("glibc takes a name on interface-local multicast, musl does not", {
+  # The one IPv6 input the two Linux libcs are known to disagree about.
+  glibc <- zone_native("glibc")
+  musl <- zone_native("musl")
+  differs <- glibc$template[glibc$getaddrinfo != musl$getaddrinfo]
+  expect_identical(
+    differs, paste0(c("ff01::1", "ff11::1", "ff31::1", "fff1::1"), "%{lo}")
+  )
+  expect_false(any(nzchar(musl[differs, "getaddrinfo"])))
+  expect_identical(glibc$pton, musl$pton)
+})
+
+test_that("a Linux numeric zone is 32-bit decimal, leading zeros and all", {
+  for (libc in c("glibc", "musl")) {
+    d <- zone_native(libc)
+    scopes <- c(
+      "fe80::1%0" = "0", "fe80::1%01" = "1",
+      "fe80::1%00000000000000000000000001" = "1",
+      "fe80::1%4294967295" = "4294967295",
+      "2001:db8::1%4294967295" = "4294967295"
+    )
+    expect_identical(d[names(scopes), "gai_scope"], unname(scopes),
+                     label = libc)
+    refused <- c(
+      "fe80::1%4294967296", "fe80::1%18446744073709551617",
+      "2001:db8::1%4294967296", "fe80::1%", "2001:db8::1%", "fe80::1% 1",
+      "fe80::1%1 ", "fe80::1%{lo} ", "fe80::1 %1", "fe80::1%1%1",
+      "fe80::1%{lo}%{lo}"
+    )
+    expect_false(any(nzchar(d[refused, "getaddrinfo"])), label = libc)
   }
 })
