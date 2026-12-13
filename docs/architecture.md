@@ -1127,25 +1127,48 @@ gets wrong:
   marks globally reachable — PCP and TURN anycast, AS112 twice, AMT — take a
   MUST-drop they do not deserve. `64:ff9b::192.31.196.1` is the case.
 - Without `category = global`, `8.8.8.8` reads as non-global (its layer has no
-  policy column) and `224.0.0.0/4` reads as nothing at all. That second failure
-  is CVE-2025-8267's shape, one level in.
+  policy column) and an embedded `224.0.0.0/4` address reads as nothing at all.
+  That second failure is CVE-2025-8267's shape, one level in.
 
 This is **not** the `category` deny-list §5.3.3 forbids. It reads one *positive*
 level, only in the layer that has no other column, and a level added later
 changes no answer that layer gives today.
 
 **It is exported, as of 2026-07-31.** Nothing in the rule is specific to an
-extracted address — both layers cover IPv6 too — so the same body answers the
-question for an outer address, and `addr_global_reachability()` is that export.
-It stayed internal for as long as raddr was its own only consumer. The argument
-for exporting it is that the alternative is worse: §5.3.3 tells a policy layer
-not to enumerate `category`, which leaves an external consumer with no
-sanctioned route to the positive fact and a strong incentive to rebuild it from
-the vocabulary it was just warned off. The export is a *fact* accessor, named so
-it cannot be read as allow/deny, and the three-valued return is the contract.
+extracted address — both layers cover IPv6 too — so the same two layers answer
+the question for an outer address, and `addr_global_reachability()` is that
+export, with the one exception below. It stayed internal for as long as raddr
+was its own only consumer. The argument for exporting it is that the
+alternative is worse: §5.3.3 tells a policy layer not to enumerate `category`,
+which leaves an external consumer with no sanctioned route
+to the positive fact and a strong incentive to rebuild it from the vocabulary
+it was just warned off. The export is a *fact* accessor, named so it cannot
+be read as allow/deny, and the three-valued return is the contract.
 `NA` is a third answer, and R propagates it rather than resolving it — `any()`
 returns `NA` instead of `FALSE`, `which()` drops the element, `if` errors — so
 the docs say in terms that a consumer must branch on all three.
+
+**The export differs from the rules on multicast, and only there**
+**[changed 2026-12-13].** The three rules ask whether the embedded address is
+global *unicast*. Multicast answers that with an affirmative no, so the internal
+predicate keeps `FALSE` and the codes fire on `2002:e000:1::`. The export is
+asked whether an address is globally *reachable*, and for `224.0.0.0/4` and
+`ff00::/8` no vendored source says: neither special-purpose registry lists them,
+and the address-space layer's question is about unicast delegation. It used to
+return the rules' `FALSE` there, which asserted a fact IANA does not state; it
+now returns `NA`. Two alternatives were considered and not taken:
+
+- **Deriving it from the RFC 4291 §2.7 scope.** Scope bounds where a group's
+  traffic may go and does not say the group is reachable, several scopes depend
+  on administrative configuration, and IPv4 multicast has no scope field.
+- **Widening `NA` to `unallocated` space** (`fec0::1`, `4000::1`). IANA is
+  silent in the special-purpose registries there too, but the address-space
+  layer does answer its own question for unicast space: it is not delegated.
+  Those stay `FALSE`.
+
+One function cannot serve both: `add_classify_code()` drops an `NA`, so pointing
+the extractor at the exported answer silences all three MUST codes on embedded
+multicast.
 
 **A disagreement worth recording: RFC 7050 versus IANA, on `192.0.0.170`**
 **[verified 2026-07-27].** RFC 7050 §2 constructs `Pref64::WKA` for NAT64
@@ -1517,7 +1540,12 @@ reading IANA's `N/A` as `FALSE`, one level up — so the record says which
 registry answered rather than leaving a caller to re-derive it by looking the
 block up in both accessors.
 
-It also makes `registry_version` honest. §7.3 fixed the two pairs' stamps
+`addr_global_reachability()` adds no field for its own `NA`s, because the record
+already separates them: `registry = address_space` with `category = multicast`
+is the multicast one (§5.2.4), and every other `NA` for a present address has
+`registry = special_purpose` and is IANA's own.
+
+The `registry` field also makes `registry_version` honest. §7.3 fixed the two pairs' stamps
 separately *because* one date across both would assert something about a table
 it says nothing about; a per-row version with no per-row registry reintroduces
 exactly that ambiguity. So the two travel together, and P7 is satisfied per row
@@ -1630,7 +1658,8 @@ Three properties keep the opt-in from eroding the default:
    the local-use prefix. There is no equivalent requirement for a
    network-specific prefix, so no code is emitted here even when the embedded
    address is not global. The fact is available from
-   `addr_global_reachability()`; the policy is the consumer's.
+   `addr_global_reachability()`, except that embedded multicast answers `NA` there
+   and shows as `category = "multicast"`; the policy is the consumer's.
 
 The geometry is the same length-keyed table the fixed prefixes read, so the
 u-byte split at `/40`, `/48` and `/56` is handled by construction. That splice is

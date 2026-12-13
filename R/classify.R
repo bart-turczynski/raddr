@@ -847,11 +847,10 @@ addr_embeddings <- function(x) {
 
 #' Whether an address is in globally reachable space
 #'
-#' The two-layer positive fact raddr already uses internally to decide the
-#' antecedent of RFC 6052 section 3.1, RFC 3056 section 9 and RFC 4380
-#' section 4. It is a **fact, not a verdict**: it reports what the two vendored
-#' registry layers say, and says nothing about whether a caller should permit
-#' the address.
+#' The answer the two vendored registry layers give between them, as `TRUE`,
+#' `FALSE` or `NA`. It is a **fact, not a verdict**: it reports what those
+#' layers say, and says nothing about whether a caller should permit the
+#' address.
 #'
 #' @section The two layers, and why both:
 #'
@@ -863,15 +862,15 @@ addr_embeddings <- function(x) {
 #'     anycast, AS112 twice, AMT -- read as non-global.}
 #'   \item{address space}{that layer has no policy column at all, and the
 #'     question it does answer is whether the space is delegated to an RIR,
-#'     which is `category = "global"`. Without it `8.8.8.8` reads as non-global
-#'     and `224.0.0.0/4` reads as nothing -- CVE-2025-8267's shape.}
+#'     which is `category = "global"`. Without it `8.8.8.8` has no answer. That
+#'     question is about unicast space, so multicast answers `NA`.}
 #' }
 #'
 #' This is **not** the `category` deny-list [addr_category()] warns against. It
-#' reads one *positive* level, only in the layer that has no other column, and
-#' a level added later changes no answer that layer gives today. Reaching this
-#' fact through this function rather than rebuilding it from `category` is the
-#' whole reason it is exported.
+#' reads `category` only in the layer that has no other column, and only two
+#' levels of it: `"global"` to answer `TRUE`, and `"multicast"` to withhold an
+#' answer. Reaching this fact through this function rather than rebuilding it
+#' from `category` is the whole reason it is exported.
 #'
 #' @section `NA` is a third answer, not a missing one:
 #'
@@ -888,15 +887,29 @@ addr_embeddings <- function(x) {
 #' The Teredo `N/A` has an unrelated cause -- relay advertisement is
 #' per-deployment -- and no bits in the address answer it.
 #'
-#' Handle it explicitly. R propagates `NA` rather than resolving it: `any()`
+#' Every multicast address, in `224.0.0.0/4` and `ff00::/8`, also answers `NA`.
+#' Neither special-purpose registry lists those blocks, so IANA states no
+#' reachability for them. An IPv6 multicast scope (RFC 4291 section 2.7) does
+#' not fill the gap: it bounds where a group's traffic may go, and does not say
+#' that the group is reachable. In the [addr_classify()] record this `NA` is the
+#' one with `registry = "address_space"` and `category = "multicast"`.
+#'
+#' The `"unallocated"` category, such as `fec0::/10`, answers `FALSE` and not
+#' `NA`: the address-space layer does answer its own question there, and says
+#' the space is not delegated.
+#'
+#' Handle `NA` explicitly. R propagates it rather than resolving it: `any()`
 #' returns `NA` instead of `FALSE`, `which()` drops the element entirely, and
 #' `if` raises an error on it. A policy layer must branch on all three values
 #' rather than let the third fall through to either side. raddr reports it;
 #' deciding what it costs is the caller's.
 #'
 #' @param x A `raddr_address`, `raddr_class` or `raddr_embedding` vector. An
-#'   embedding is classified by its extracted address, so the answer is the
-#'   same one the classify layer used when grading that embedding.
+#'   embedding is classified by its extracted address, so the answer is the one
+#'   that address gets on its own. It is also the one the classify layer graded
+#'   that embedding on, with one exception: multicast is `NA` here, while the
+#'   `*_not_global` codes ask whether the address is global *unicast* and so
+#'   still fire on it.
 #'
 #' @return A logical vector the same length as `x`: `TRUE`, `FALSE` or `NA`.
 #'
@@ -911,6 +924,9 @@ addr_embeddings <- function(x) {
 #'
 #' # Both families, one rule
 #' addr_global_reachability(addr_pton(c("2001:4860:4860::8888", "fe80::1")))
+#'
+#' # IANA states no reachability for multicast, whatever its scope
+#' addr_global_reachability(addr_pton(c("224.0.0.1", "ff02::1", "ff0e::1")))
 #'
 #' # The outer address and what it embeds are separate questions: this block is
 #' # globally reachable and the IPv4 inside it is not
