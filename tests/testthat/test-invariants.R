@@ -215,19 +215,27 @@ test_that("section 5.2.1's two silences are told apart on every row", {
   # `rejected` and `not_an_address` look alike and are not: the first is a
   # dialect that has the grammar and declines to see an address, the second is
   # a dialect with nothing to say about the family the literal is spelled in.
-  # Only the first is dissent, and only the first has a reason -- so the codes
-  # column is exactly the `rejected` cells, on every row and in both directions.
+  # Only the first is dissent, and only the first has a reason -- so the
+  # rejection codes are exactly the `rejected` cells, on every row and in both
+  # directions. `zone_fold_host_dependent` is the one code that is not a reason
+  # for a refusal, and it sits only where `pton` accepted.
   literals <- corpus_literals()
   p <- addr_parse(literals)
   outcomes <- outcome_matrix(p)
 
   for (dialect in primitives) {
-    has_codes <- lengths(addr_codes(p, dialect)) > 0L
+    codes <- addr_codes(p, dialect)
+    folds <- vapply(codes, function(x) {
+      "zone_fold_host_dependent" %in% x
+    }, logical(1L))
+    refusals <- lapply(codes, setdiff, "zone_fold_host_dependent")
     expect_identical(
-      has_codes,
+      lengths(refusals) > 0L,
       !is.na(outcomes[, dialect]) & outcomes[, dialect] == "rejected",
       info = dialect
     )
+    expect_true(all(outcomes[folds, dialect] == "ok"), info = dialect)
+    expect_identical(any(folds), dialect == "pton", info = dialect)
   }
 
   # And the record's one derived status is a function of those four cells and

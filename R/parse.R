@@ -37,7 +37,8 @@ primitive_rules <- list(
 #' `addr_parse()` is raddr's primary answer. It reads each literal under all
 #' four dialect primitives and reports every reading, the outcome of each, and
 #' the reason codes behind each rejection -- rather than picking one reading and
-#' discarding the rest.
+#' discarding the rest. One code, `zone_fold_host_dependent`, marks an accepted
+#' reading instead; see [addr_codes()].
 #'
 #' @section Why the outcome is per-dialect:
 #'
@@ -142,9 +143,11 @@ addr_parse <- function(x) {
     outcome[[dialect]] <- outcome_factor(accepted, attempt[[dialect]], x)
     # A dialect that never treated the input as an address has no objection to
     # it either, so its codes are empty rather than whatever its IPv4 rules
-    # happened to make of a hostname.
+    # happened to make of a hostname. A dialect that accepted keeps only the
+    # codes that qualify a reading, never one that explains a refusal.
     mask <- readings[[dialect]]$mask
-    mask[accepted | !attempt[[dialect]]] <- 0L
+    mask[accepted] <- bitwAnd(mask[accepted], accepted_parse_mask)
+    mask[!accepted & !attempt[[dialect]]] <- 0L
     codes[[dialect]] <- new_list_of(codes_from_mask(mask), ptype = character())
   }
 
@@ -378,6 +381,20 @@ composed_reading <- function(x, dialect) {
 #' chooses which of the finished readings to look at. That is why there is a
 #' dialect argument on these and not on [addr_parse()].
 #'
+#' @section A code is not always a rejection:
+#'
+#' Every parse code but one explains why a dialect declined a literal.
+#' `zone_fold_host_dependent` sits on a `pton` reading whose outcome is `"ok"`:
+#' the literal is a `fe80::/10` address with a non-empty zone ID, and the
+#' address bits Apple's `inet_pton()` returns for it depend on the host's
+#' interfaces. raddr's reading keeps the bits as written and the zone in
+#' [addr_zone()]. So test [addr_outcome()] for a rejection, not whether
+#' `addr_codes()` is empty.
+#'
+#' The code appears for `dialect = "pton"` and in the `NULL` union, and not for
+#' `"getaddrinfo"` or `"curl"`, whose readings always have the second hextet of
+#' such an address cleared.
+#'
 #' @param x A `raddr_parse` vector.
 #' @param dialect One of `"strict"`, `"whatwg"`, `"pton"`, `"aton"`,
 #'   `"getaddrinfo"` or `"curl"`. For `addr_codes()`, `NULL` unions every
@@ -399,6 +416,11 @@ composed_reading <- function(x, dialect) {
 #' addr_codes(p, "strict")
 #' addr_status(p)
 #' addr_is_divergent(p)
+#'
+#' # Accepted, with a code: Apple's bits for this literal depend on the host
+#' zoned <- addr_parse("fe80::1%lo0")
+#' addr_outcome(zoned, "pton")
+#' addr_codes(zoned, "pton")
 #'
 #' @name parse-accessors
 NULL
@@ -603,10 +625,14 @@ obj_print_footer.raddr_parse <- function(x, ...) {
 
 describe_reading <- function(x, dialect, i) {
   outcome <- as.character(field(x, "outcome")[[dialect]][[i]])
-  if (identical(outcome, "ok")) {
-    return(addr_format(vec_slice(field(x, dialect), i)))
-  }
   codes <- field(x, "codes")[[dialect]][[i]]
+  if (identical(outcome, "ok")) {
+    reading <- addr_format(vec_slice(field(x, dialect), i))
+    if (!length(codes)) {
+      return(reading)
+    }
+    return(sprintf("%s <%s>", reading, toString(codes)))
+  }
   if (!length(codes)) {
     return(sprintf("<%s>", outcome))
   }

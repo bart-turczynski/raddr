@@ -367,11 +367,15 @@ test_that("addr_parse() is total over a generated literal", {
       expect_false(is.na(outcome))
       # Section 5.2.1's two silences, told apart on this row: `rejected` is a
       # dialect that has the grammar and declines, and it is the only outcome
-      # carrying a reason.
+      # carrying a reason for a refusal. The one code that is not such a reason
+      # sits only on a reading `pton` accepted.
+      codes <- addr_codes(p, dialect)[[1L]]
+      folds <- "zone_fold_host_dependent" %in% codes
       expect_identical(
-        lengths(addr_codes(p, dialect)) > 0L,
+        length(setdiff(codes, "zone_fold_host_dependent")) > 0L,
         outcome == "rejected"
       )
+      expect_true(!folds || (dialect == "pton" && outcome == "ok"))
     }
   }, tests = property_tests())
 })

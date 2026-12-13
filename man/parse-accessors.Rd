@@ -47,6 +47,22 @@ parsing already happened, under every dialect, and choosing one here only
 chooses which of the finished readings to look at. That is why there is a
 dialect argument on these and not on \code{\link[=addr_parse]{addr_parse()}}.
 }
+\section{A code is not always a rejection}{
+
+
+Every parse code but one explains why a dialect declined a literal.
+\code{zone_fold_host_dependent} sits on a \code{pton} reading whose outcome is \code{"ok"}:
+the literal is a \verb{fe80::/10} address with a non-empty zone ID, and the
+address bits Apple's \code{inet_pton()} returns for it depend on the host's
+interfaces. raddr's reading keeps the bits as written and the zone in
+\code{\link[=addr_zone]{addr_zone()}}. So test \code{\link[=addr_outcome]{addr_outcome()}} for a rejection, not whether
+\code{addr_codes()} is empty.
+
+The code appears for \code{dialect = "pton"} and in the \code{NULL} union, and not for
+\code{"getaddrinfo"} or \code{"curl"}, whose readings always have the second hextet of
+such an address cleared.
+}
+
 \examples{
 p <- addr_parse(c("0177.0.0.1", "127.0.0.1", "example.com"))
 
@@ -56,5 +72,10 @@ addr_outcome(p, "strict")
 addr_codes(p, "strict")
 addr_status(p)
 addr_is_divergent(p)
+
+# Accepted, with a code: Apple's bits for this literal depend on the host
+zoned <- addr_parse("fe80::1\%lo0")
+addr_outcome(zoned, "pton")
+addr_codes(zoned, "pton")
 
 }

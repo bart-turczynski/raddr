@@ -73,7 +73,8 @@
 #' Apple `inet_pton()` also does the reverse, writing a resolved interface index
 #' *into* the second hextet. raddr deliberately does not reproduce that: the
 #' index comes from the host's interface table, so it is not a function of the
-#' input, and raddr is pure and offline.
+#' input, and raddr is pure and offline. [addr_parse()] marks the `pton` reading
+#' of such a literal with the reason code `zone_fold_host_dependent` instead.
 #'
 #' The lift is Apple's own, measured 2026-07-29. glibc and musl do not
 #' perform it -- `fe80:abcd::1` stays `fe80:abcd::1` there -- and their
@@ -229,14 +230,7 @@ addr_getaddrinfo <- function(x) {
 gai_extract_scope <- function(a) {
   family <- field(a, "family")
   w1 <- widen_word(field(a, "w1"))
-  # fe80::/10, RFC 4291 section 2.5.6, as the first 32 bits: 0xFE800000 through
-  # 0xFEBFFFFF inclusive. The /10 is what Apple's resolver tests, so the /10 is
-  # what this models -- RFC 4291 section 2.5.6 also fixes the conformant format
-  # at fe80::/64 with 54 zero bits between, but a stricter gate here would stop
-  # reproducing the behavior this function exists to reproduce. The citation
-  # sources the BOUNDS; it is not a claim that the gate is conformance-checking.
-  link_local <- !is.na(family) & family == "v6" &
-    w1 >= 4269801472 & w1 <= 4273995775
+  link_local <- !is.na(family) & family == "v6" & in_link_local_block(w1)
   scope <- w1 %% 65536
   at <- which(link_local & scope != 0)
   if (!length(at)) {

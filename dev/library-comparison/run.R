@@ -497,6 +497,8 @@ classify_spec <- data.frame(
     "v6_site_local_deprecated",
     "v6_multicast_interface",
     "v6_multicast_link",
+    "v6_multicast_site",
+    "v6_multicast_organization",
     "v6_multicast_global",
     "v6_global_control"
   ),
@@ -554,6 +556,8 @@ classify_spec <- data.frame(
     "fec0::1",
     "ff01::1",
     "ff02::1",
+    "ff05::1",
+    "ff08::1",
     "ff0e::1",
     "2606:4700:4700::1111"
   ),
@@ -572,7 +576,9 @@ ra_addr <- addr_strict(cls_addrs)
 ra_cls <- addr_classify(ra_addr)
 ra_df <- as.data.frame(ra_cls)
 ra_gr <- addr_global_reachability(ra_cls)
+ra_mc <- addr_multicast(ra_addr)
 fmt_lgl <- function(x) ifelse(is.na(x), "NA", ifelse(x, "TRUE", "FALSE"))
+fmt_na <- function(x) ifelse(is.na(x), "NA", as.character(x))
 
 # R ipaddress classification
 rip <- ipaddress::ip_address(cls_addrs)
@@ -607,6 +613,9 @@ classify_iana <- cbind(
     raddr_iana_block = ifelse(is.na(ra_df$block), "", ra_df$block),
     raddr_iana_globally_reachable = fmt_lgl(ra_df$globally_reachable),
     raddr_global_reachability = fmt_lgl(ra_gr),
+    raddr_multicast_scope = fmt_na(ra_mc$scope),
+    raddr_multicast_scope_name = fmt_na(ra_mc$scope_name),
+    raddr_multicast_flags = fmt_na(ra_mc$flags),
     stringsAsFactors = FALSE
   ),
   rip_df,

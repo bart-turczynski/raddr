@@ -42,7 +42,9 @@ must not enumerate a descriptive classifier's output as its deny list.
 
 
 \describe{
-\item{\code{parse}}{Why a dialect declined to read a literal as an address.
+\item{\code{parse}}{What a dialect made of a literal. Every code but one says
+why the dialect declined to read it as an address. The exception,
+\code{zone_fold_host_dependent}, sits on a reading \code{pton} \strong{accepted}.
 Reported by \code{\link[=addr_codes]{addr_codes()}}.}
 \item{\code{classify}}{Facts about a parsed address noted during
 classification. Reported in the \code{codes} field of \code{\link[=addr_classify]{addr_classify()}}.}

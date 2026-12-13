@@ -1,5 +1,6 @@
 # raddr 0.1.2.9000
 
+* New parse code `zone_fold_host_dependent` marks accepted `pton` readings of zoned `fe80::/10` literals, so a non-empty `addr_codes()` no longer implies rejection; test `addr_outcome()` (`RADD-kpysgnpr`).
 * The bundled IANA registries are refreshed (retrieved 2026-12-13): `rfc` values now read like `[RFC 791, Section 3.2]`, and no classification changes (`RADD-vrgkuyxk`).
 * raddr now requires R >= 4.1.0, up from 4.0.0 (`SEOR-lavybtkr`).
 * `curl`, `jsonlite` and `rosv` are new in `Suggests` (`SEOR-fftbjnpl`).
@@ -7,6 +8,7 @@
 * `addr_global_reachability()` now returns `NA`, not `FALSE`, for every multicast address: IANA states no reachability for `224.0.0.0/4` or `ff00::/8` (`RADD-pjbkihtb`).
 * `addr_global_reachability()`'s help lists all four special-purpose blocks that answer `NA`, 6to4 and Teredo included.
 * The documentation site moved to <https://bart-turczynski.gitlab.io/raddr/> (`SEOR-hcmtspmv`).
+* New `addr_multicast()` reads the scope (RFC 7346 §2) and the flags (RFC 4291 §2.7) of an IPv6 multicast address, one data frame row per address (`RADD-cqfksxyi`).
 * New `vignette("why-raddr")` shows where IP address parsers disagree, with measured divergence tables.
 
 # raddr 0.1.2

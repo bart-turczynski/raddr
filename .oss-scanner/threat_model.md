@@ -25,8 +25,8 @@ Treat every address literal as attacker-controlled. It enters through:
   `integer_to_addr()`, which take strings, raw vectors or numbers.
 - Everything downstream of a parsed value: `addr_classify()`,
   `addr_category()`, `addr_embeddings()`, `addr_embedded_kind()`,
-  `addr_global_reachability()`, `addr_within()` / `addr_within_any()`,
-  `addr_format()`, `addr_expand()`, `addr_reverse_pointer()`.
+  `addr_global_reachability()`, `addr_multicast()`, `addr_within()` /
+  `addr_within_any()`, `addr_format()`, `addr_expand()`, `addr_reverse_pointer()`.
 
 Trusted: the calling R code and the arguments it chooses (the CIDR `blocks` of
 `addr_within*()`, the caller's NAT64 `prefix`, `max_age`), and the bundled

@@ -39,7 +39,7 @@ Recorded in `tests/testthat/fixtures/library-comparison/versions.csv`:
 | Linux glibc | `Ubuntu GLIBC 2.39-0ubuntu8.7` |
 | Linux musl | `alpine:3.20` |
 | Parser corpus | 2,063 unique non-missing literals (`sha256:ead4b1299bb9...`) |
-| Classification corpus | 55 canonical addresses (`sha256:de2c8ab21cec...`) |
+| Classification corpus | 57 canonical addresses (`sha256:a5ed663fb14a...`) |
 
 ## Method and held axes
 
@@ -57,11 +57,11 @@ Following the measurement discipline established in `rurl` (`measurement-traps.m
 | H1 | `raddr` `strict` agrees with Python `ipaddress`, Go `net/netip`, and Rust `std::net` on every zone-free literal in the 2,063-row corpus | **Confirmed:** 0 zone-free divergences across all 2,063 literals (`strict` and Rust accept 659; Python adds 26 zoned rows; Go adds 29 zoned rows). |
 | H2 | R `ipaddress` and `iptools` inherit host `inet_pton` leniency through AsioHeaders, making their parsing **OS-dependent** | **Confirmed (major finding):** On macOS (Apple libc, `09-peer-parser-conformance.md`), both accept 396 extra non-strict rows (`0177.0.0.1` -> `177.0.0.1`, `192.0.048.1` -> `192.0.48.1`, `00001::` -> `1::`). On Linux (glibc 2.39), both reject all 289 non-zone lenient rows and diverge from `strict` only on the 30 zoned rows (27 `zone_discarded`, 3 `zone_truncated_at_first_percent`). The same R code (`ipaddress::ip_address("0177.0.0.1")`) returns `177.0.0.1` on macOS and `NA` on Linux. |
 | H3 | Three libc implementations (`glibc`, `musl`, `Apple`) disagree on octal, decimal leading zeros, `2^32` wrap, trailing whitespace, and IPv6 scope lifting | **Confirmed:** Every single one of those five axes splits across the three libcs in `parse-classes.csv` (see Matrix 1). |
-| H4 | `raddr` matches IANA's 6-column special-purpose registries on all 55 test addresses, preserving `NA` on 6to4 (`2002::/16`) and Teredo (`2001::/32`) | **Confirmed:** 55/55 exact match on the registry columns. `addr_global_reachability()`, which is derived from them, returned `FALSE` on the five multicast rows, where IANA states nothing; it now returns `NA` there. |
+| H4 | `raddr` matches IANA's 6-column special-purpose registries on all 57 test addresses, preserving `NA` on 6to4 (`2002::/16`) and Teredo (`2001::/32`) | **Confirmed:** 57/57 exact match on the registry columns. `addr_global_reachability()`, which is derived from them, returned `FALSE` on the multicast rows (five then, seven now), where IANA states nothing; it now returns `NA` there. |
 | H5 | R `ipaddress` 1.0.4 lags recent IANA additions and misses longest-prefix-match carve-outs | **Confirmed:** Returns `is_global = TRUE` on `192.0.0.8` (dummy), `64:ff9b:1::1` (NAT64 local-use), `3fff::1` (RFC 9637 doc), and `5f00::1` (RFC 9602 SRv6 SID); returns `is_global = FALSE` on all six globally-reachable `2001::/23` carve-outs (`2001:1::1`, `2001:1::2`, `2001:3::1`, `2001:4:112::1`, `2001:20::1`, `2001:30::1`); coerces IANA `NA` on `2002::/16` to `TRUE` and on `2001::/32` to `FALSE`. |
 | H6 | Python `ipaddress` exhibits runtime-version lag and IPv4-mapped inconsistency | **Confirmed:** Python 3.12.3 returns `is_global = TRUE` on `3fff::1` and `5f00::1`, coerces `2002::/16` and `2001::/32` `NA` to `is_global = FALSE`, and returns `is_private = FALSE, is_global = FALSE` for `100.64.0.1` (CGNAT) while returning `is_private = FALSE, is_global = TRUE` for `::ffff:100.64.0.1` (IPv4-mapped CGNAT). |
 | H7 | Go's `net.IP` and `netip.Addr` disagree with IANA `Globally Reachable` and with each other on IPv4-mapped unspecified | **Confirmed:** `IsGlobalUnicast` returns `TRUE` on RFC 1918, CGNAT, documentation, benchmarking, ULA, and `5f00::/16`; on `::ffff:0.0.0.0`, `netip.Addr.IsUnspecified()` returns `FALSE` while `net.IP.IsUnspecified()` returns `TRUE`. |
-| H8 | Rust stable `std::net` omits global/shared/reserved/benchmarking predicates, and even nightly `feature(ip)` has internal predicate disagreement | **Confirmed:** Stable `rustc 1.100.1` still lacks `is_global`, `is_shared`, `is_reserved`, `is_benchmarking`, IPv6 `is_documentation`, and `is_ipv4_mapped`. Nightly `1.102.0` `is_global()` and `is_unicast_global()` disagree on 14 of 55 rows: 11 unicast rows where `is_global()` is `FALSE` and `is_unicast_global()` is `TRUE` (`::ffff:*`, `64:ff9b:1::1`, `100::1`, `2001::1`, Teredo, 6to4, `5f00::1`), plus 3 IPv6 multicast rows (`ff01::1`, `ff02::1`, `ff0e::1`) in the opposite direction. `is_global()` also returns `TRUE` for IPv4 multicast (`224.0.0.1`, `239.0.0.1`) and deprecated `fec0::1`. |
+| H8 | Rust stable `std::net` omits global/shared/reserved/benchmarking predicates, and even nightly `feature(ip)` has internal predicate disagreement | **Confirmed:** Stable `rustc 1.100.1` still lacks `is_global`, `is_shared`, `is_reserved`, `is_benchmarking`, IPv6 `is_documentation`, and `is_ipv4_mapped`. Nightly `1.102.0` `is_global()` and `is_unicast_global()` disagree on 16 of 57 rows: 11 unicast rows where `is_global()` is `FALSE` and `is_unicast_global()` is `TRUE` (`::ffff:*`, `64:ff9b:1::1`, `100::1`, `2001::1`, Teredo, 6to4, `5f00::1`), plus 5 IPv6 multicast rows (`ff01::1`, `ff02::1`, `ff05::1`, `ff08::1`, `ff0e::1`) in the opposite direction. `is_global()` also returns `TRUE` for IPv4 multicast (`224.0.0.1`, `239.0.0.1`) and deprecated `fec0::1`. |
 
 ## Matrix 1: Named parser divergence classes
 
@@ -87,6 +87,8 @@ Excerpt from `tests/testthat/fixtures/library-comparison/parse-classes.csv` (20 
 | `v6_zone_multi_percent` | `fe80::1%lo0%en0` | — | — | — | — | — | `fe80::1` `[z=lo0%en0]` | — | `fe80::1` `[!z]` | — / — / — | — / — / — | — / — / — |
 | `v6_zone_empty` | `fe80::1%` | — | — | `fe80::1` | — | — | — | — | `fe80::1` `[!z]` | — / — / — | — / — / — | `fe80::1` / — / `fe80::1` |
 
+On `v6_zone_named`, raddr's `pton` column and live Apple `inet_pton` differ on purpose. Apple writes the interface index of `lo0` into the second hextet; raddr keeps the address bits and the zone apart, because that index comes from the host's interface table. `addr_codes(p, "pton")` reports it as `zone_fold_host_dependent`, with the outcome still `ok`. The code is conditional, so `v6_zone_numeric` carries it too, although the bits agree on that row. See `docs/architecture.md` §3.5.3.
+
 ## Matrix 2: Full 2,063-literal parser corpus summary
 
 From `tests/testthat/fixtures/library-comparison/parse-corpus-summary.csv` (Linux glibc 2.39 container):
@@ -100,7 +102,7 @@ From `tests/testthat/fixtures/library-comparison/parse-corpus-summary.csv` (Linu
 | R `ipaddress` 1.0.4 (Linux glibc) | 689 | 0 (30 dropped) | **0** *(289 zone-free / 396 total on macOS)* | 27 `zone_discarded`, 3 `zone_truncated_at_first_percent` |
 | R `iptools` 0.7.2 (Linux glibc) | 689 | 0 (30 dropped) | **0** *(289 zone-free / 396 total on macOS)* | Identical to `ipaddress` on every row |
 
-## Matrix 3: Key IANA classification divergences (55-address live suite)
+## Matrix 3: Key IANA classification divergences (57-address live suite)
 
 Selected rows from `tests/testthat/fixtures/library-comparison/classify-iana.csv` where libraries disagree with IANA's `Globally Reachable` column (`GR`) or with each other:
 
@@ -125,6 +127,8 @@ Selected rows from `tests/testthat/fixtures/library-comparison/classify-iana.csv
 
 ## Matrix 4: Feature completeness
 
+The peer cells of the "IPv6 multicast scope and flags" row come from a one-off run in the pinned image on 2026-12-13. No committed fixture holds them, so `replicate.sh` does not check them.
+
 | Capability | `raddr` | R `ipaddress` | R `iptools` | Python `ipaddress` | Go `net/netip` | Rust `std::net` |
 |---|---|---|---|---|---|---|
 | Multi-dialect parsing (`strict` + `whatwg` + libc + `curl`) | Yes (6) | No (1, OS-varying) | No (1, OS-varying) | No (1) | No (1) | No (1) |
@@ -135,5 +139,6 @@ Selected rows from `tests/testthat/fixtures/library-comparison/classify-iana.csv
 | Preserves IANA `NA` on `globally_reachable` | Yes | No | No | No | No | No |
 | Content-addressed registry provenance hash | Yes (`addr_registry_snapshot()`) | No | No | No | No | No |
 | NAT64 (well-known + NSP), Teredo (server + client), 6to4 decoding | Yes | Partial (6to4, Teredo; no NAT64) | No | Partial (6to4, Teredo; no NAT64) | No | No |
+| IPv6 multicast scope and flags (RFC 4291 §2.7, RFC 7346) | Yes (`addr_multicast()`) | No | No | No | Partial (`IsInterfaceLocalMulticast()`, `IsLinkLocalMulticast()`; no flags) | Partial (nightly `multicast_scope()`; no flags) |
 | RFC 5952 canonical formatting | Yes | Yes | No | Yes | Yes | Yes |
 | CIDR set algebra (collapse, exclude, subnets) | No *(delegated to `ipaddress`)* | Yes | Partial | Yes | Partial (`netip.Prefix`) | No |

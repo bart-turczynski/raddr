@@ -21,10 +21,17 @@
 #' @param tail The IPv4 rule set the dotted-quad tail is read under. Both
 #'   choices are rule sets that already exist, which is the finding: the tail is
 #'   not a new grammar, it is the dialect's own four-part decimal grammar.
+#' @param zone_fold Whether the modeled parser rewrites the second hextet of a
+#'   zoned `fe80::/10` address from the host's interface table. raddr never
+#'   does; the flag only says the row gets a code. Apple alone folds
+#'   (section 3.5.3), so it is off unless a rule set asks for it.
 #'
 #' @noRd
-ipv6_rules <- function(leading_zeros, zone, tail) {
-  list(leading_zeros = leading_zeros, zone = zone, tail = tail)
+ipv6_rules <- function(leading_zeros, zone, tail, zone_fold = FALSE) {
+  list(
+    leading_zeros = leading_zeros, zone = zone, tail = tail,
+    zone_fold = zone_fold
+  )
 }
 
 # The two paper dialects agree completely about IPv6, so they share a rule set.
@@ -35,8 +42,18 @@ rules_v6_paper <- ipv6_rules(
 )
 
 rules_v6_libc <- ipv6_rules(
-  leading_zeros = TRUE, zone = "any", tail = rules_pton
+  leading_zeros = TRUE, zone = "any", tail = rules_pton, zone_fold = TRUE
 )
+
+# fe80::/10, RFC 4291 section 2.5.6, as the first 32 bits: 0xFE800000 through
+# 0xFEBFFFFF inclusive. The /10 is what Apple's libc tests, so the /10 is what
+# this models -- RFC 4291 section 2.5.6 also fixes the conformant format at
+# fe80::/64 with 54 zero bits between, but a stricter gate here would stop
+# reproducing the behavior its callers exist to report. The citation sources the
+# BOUNDS; it is not a claim that the gate is conformance-checking.
+in_link_local_block <- function(w1) {
+  w1 >= 4269801472 & w1 <= 4273995775
+}
 
 # Count the ":"-separated pieces of a string, where the empty string has none.
 ipv6_pieces <- function(s) {
@@ -323,6 +340,16 @@ parse_ipv6_addr <- function(x, rules, codes = FALSE) {
     hextet <- logical(n)
     hextet[rows] <- spoiled
     mask <- mark(mask, hextet, "bad_hextet")
+  }
+
+  # The one mark on a row that parsed. The bits stay as written, because what
+  # Apple puts there comes from the host's interface table (section 3.5.3). An
+  # empty zone can name no interface, so nothing about it depends on the host.
+  if (codes && rules$zone_fold) {
+    named <- !is.na(zone[rows]) & nzchar(zone[rows])
+    folds <- logical(n)
+    folds[rows] <- !spoiled & named & in_link_local_block(w1)
+    mask <- mark(mask, folds, "zone_fold_host_dependent")
   }
   out$mask <- mask
 
