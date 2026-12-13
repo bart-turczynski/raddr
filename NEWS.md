@@ -7,6 +7,7 @@
 * `addr_global_reachability()` now returns `NA`, not `FALSE`, for every multicast address: IANA states no reachability for `224.0.0.0/4` or `ff00::/8` (`RADD-pjbkihtb`).
 * `addr_global_reachability()`'s help lists all four special-purpose blocks that answer `NA`, 6to4 and Teredo included.
 * The documentation site moved to <https://bart-turczynski.gitlab.io/raddr/> (`SEOR-hcmtspmv`).
+* New `addr_multicast()` reads the scope (RFC 7346 §2) and the flags (RFC 4291 §2.7) of an IPv6 multicast address, one data frame row per address (`RADD-cqfksxyi`).
 * New `vignette("why-raddr")` shows where IP address parsers disagree, with measured divergence tables.
 
 # raddr 0.1.2

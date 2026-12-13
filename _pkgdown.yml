@@ -71,6 +71,7 @@ reference:
       - addr_global_reachability
       - addr_within_any
       - addr_nat64_embeddings
+      - addr_multicast
 
   - title: "Addresses"
     desc: "The address vector, its fields, and its text and numeric encodings."

@@ -1222,10 +1222,33 @@ carries `zone` — RFC 4007's companion concept — inside the same record. The
 levels below also mix address scope (`link_local`), purpose (`documentation`),
 and architecture (`multicast`), so the word was never accurate for them anyway.
 
-The deciding factor is that raddr *will* want the real thing: the 4-bit
+The deciding factor was that raddr would want the real thing: the 4-bit
 multicast scope nibble is the one piece of IPv6 reachability semantics a pure
-offline classifier can state with full confidence, so `scope` must stay free to
-name it. Renaming is cheap now and breaking later.
+offline classifier can state with full confidence, so `scope` had to stay free
+to name it.
+
+**`addr_multicast()` now uses the name** **[implemented 2026-12-13]**. It
+returns a data frame with one row per address: `scope`, `scope_name`, `flags`,
+and the four flag bits `x`, `r`, `p` and `t`. Four choices in it are worth
+recording:
+
+- **It takes an address, and `raddr_class` gains no field.** The record holds
+  the registry's answer and not the address, and `ff00::/8` is one registry
+  row, so the two nibbles cannot be recovered from it.
+- **The number and the name are both reported.** Scopes 0 and 15 are both
+  `reserved` and seven values are `unassigned`, so the name alone loses the
+  value. The names are RFC 7346 §2's, which updates RFC 4291 §2.7: scope 3 is
+  `realm_local` and no longer reserved.
+- **The flags are separate bits.** RFC 7371 §3 requires implementations to treat
+  them that way. `t` is RFC 4291 §2.7's, `p` is RFC 3306 §4's and `r` is
+  RFC 3956 §3's; `x` has no meaning yet. A set that breaks a MUST (`p` without
+  `t`, `r` without `p` and `t`) is reported as it stands and emits no code.
+- **`NA` in every column means there is no such field to read.** That covers
+  IPv4 multicast, bare or mapped, every other address outside `ff00::/8`, and a
+  missing address.
+
+RFC 7371 §2's second flag field, `ff2`, is not reported: none of its bits has a
+meaning yet.
 
 #### 5.3.2 The 19 `category` levels
 
@@ -1848,6 +1871,7 @@ addr_within(a, blocks)   addr_within_any(a, blocks)
 
 addr_global_reachability(a)        # logical, THREE-valued (section 5.2.2)
 addr_nat64_embeddings(a, prefix)   # list_of<raddr_embedding> (section 5.3.7.1)
+addr_multicast(a)                  # data frame, IPv6 scope and flags (5.3.1)
 ```
 
 The three field accessors each take **either** a `raddr_address`, which they
@@ -1856,11 +1880,11 @@ record is reached with `as.data.frame()` rather than nine more accessors: a
 record is one column under `vctrs`' default, which is right inside a data frame
 and wrong for someone who wants to read `globally_reachable`.
 
-The two below the gap are the seams a policy layer needs and the record does not
-carry. `addr_global_reachability()` also accepts a `raddr_embedding`, so the same
+The three below the gap are the seams a policy layer needs and the record does
+not carry. `addr_global_reachability()` also accepts a `raddr_embedding`, so the same
 question can be put to an outer address and to what it embeds;
-`addr_nat64_embeddings()` takes a `raddr_address` only, since a prefix is read
-against bits rather than against a classification.
+`addr_nat64_embeddings()` and `addr_multicast()` take a `raddr_address` only,
+since both read bits rather than a classification.
 
 `is_raddr_class()` and `is_raddr_embedding()` ship alongside, matching
 `is_raddr_address()` and `is_raddr_parse()`. There is no public
