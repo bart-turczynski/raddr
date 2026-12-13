@@ -18,15 +18,15 @@ The two special-purpose registries, which answer policy:
   inst/extdata/iana-ipv4-special-registry.csv
     Source URL: https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry-1.csv
     Registry:   https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry.xhtml
-    Updated:    2025-10-09
-    Checksum:   sha256:e3e39e76d00b1677335db8e9a805c7b9480ea2f4dc9e33f0b93cd3a905128d73
-    Bytes:      2423
+    Updated:    2026-12-08
+    Checksum:   sha256:eb6a86019369dfaa928ce6122a9ffa64a60478654ea3122efd146892695d955b
+    Bytes:      2478
   inst/extdata/iana-ipv6-special-registry.csv
     Source URL: https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry-1.csv
     Registry:   https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry.xhtml
     Updated:    2025-10-09
-    Checksum:   sha256:775feea0621dec8735a44fbf30f762e721e8f0a1b3ab7eb341961a88cfce2139
-    Bytes:      2289
+    Checksum:   sha256:bf56772aef97fbf9b4a27c98b8511f2bb1ba96da4b9ccc12ab203a2496faba66
+    Bytes:      2300
 
 The two address-space registries, which answer identity and are exact
 partitions of their spaces:
@@ -35,24 +35,23 @@ partitions of their spaces:
     Source URL: https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv
     Registry:   https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.xhtml
     Updated:    2025-10-10
-    Checksum:   sha256:b7b28385e8bc8785c117e2ea65974f942cc6f7dd9dce914f2253ff0adfad4b03
-    Bytes:      22972
+    Checksum:   sha256:3cc77afcbc7a26c1716813a9b08c168e078f82ada22f3855d2466ba085b6d051
+    Bytes:      23323
   inst/extdata/iana-ipv6-address-space.csv
     Source URL: https://www.iana.org/assignments/ipv6-address-space/ipv6-address-space-1.csv
     Registry:   https://www.iana.org/assignments/ipv6-address-space/ipv6-address-space.xhtml
     Updated:    2025-10-23
-    Checksum:   sha256:41fef65d7a5fb32076175ffac1b663a9153d5593d3e2c840696ed8ffa1c7af29
-    Bytes:      2093
+    Checksum:   sha256:be38eed1731858f5c48b625e4331091d56a9a56bbefc813253a97d36f66bf523
+    Bytes:      2170
 
-`Updated` above is IANA's own page-level `Last Updated` field, its
-editorial date, and not the HTTP `Last-Modified` the export is served
-with -- that header is a site deploy timestamp and misdates two of these
-four files.
+`Updated` above is IANA's own `Last Updated` field, its editorial date,
+and not the HTTP `Last-Modified` the export is served with -- that header
+is a site deploy timestamp and misdates three of these four files.
 
 The four together are identified by one content-addressed snapshot id,
 reported by addr_registry_snapshot():
 
-  sha256:be7f919d7d766a7ad2e2bf848b677c6eb8d8afee34174f1322c45f2831c7c94e
+  sha256:bfefdbaa18c809997bae7bf4dced822d7b800db05faca39d2a59335aefeaa0f8
 
 It is a sha256 over a canonical manifest of the four source keys and
 their per-file checksums, in the order listed above. It says which bytes

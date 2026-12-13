@@ -30,8 +30,8 @@ agent could not substantiate is marked `UNVERIFIED` rather than dropped or
 guessed. Treat an `UNVERIFIED` marker as an open question, not as a weak fact.
 
 Dated retrievals are stated in the files. The IANA data was fetched
-2026-07-27; the vendored snapshot in `inst/extdata/` is `Last-Modified`
-2025-10-09. Those are different things and neither supersedes the other:
+2026-07-27; the snapshot vendored in `inst/extdata/` that day was
+`Last-Modified` 2025-10-09, and it was refreshed on 2026-12-13. Those are different things and neither supersedes the other:
 `inst/extdata/` is what the package ships and matches against, and
 `data-raw/build-registry.R --check` is what keeps it honest.
 

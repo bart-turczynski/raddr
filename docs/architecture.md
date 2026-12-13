@@ -2109,7 +2109,7 @@ docs and partly from memory. Removing it deletes the package's only data table
 with no upstream authority.
 
 No network refresh in v0.1. The registries change on a multi-year cadence, the
-whole vendored payload is 29 KB, and "zero network code" is a cleaner claim
+whole vendored payload is 30 KB, and "zero network code" is a cleaner claim
 than "network code that defaults off".
 
 ### 7.1 What the CSVs actually contain **[implemented 2026-07-27]**
@@ -2117,6 +2117,16 @@ than "network code that defaults off".
 Vendored from the two `-1.csv` endpoints, `Last-Modified: 2025-10-09`, 4712
 bytes. Everything below was found by parsing the real bytes, and each item is
 something a naive read of the files gets wrong.
+
+**Refreshed 2026-12-13** (`RADD-vrgkuyxk`) to the editions IANA dates
+`2026-12-08` (IPv4) and `2025-10-09` (IPv6), 4778 bytes. The export format
+changed and the registry did not: no block, name, date or policy value moved,
+and classification and reachability are identical at every block boundary. What
+moved is `rfc`, in all 51 rows. `[RFC791], Section 3.2` is now
+`[RFC 791, Section 3.2]`, several citations are separated by `; ` instead of a
+line break or nothing, and `192.0.0.8/32` also cites
+`[RFC-ietf-intarea-v4-via-v6-12]`. The measurements below are of the 2025
+edition; its wrapped records are gone from this one.
 
 **The row count in §7 was a line count.** Three records wrap across lines,
 because they cite more than one RFC in a quoted field
@@ -2183,7 +2193,9 @@ evidence of freshness is the one failure a staleness check exists to prevent.
 #### 7.1.1 The stamp is editorial, not served **[implemented 2026-07-30]**
 
 `RADD-lfgkjvfv`. The stamp used to be the CSV's served `Last-Modified`. It is
-now IANA's own page-level `Last Updated`, scraped from the registry XHTML.
+now IANA's own `Last Updated`, read from the registry XML. It was scraped from
+the registry XHTML until the page changed shape; the end of this section says
+what replaced it, and the text before that describes the original scrape.
 
 **`Last-Modified` is a site *deploy* timestamp** [verified 2026-07-27,
 re-verified against the live pages 2026-07-30]. Seven CSV exports across four
@@ -2237,6 +2249,31 @@ apart. Archiving a snapshot therefore means saving four CSVs *and* four pages.
 than a stamp.** `last_updated` and `last_modified_date` disagreeing on the
 address-space pair is the whole finding; deleting the header would delete the
 record of a corrected mistake.
+
+**The date now comes from the XML [implemented 2026-12-13]** (`RADD-vrgkuyxk`).
+IANA redesigned its registry pages: the definition list became an `<h3>` and a
+`<ul>`, all four lookups found nothing, and a rebuild was undated with four
+warnings. That is the safe failure described above, working. On 2026-12-13 the
+new page was being served in two serializations at once, one with quoted
+attributes and one minified without them, so a new page pattern would have been
+a bet on both. The registry's XML, a sibling of the CSV export, carries the same
+date as `<updated>` directly under the root `<registry>`.
+
+- Exactly one such element is required, and only the root's own counts: the
+  search stops at the first nested `<registry>`. A renamed, duplicated, empty,
+  misformatted, commented-out or sub-registry-only date, an HTML error page and
+  an empty file each yield `NA` with a warning; each was exercised by mutating a
+  saved file.
+- `--input DIR` reads `<stem>.xml` first, then an archived `<stem>.xhtml`, then
+  the sidecar. The page reader is kept unchanged so that archives from before
+  the redesign still rebuild their stamp; it refuses a redesigned page.
+  Archiving a snapshot now means four CSVs and four XML files.
+- `last_updated_from` is `xml`, `page` or `sidecar`, and the checksum of
+  whichever markup was read is recorded as `date_sha256`.
+
+The served headers now err the other way. Three of the four files are served
+with `2026-10-13`, a year after IANA's last edit, so the header rule would today
+report unchanged data as fresh.
 
 #### 7.1.2 One snapshot id, and why one is safe here **[implemented 2026-07-30]**
 
@@ -2384,8 +2421,9 @@ CVE class. The IPv4 header literally reads `Status [1]`, so matching on
 `Status` finds nothing. The IPv6 export at `ipv6-address-space.csv` 404s into a
 4216-byte HTML body and the real file is `ipv6-address-space-1.csv`. The `RDAP`
 column is corrupted by the export itself on every ARIN and AFRINIC row, two
-URLs run together with no separator — dropped here, but the general lesson is
-that **an IANA CSV export does not guarantee per-column fidelity**.
+URLs run together with no separator (split by a newline since the 2026
+editions) — dropped here, but the general lesson is that **an IANA CSV export
+does not guarantee per-column fidelity**.
 
 **§5.1.1 recurs, and the stakes are larger.** `8000::/3` stores `w1` as
 `0x80000000` — R's `NA_integer_` bit pattern — so the AS112 `/48` was not a
@@ -2394,12 +2432,13 @@ this reason; on a naive numeric read the check does not merely mis-report, it
 silently loses an eighth of the IPv6 address space.
 
 **Two stamps, and here the "older half" rule does real work.** The pair is
-stamped separately from the special-purpose pair, for §7.2's reason. Unlike that
-pair — whose halves share an editorial date, making the rule a no-op — these two
+stamped separately from the special-purpose pair, for §7.2's reason. These two
 registries were edited two weeks apart, `2025-10-10` and `2025-10-23`, so the
-older-half rule is what produces the stamp rather than merely standing by.
+older-half rule is what produces the stamp. Since the 2026 refresh it does the
+same for the special-purpose pair, whose halves used to share a date.
 
-**And this pair is why the stamp is editorial at all.** Its served headers
+**And this pair is why the stamp is editorial at all.** When first vendored, its
+served headers
 (`Thu, 09 Oct 2025 21:51:16 GMT`, `Sat, 11 Oct 2025 00:06:16 GMT`) disagree with
 its editorial dates in both halves, so the header rule reported this snapshot a
 day older than IANA claims, for deploy reasons. Vendoring these two turned §7.1's

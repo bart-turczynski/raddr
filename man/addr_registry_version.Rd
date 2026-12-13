@@ -42,19 +42,20 @@ how current they are, see \code{\link[=addr_registry_snapshot]{addr_registry_sna
 \section{What the stamp is, and is not}{
 
 
-The IANA CSVs carry no version field. The stamp is the page-level
-\verb{Last Updated} field from IANA's own registry page -- its editorial date --
-read at build time and stored as ISO text.
+The IANA CSVs carry no version field. The stamp is the \verb{Last Updated} date
+IANA publishes with each registry -- its editorial date -- read from the
+registry's XML at build time and stored as ISO text.
 
 It is deliberately \strong{not} the \code{Last-Modified} header the CSV is served with,
 which earlier versions of raddr used. That header is a site \strong{deploy}
 timestamp: unrelated CSVs across different IANA registries are served with
 the same timestamp to the second, and at least one IANA registry has been
-edited months after the \code{Last-Modified} its own export still carries. For
-this pair the two happen to agree; for the address-space pair they do not,
-which is what settled the question. The served header is still recorded in
-the package's internal metadata, because it is a fact about the fetch -- it
-is simply not an answer to "when did IANA last change this".
+edited months after the \code{Last-Modified} its own export still carries. In this
+snapshot three of the four files are served with a date a year newer than
+IANA's last edit, so the header would report old data as fresh. The served
+header is still recorded in the package's internal metadata, because it is a
+fact about the fetch -- it is simply not an answer to "when did IANA last
+change this".
 
 Content identity is tracked separately and exactly, by a sha256 per file and
 by the single snapshot id \code{\link[=addr_registry_snapshot]{addr_registry_snapshot()}} returns.
@@ -74,16 +75,16 @@ That asymmetry is deliberate. A snapshot with no recorded date is one you
 have no evidence about, and treating a missing date as a recent one is the
 failure mode this check exists to prevent.
 
-That extends to the source of the date. Scraping a field out of upstream
+That extends to the source of the date. Reading a field out of upstream
 markup can fail in several ways -- the field renamed, duplicated, emptied, or
 reformatted -- and every one of them yields \code{NA} here rather than a guess.
 That is what makes reading the editorial date acceptable at all: the mode it
 fails in is the safe one.
 
 The stamp is also the \strong{older} of the two halves, because a snapshot is only
-as current as its stalest part. Both special-purpose registries currently
-record the same editorial date, so the rule does no work for this pair; it
-does for \code{\link[=addr_address_space_version]{addr_address_space_version()}}.
+as current as its stalest part. In this snapshot IANA last edited the IPv4
+special-purpose registry on \code{2026-12-08} and the IPv6 one on \code{2025-10-09}, so
+the stamp is the latter.
 }
 
 \section{No refresh}{
@@ -91,7 +92,7 @@ does for \code{\link[=addr_address_space_version]{addr_address_space_version()}}
 
 There is no \code{addr_registry_refresh()}. raddr performs no network access at
 all: the registries change on a multi-year cadence and the whole vendored
-payload is 29 KB, so shipping it outright is a cleaner claim than network
+payload is 30 KB, so shipping it outright is a cleaner claim than network
 code that defaults to off. A newer IANA edit reaches you only through a newer
 raddr release. Upgrading helps when such a release exists; when IANA has made
 no edit since your snapshot, \code{addr_registry_outdated()} stays \code{TRUE} after an

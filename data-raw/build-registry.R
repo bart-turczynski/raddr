@@ -48,24 +48,30 @@
 #
 #   <stem>.csv                    the data                      REQUIRED
 #   <stem>.csv.last-modified      served date of the CSV         optional
-#   <stem>.xhtml                  the registry page              optional
+#   <stem>.xml                    the registry XML               optional
+#   <stem>.xml.last-modified      served date of the XML         optional
+#   <stem>.xhtml                  an archived registry page      optional
 #   <stem>.xhtml.last-modified    served date of the page        optional
 #   <stem>.csv.last-updated       IANA's editorial date          optional
 #
 # `<stem>` is the VENDORED basename, e.g. `iana-ipv4-address-space`, not IANA's
-# own -- so the directory reads as four CSV/page pairs, which
-# `iana-ipv4-address-space.csv` beside `ipv4-address-space.xhtml` would not.
+# own -- so the directory reads as four CSV/XML pairs, which
+# `iana-ipv4-address-space.csv` beside `ipv4-address-space.xml` would not.
 #
-# The page and the `.last-updated` sidecar are alternatives, and the page WINS.
-# Saved markup is evidence: it re-derives the date through the same scrape a
-# network build uses, and its sha256 can be checked against the one the
-# fetching build recorded. The sidecar is the weaker fallback for a maintainer
-# who kept the date but not the bytes. With neither, the snapshot is honestly
-# undated and `addr_registry_outdated()` reports TRUE.
+# The three date sources are alternatives, and the first one present WINS: the
+# XML, then the page, then the `.last-updated` sidecar. Saved markup is
+# evidence: it re-derives the date, and its sha256 can be checked against the
+# one the fetching build recorded. The sidecar is the weaker fallback for a
+# maintainer who kept the date but not the bytes. With none of them, the
+# snapshot is honestly undated and `addr_registry_outdated()` reports TRUE.
 #
-# So archiving a snapshot means saving the four CSVs AND the four pages. That is
-# the only way to rebuild an identical stamp after IANA edits a page, since the
-# pages are deliberately not vendored into the package.
+# The page is read for archives only. Network builds took the date from it
+# until IANA redesigned its pages in 2026 (RADD-vrgkuyxk), so a page saved
+# before then still yields its stamp, and one saved since is refused.
+#
+# So archiving a snapshot means saving the four CSVs AND the four XML files.
+# That is the only way to rebuild an identical stamp after IANA edits a
+# registry, since the XML is deliberately not vendored into the package.
 #
 # `--check` rebuilds the table in memory from the COMMITTED inst/extdata bytes
 # and compares it to the committed R/sysdata.rda. It exits non-zero on drift,
@@ -79,13 +85,14 @@
 
 # --- configuration ----------------------------------------------------------
 
-# Each source names TWO endpoints. The CSV is the data; the `page` is the XHTML
-# registry page, fetched only for IANA's own editorial `Last Updated` field and
-# then discarded (see `page_last_updated()` below).
+# Each source names THREE endpoints. The CSV is the data; the `xml` is the same
+# registry as IANA's XML, fetched only for its editorial `<updated>` date and
+# then discarded (see `xml_last_updated()` below); the `page` is the registry
+# for a human reader, named in inst/COPYRIGHTS and never fetched.
 #
-# The page URL is written out per source rather than derived from the CSV URL,
-# because there is no rule to derive it by: the special-purpose exports are
-# `-1.csv` against a page with no suffix, the IPv4 address-space export has no
+# The URLs are written out per source rather than derived from the CSV URL,
+# because there is no rule to derive them by: the special-purpose exports are
+# `-1.csv` against an XML with no suffix, the IPv4 address-space export has no
 # suffix at all, the IPv6 one is back to `-1.csv`, and the key named
 # `iana-ipv4-address-space` lives under a path segment spelled
 # `ipv4-address-space`. A `sub()` clever enough to cover all four would be
@@ -96,6 +103,10 @@ sources <- list(
     url = paste0(
       "https://www.iana.org/assignments/iana-ipv4-special-registry/",
       "iana-ipv4-special-registry-1.csv"
+    ),
+    xml = paste0(
+      "https://www.iana.org/assignments/iana-ipv4-special-registry/",
+      "iana-ipv4-special-registry.xml"
     ),
     page = paste0(
       "https://www.iana.org/assignments/iana-ipv4-special-registry/",
@@ -108,6 +119,10 @@ sources <- list(
     url = paste0(
       "https://www.iana.org/assignments/iana-ipv6-special-registry/",
       "iana-ipv6-special-registry-1.csv"
+    ),
+    xml = paste0(
+      "https://www.iana.org/assignments/iana-ipv6-special-registry/",
+      "iana-ipv6-special-registry.xml"
     ),
     page = paste0(
       "https://www.iana.org/assignments/iana-ipv6-special-registry/",
@@ -125,6 +140,10 @@ sources <- list(
       "https://www.iana.org/assignments/ipv4-address-space/",
       "ipv4-address-space.csv"
     ),
+    xml = paste0(
+      "https://www.iana.org/assignments/ipv4-address-space/",
+      "ipv4-address-space.xml"
+    ),
     page = paste0(
       "https://www.iana.org/assignments/ipv4-address-space/",
       "ipv4-address-space.xhtml"
@@ -136,6 +155,10 @@ sources <- list(
     url = paste0(
       "https://www.iana.org/assignments/ipv6-address-space/",
       "ipv6-address-space-1.csv"
+    ),
+    xml = paste0(
+      "https://www.iana.org/assignments/ipv6-address-space/",
+      "ipv6-address-space.xml"
     ),
     page = paste0(
       "https://www.iana.org/assignments/ipv6-address-space/",
@@ -229,7 +252,8 @@ parse_flag <- function(x, column) {
   out
 }
 
-# The RFC field wraps across lines for rows citing more than one document.
+# Upstream fields can wrap across lines. The RFC field did, for rows citing
+# more than one document, until the 2026 editions put `; ` between citations.
 squish <- function(x) {
   trimws(gsub("[[:space:]]+", " ", x))
 }
@@ -353,12 +377,12 @@ read_address_space_v4 <- function(path) {
     )
   }
 
-  # WHOIS and RDAP are dropped. RDAP is corrupted by the CSV export itself: on
-  # every ARIN and AFRINIC row it holds two URLs run together with no
-  # separator, the https one immediately followed by the http one. Neither
-  # column answers a question raddr is asked, and the vendored bytes keep both
-  # verbatim -- only the parsed table omits them. The lesson generalizes: do
-  # not assume per-column fidelity from an IANA CSV export.
+  # WHOIS and RDAP are dropped. Neither column answers a question raddr is
+  # asked, and the vendored bytes keep both verbatim -- only the parsed table
+  # omits them. RDAP was also corrupted by the CSV export itself until 2026: on
+  # every ARIN and AFRINIC row it held two URLs run together with no separator.
+  # They are now split by a newline. The lesson generalizes: do not assume
+  # per-column fidelity from an IANA CSV export.
   out <- data.frame(
     block = v4_space_blocks(raw$Prefix),
     space = "v4",
@@ -423,7 +447,7 @@ read_address_space_v6 <- function(path) {
     status = NA_character_,
     date = NA_character_,
     # Free prose, and the only place the deprecations are recorded: 200::/7 is
-    # "Deprecated as of December 2004 [RFC4048]" and fec0::/10 is the retired
+    # "Deprecated as of December 2004 [RFC 4048]" and fec0::/10 is the retired
     # site-local prefix. Dropping it would lose facts nothing else carries.
     notes = squish(raw$Notes),
     footnotes = "",
@@ -690,10 +714,10 @@ iso_date_or_na <- function(x, label) {
     NA_character_
   }
   # Deliberately NOT a silent early return. Every caller reaches this function
-  # because something was supposed to hold a date -- a `<dd>` that exists, or a
-  # sidecar file that exists -- so blank is a failure to report, not an absence
-  # to accept. Returning NA quietly here would collapse "the page has no value"
-  # into "there was no page", which are different things to fix.
+  # because something was supposed to hold a date -- an element that exists, or
+  # a sidecar file that exists -- so blank is a failure to report, not an
+  # absence to accept. Returning NA quietly here would collapse "the file has no
+  # value" into "there was no file", which are different things to fix.
   if (is.na(x) || !nzchar(x)) {
     x <- if (is.na(x)) "NA" else "\"\""
     return(bad("is empty"))
@@ -707,10 +731,57 @@ iso_date_or_na <- function(x, label) {
   x
 }
 
-# IANA's editorial date lives in the registry PAGE -- not in the CSV export and
-# not in any HTTP header. It is a definition-list pair reading
-# `<dt>Last Updated</dt>` followed by `<dd>2025-10-09</dd>`, and it is already
-# ISO upstream, so unlike http_date_to_iso() this needs no month map.
+# IANA's editorial date lives in the registry's XML -- not in the CSV export and
+# not in any HTTP header. It is the `<updated>2025-10-09</updated>` child of the
+# root `<registry>` element, and it is already ISO upstream, so unlike
+# http_date_to_iso() this needs no month map.
+#
+# Only the ROOT registry's own date counts. Sub-registries are nested
+# `<registry>` elements that may carry dates of their own, so the search stops
+# where the first one opens. `<created>` is a different element and cannot be
+# mistaken for this one.
+#
+# Exactly one such element is required. Every failure -- not a registry file, no
+# element, several elements, a value that is not a date -- returns NA with a
+# warning, and NA propagates to an undated stamp and `addr_registry_outdated()
+# == TRUE`. That is why reading upstream markup with a pattern is an acceptable
+# thing to do here: the mode it fails in is the safe one.
+xml_last_updated <- function(path, label = path) {
+  xml <- paste(readLines(path, warn = FALSE, encoding = "UTF-8"),
+    collapse = "\n"
+  )
+  # A commented-out element is not an element.
+  xml <- gsub("(?s)<!--.*?-->", "", xml, perl = TRUE)
+
+  opens <- gregexpr("<registry[[:space:]>]", xml)[[1]]
+  found <- character()
+  if (opens[1] > 0L) {
+    end <- if (length(opens) > 1L) opens[2] - 1L else nchar(xml)
+    head <- substr(xml, opens[1], end)
+    found <- regmatches(
+      head, gregexpr("<updated>[^<]*</updated>", head)
+    )[[1]]
+  }
+  if (length(found) != 1L) {
+    warning(
+      "expected exactly one registry-level <updated> element in ", label,
+      ", found ", length(found), "; the file shape has changed. Recording ",
+      "the editorial date as unknown",
+      call. = FALSE
+    )
+    return(NA_character_)
+  }
+
+  iso_date_or_na(trimws(gsub("</?updated>", "", found)), label)
+}
+
+# The same date as the registry PAGE carried it until IANA redesigned its pages
+# in 2026: a definition-list pair, `<dt>Last Updated</dt>` followed by
+# `<dd>2025-10-09</dd>`. Reached only through `--input`, for an archived page.
+#
+# The redesigned page is refused, not scraped. On 2026-12-13 IANA was serving it
+# in two serializations at once, one with quoted attributes and one minified
+# without them, and the XML states the same date as data.
 #
 # Keyed on the LABEL, never on position. The two special-purpose pages open with
 # `<dt>Created</dt>` and carry Last Updated second; the two address-space pages
@@ -718,13 +789,8 @@ iso_date_or_na <- function(x, label) {
 # return a 2009 creation date for half the sources.
 #
 # The dt and the dd sit on separate lines, so the file is collapsed to one
-# string before matching rather than scanned line by line.
-#
-# Exactly one such field is required. Every failure -- no field, several fields,
-# no value, a value that is not a date -- returns NA with a warning, and NA
-# propagates to an undated stamp and `addr_registry_outdated() == TRUE`. That is
-# why scraping upstream markup is an acceptable thing to do here: the mode it
-# fails in is the safe one.
+# string before matching rather than scanned line by line. It fails the way
+# xml_last_updated() does: NA and a warning, never a guess.
 page_last_updated <- function(path, label = path) {
   html <- paste(readLines(path, warn = FALSE), collapse = "\n")
 
@@ -733,8 +799,9 @@ page_last_updated <- function(path, label = path) {
   if (length(found) != 1L) {
     warning(
       "expected exactly one 'Last Updated' field in ", label, ", found ",
-      length(found), "; the page shape has changed. Recording the editorial ",
-      "date as unknown",
+      length(found), "; only pages saved before IANA's 2026 redesign have ",
+      "it, so save the registry's .xml instead. Recording the editorial date ",
+      "as unknown",
       call. = FALSE
     )
     return(NA_character_)
@@ -761,7 +828,7 @@ page_last_updated <- function(path, label = path) {
 # pslr pins a 40-char upstream commit SHA and derives its list_date from that
 # commit, so the snapshot is content-addressed AND the date is deterministic
 # given the pin. IANA publishes no commit and no version to pin, so those two
-# halves are separate here: the date is scraped from the page above, and
+# halves are separate here: the date is read from the XML above, and
 # identity comes from the bytes themselves.
 #
 # The id is a sha256 over a canonical manifest: one `<key> <sha256>` line per
@@ -885,36 +952,37 @@ for (key in all_keys) {
   src <- sources[[key]]
   p <- list(
     last_modified = NA_character_,
-    page_last_modified = NA_character_,
-    page_sha256 = NA_character_,
-    page_bytes = NA_integer_,
     last_updated = NA_character_,
-    # Where the editorial date came from, because the two routes are not equally
-    # good evidence and the stamp alone cannot tell them apart. "page" was read
-    # out of markup whose sha256 is recorded beside it; "sidecar" is a
-    # maintainer's assertion with nothing behind it. Recording only the date
-    # would present both as the same fact.
-    last_updated_from = NA_character_
+    # Where the editorial date came from, because the routes are not equally
+    # good evidence and the stamp alone cannot tell them apart. "xml" and "page"
+    # were read out of markup whose sha256 is recorded beside them; "sidecar" is
+    # a maintainer's assertion with nothing behind it. Recording only the date
+    # would present them all as the same fact.
+    last_updated_from = NA_character_,
+    # The markup the date was read from, when there was any.
+    date_last_modified = NA_character_,
+    date_sha256 = NA_character_,
+    date_bytes = NA_integer_
   )
 
   if (is.null(input_dir)) {
     utils::download.file(src$url, src$path, mode = "wb", quiet = TRUE)
     p$last_modified <- http_last_modified(src$url)
 
-    # The page is fetched for one field and then DISCARDED: 140 KB of markup is
+    # The XML is fetched for one field and then DISCARDED: 110 KB of markup is
     # not vendored into the package to carry a date. Its sha256 and served date
-    # ARE recorded, so a maintainer who archived the markup can prove which
-    # bytes the stamp was read from, and rebuild the same stamp with --input.
-    page_file <- tempfile(fileext = ".xhtml")
-    utils::download.file(src$page, page_file, mode = "wb", quiet = TRUE)
-    p$page_last_modified <- http_last_modified(src$page)
-    p$page_sha256 <- file_sha256(page_file)
-    p$page_bytes <- as.integer(file.size(page_file))
-    p$last_updated <- page_last_updated(page_file, src$page)
+    # ARE recorded, so a maintainer who archived the file can prove which bytes
+    # the stamp was read from, and rebuild the same stamp with --input.
+    xml_file <- tempfile(fileext = ".xml")
+    utils::download.file(src$xml, xml_file, mode = "wb", quiet = TRUE)
+    p$date_last_modified <- http_last_modified(src$xml)
+    p$date_sha256 <- file_sha256(xml_file)
+    p$date_bytes <- as.integer(file.size(xml_file))
+    p$last_updated <- xml_last_updated(xml_file, src$xml)
     if (!is.na(p$last_updated)) {
-      p$last_updated_from <- "page"
+      p$last_updated_from <- "xml"
     }
-    unlink(page_file)
+    unlink(xml_file)
   } else {
     from <- file.path(input_dir, basename(src$path))
     if (!file.exists(from)) {
@@ -924,18 +992,26 @@ for (key in all_keys) {
     p$last_modified <- read_sidecar(paste0(from, ".last-modified"))
 
     # Saved markup beats a date sidecar, and the preference is not arbitrary:
-    # the markup re-derives the date through the same scrape a network build
-    # uses, and carries a checksum that can be compared against the fetching
-    # build's. A sidecar is an assertion with nothing behind it.
+    # the markup re-derives the date and carries a checksum that can be compared
+    # against the fetching build's. A sidecar is an assertion with nothing
+    # behind it. The first markup file present is the one read: an unreadable
+    # XML is a failure to report, not a reason to fall back to the page.
+    xml_from <- sub("[.]csv$", ".xml", from)
     page_from <- sub("[.]csv$", ".xhtml", from)
     sidecar <- paste0(from, ".last-updated")
-    if (file.exists(page_from)) {
-      p$page_last_modified <- read_sidecar(paste0(page_from, ".last-modified"))
-      p$page_sha256 <- file_sha256(page_from)
-      p$page_bytes <- as.integer(file.size(page_from))
-      p$last_updated <- page_last_updated(page_from)
+    if (file.exists(xml_from) || file.exists(page_from)) {
+      use_xml <- file.exists(xml_from)
+      markup <- if (use_xml) xml_from else page_from
+      p$date_last_modified <- read_sidecar(paste0(markup, ".last-modified"))
+      p$date_sha256 <- file_sha256(markup)
+      p$date_bytes <- as.integer(file.size(markup))
+      p$last_updated <- if (use_xml) {
+        xml_last_updated(markup)
+      } else {
+        page_last_updated(markup)
+      }
       if (!is.na(p$last_updated)) {
-        p$last_updated_from <- "page"
+        p$last_updated_from <- if (use_xml) "xml" else "page"
       }
     } else if (file.exists(sidecar)) {
       p$last_updated <- iso_date_or_na(read_sidecar(sidecar), sidecar)
@@ -944,9 +1020,9 @@ for (key in all_keys) {
       }
     } else {
       warning(
-        "no ", basename(page_from), " and no ", basename(sidecar), " in ",
-        input_dir, "; this snapshot will be undated and therefore reported ",
-        "outdated",
+        "no ", basename(xml_from), ", no ", basename(page_from), " and no ",
+        basename(sidecar), " in ", input_dir, "; this snapshot will be ",
+        "undated and therefore reported outdated",
         call. = FALSE
       )
     }
@@ -986,12 +1062,14 @@ meta <- lapply(all_keys, function(key) {
     last_modified = p$last_modified,
     last_modified_date = http_date_to_iso(p$last_modified),
     page_url = src$page,
-    page_last_modified = p$page_last_modified,
-    page_sha256 = p$page_sha256,
-    page_bytes = p$page_bytes,
-    # IANA's own editorial date, and the one the stamp is built from.
+    xml_url = src$xml,
+    # IANA's own editorial date, and the one the stamp is built from, with the
+    # markup it was read from.
     last_updated = p$last_updated,
     last_updated_from = p$last_updated_from,
+    date_last_modified = p$date_last_modified,
+    date_sha256 = p$date_sha256,
+    date_bytes = p$date_bytes,
     blocks = as.integer(row_counts[[key]])
   )
 })
@@ -1001,8 +1079,9 @@ meta$license <- "CC0 1.0 Universal"
 meta$snapshot_manifest <- snapshot_manifest(meta, all_keys)
 meta$snapshot <- snapshot_id(meta$snapshot_manifest)
 
-# The stamp is IANA's EDITORIAL date -- the page-level `Last Updated` field --
-# and no longer the served `Last-Modified` (RADD-lfgkjvfv).
+# The stamp is IANA's EDITORIAL date -- the registry's `<updated>` element,
+# which its page shows as `Last Updated` -- and no longer the served
+# `Last-Modified` (RADD-lfgkjvfv).
 #
 # The header is a site DEPLOY timestamp. Seven CSV exports across four unrelated
 # IANA registries are served with the identical second, and the IPv4 multicast
@@ -1010,7 +1089,9 @@ meta$snapshot <- snapshot_id(meta$snapshot_manifest)
 # exports still carry. Re-verified against the live pages 2026-07-30: the
 # special-purpose pair reads `2025-10-09`, matching its header by coincidence,
 # while the address-space pair reads `2025-10-10` and `2025-10-23` against
-# headers of `2025-10-09` and `2025-10-11`.
+# headers of `2025-10-09` and `2025-10-11`. By 2026-12-13 a site redeploy had
+# moved those two headers to `2026-10-13`, a year past the unchanged editorial
+# dates.
 #
 # So while the address-space pair was unvendored this was a claim that happened
 # to be true; once it was vendored the header approach misdated half the sources
@@ -1019,7 +1100,7 @@ meta$snapshot <- snapshot_id(meta$snapshot_manifest)
 # A snapshot is only as current as its STALEST half, and it is not dated at all
 # unless both halves are. An unknown date must degrade to "unknown" and never to
 # today (subissue RADD-oknssqfy): a stamp that quietly reads as fresh is worse
-# than no stamp, because `addr_registry_outdated()` would believe it. The scrape
+# than no stamp, because `addr_registry_outdated()` would believe it. The lookup
 # yields NA on every failure for exactly this reason.
 stamp <- function(keys) {
   dates <- vapply(keys, function(k) meta[[k]]$last_updated, character(1))
@@ -1028,10 +1109,11 @@ stamp <- function(keys) {
 
 # TWO stamps, not one. The pairs are vendored from different registries whose
 # provenance behaves differently, and the editorial dates make the split sharper
-# than the headers did: the special-purpose pair agrees at `2025-10-09` while
-# the address-space pair spans two weeks. One date across both would make each
-# half assert something about a table it says nothing about, which is the same
-# reason the transition overlay is stamped separately (section 7.2).
+# than the headers did: as of 2026-12-13 the special-purpose halves are fourteen
+# months apart and the address-space halves two weeks. One date across both
+# would make each half assert something about a table it says nothing about,
+# which is the same reason the transition overlay is stamped separately (section
+# 7.2).
 #
 # `meta$snapshot` is single for the opposite reason -- see the note on
 # `snapshot_manifest()`: identity is a property of the payload, currency is not.
@@ -1109,10 +1191,9 @@ copyrights <- paste(
     "",
     vapply(space_keys, notice_entry, character(1)),
     "",
-    "`Updated` above is IANA's own page-level `Last Updated` field, its",
-    "editorial date, and not the HTTP `Last-Modified` the export is served",
-    "with -- that header is a site deploy timestamp and misdates two of these",
-    "four files.",
+    "`Updated` above is IANA's own `Last Updated` field, its editorial date,",
+    "and not the HTTP `Last-Modified` the export is served with -- that header",
+    "is a site deploy timestamp and misdates three of these four files.",
     "",
     "The four together are identified by one content-addressed snapshot id,",
     "reported by addr_registry_snapshot():",
@@ -1194,10 +1275,12 @@ for (key in all_keys) {
     "   (IANA editorial, from ",
     if (is.na(m$last_updated_from)) {
       "nothing"
+    } else if (identical(m$last_updated_from, "xml")) {
+      basename(m$xml_url)
     } else if (identical(m$last_updated_from, "page")) {
-      basename(m$page_url)
+      "an archived page"
     } else {
-      "a maintainer sidecar, NOT the page"
+      "a maintainer sidecar, NOT the registry"
     },
     ")"
   )

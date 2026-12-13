@@ -123,15 +123,15 @@ test_that("footnote markers are recorded without inventing their text", {
   expect_equal(reg$footnotes[reg$block == "10.0.0.0/8"], "")
 })
 
-test_that("the multi-line RFC citations are squished, not truncated", {
+test_that("rows citing several RFCs keep every citation, on one line", {
   reg <- addr_registry()
 
-  # Three upstream records wrap across lines. A newline must not survive into
-  # the data, and neither may half the citation.
+  # Upstream has wrapped these fields across lines before, and may again. A
+  # newline must not survive into the data, and neither may half the citation.
   expect_false(any(grepl("\n", reg$rfc, fixed = TRUE)))
   expect_equal(reg$rfc[reg$block == "255.255.255.255/32"],
-               "[RFC8190] [RFC919], Section 7")
-  expect_equal(reg$rfc[reg$block == "fc00::/7"], "[RFC4193] [RFC8190]")
+               "[RFC 8190]; [RFC 919, Section 7]")
+  expect_equal(reg$rfc[reg$block == "fc00::/7"], "[RFC 4193]; [RFC 8190]")
   expect_true(all(nzchar(reg$rfc)))
 })
 
@@ -179,20 +179,18 @@ test_that("the version stamp is a date, or honestly unknown", {
 })
 
 test_that("the stamp is IANA's editorial date, not the served header", {
-  # The distinction is invisible on this pair -- both registries were genuinely
-  # edited on the day their exports were deployed -- so it is pinned on the
-  # FIELD the stamp is built from rather than on its value. See the
-  # address-space pair below for the case where the two numbers differ.
+  # Pinned on the FIELD the stamp is built from rather than on its value. See
+  # the address-space pair below for the case where the two numbers differ.
   for (key in c("v4", "v6", "v4_space", "v6_space")) {
     meta <- raddr_registry_data$meta[[key]]
 
     expect_match(meta$last_updated, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-    # The editorial date comes from the registry page, and the page is named so
+    # The editorial date comes from the registry's XML, and the file is named so
     # the claim is auditable rather than merely asserted.
-    expect_match(meta$page_url, "^https://www\\.iana\\.org/.*\\.xhtml$")
+    expect_match(meta$xml_url, "^https://www\\.iana\\.org/.*\\.xml$")
     # Evidence for it, not just the maintainer's word: these bytes were read.
-    expect_identical(meta$last_updated_from, "page")
-    expect_match(meta$page_sha256, "^sha256:[0-9a-f]{64}$")
+    expect_identical(meta$last_updated_from, "xml")
+    expect_match(meta$date_sha256, "^sha256:[0-9a-f]{64}$")
 
     # The served header is still recorded. It is a fact about the fetch, and
     # deleting it would delete the evidence for why the stamp moved.
@@ -457,8 +455,8 @@ test_that("the two layers are stamped separately", {
     )
   }
 
-  # And the halves genuinely differ here, unlike the special-purpose pair, so
-  # the "older of the two" rule is doing real work.
+  # And the halves genuinely differ, so the "older of the two" rule is doing
+  # real work.
   expect_false(identical(
     raddr_registry_data$meta$v4_space$last_updated,
     raddr_registry_data$meta$v6_space$last_updated
@@ -466,9 +464,8 @@ test_that("the two layers are stamped separately", {
 })
 
 test_that("this pair is the one where editorial and served dates disagree", {
-  # The reason the stamp is scraped from IANA's page rather than taken from the
-  # HTTP header. On the special-purpose pair the two agree by coincidence; here
-  # they do not, so the header approach reported a date IANA does not claim.
+  # The reason the stamp is read from IANA's registry rather than taken from the
+  # HTTP header: here the header names a date IANA does not claim.
   #
   # Pinned on both sources so a future rebuild that silently reverted to the
   # header would fail here rather than ship a plausible wrong number.
@@ -476,12 +473,13 @@ test_that("this pair is the one where editorial and served dates disagree", {
   v6 <- raddr_registry_data$meta$v6_space
 
   expect_equal(v4$last_updated, "2025-10-10")
-  expect_equal(v4$last_modified_date, "2025-10-09")
+  expect_equal(v4$last_modified_date, "2026-10-13")
   expect_equal(v6$last_updated, "2025-10-23")
-  expect_equal(v6$last_modified_date, "2025-10-11")
+  expect_equal(v6$last_modified_date, "2026-10-13")
 
-  # Both halves disagree with their header, in the same direction: IANA edited
-  # the registry after the export was deployed.
+  # Both halves disagree with their header, in the same direction: the export
+  # was redeployed a year after IANA's last edit. (In the first snapshot it was
+  # the other way round: the edit came after the deploy.)
   #
   # Compared as `Date`, not as the stored strings. The strings are ISO-8601, so
   # lexicographic order IS date order and the comparison was never wrong -- but
@@ -494,11 +492,11 @@ test_that("this pair is the one where editorial and served dates disagree", {
   # to do with R 4.0. `as.Date()` states the intent and leaves the message
   # formattable on every testthat: the difference is a `difftime`, which
   # `sprintf("%.3g", ...)` accepts.
-  expect_gt(as.Date(v4$last_updated), as.Date(v4$last_modified_date))
-  expect_gt(as.Date(v6$last_updated), as.Date(v6$last_modified_date))
+  expect_gt(as.Date(v4$last_modified_date), as.Date(v4$last_updated))
+  expect_gt(as.Date(v6$last_modified_date), as.Date(v6$last_updated))
 
-  # And the stamp follows the editorial dates, so it is a day later than the
-  # header rule produced.
+  # And the stamp follows the editorial dates, so it does not claim the
+  # freshness the header would.
   expect_equal(addr_address_space_version(), "2025-10-10")
 })
 

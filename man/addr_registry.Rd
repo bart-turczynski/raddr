@@ -56,8 +56,7 @@ so raddr keeps them \code{NA}.
 
 One row here is one prefix. That is not always one row upstream: the CSV
 names two prefixes in a single record (\verb{192.0.0.170/32, 192.0.0.171/32}),
-and three records wrap across lines because they cite more than one RFC.
-The vendored 25 + 25 records become \strong{51 blocks}.
+so the vendored 25 + 25 records become \strong{51 blocks}.
 }
 
 \section{Longest prefix, not first match}{

@@ -181,8 +181,8 @@ test_that("unallocated names what three other tools get wrong", {
   # notes column rather than becoming a level.
   expect_equal(level("fec0::/10"), "unallocated")
   space <- addr_address_space()
-  expect_match(space$notes[space$block == "fec0::/10"], "RFC3879")
-  expect_match(space$notes[space$block == "200::/7"], "RFC4048")
+  expect_match(space$notes[space$block == "fec0::/10"], "RFC 3879")
+  expect_match(space$notes[space$block == "200::/7"], "RFC 4048")
 
   # 2000::/3 is the only IPv6 block IANA assigns unicast from, so it is the
   # only IPv6 block that may be `global`.
