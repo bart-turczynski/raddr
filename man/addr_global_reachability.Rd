@@ -8,18 +8,20 @@ addr_global_reachability(x)
 }
 \arguments{
 \item{x}{A \code{raddr_address}, \code{raddr_class} or \code{raddr_embedding} vector. An
-embedding is classified by its extracted address, so the answer is the
-same one the classify layer used when grading that embedding.}
+embedding is classified by its extracted address, so the answer is the one
+that address gets on its own. It is also the one the classify layer graded
+that embedding on, with one exception: multicast is \code{NA} here, while the
+\verb{*_not_global} codes ask whether the address is global \emph{unicast} and so
+still fire on it.}
 }
 \value{
 A logical vector the same length as \code{x}: \code{TRUE}, \code{FALSE} or \code{NA}.
 }
 \description{
-The two-layer positive fact raddr already uses internally to decide the
-antecedent of RFC 6052 section 3.1, RFC 3056 section 9 and RFC 4380
-section 4. It is a \strong{fact, not a verdict}: it reports what the two vendored
-registry layers say, and says nothing about whether a caller should permit
-the address.
+The answer the two vendored registry layers give between them, as \code{TRUE},
+\code{FALSE} or \code{NA}. It is a \strong{fact, not a verdict}: it reports what those
+layers say, and says nothing about whether a caller should permit the
+address.
 }
 \section{The two layers, and why both}{
 
@@ -32,8 +34,8 @@ Without it the five blocks IANA marks globally reachable -- PCP and TURN
 anycast, AS112 twice, AMT -- read as non-global.}
 \item{address space}{that layer has no policy column at all, and the
 question it does answer is whether the space is delegated to an RIR,
-which is \code{category = "global"}. Without it \verb{8.8.8.8} reads as non-global
-and \verb{224.0.0.0/4} reads as nothing -- CVE-2025-8267's shape.}
+which is \code{category = "global"}. Without it \verb{8.8.8.8} has no answer. That
+question is about unicast space, so multicast answers \code{NA}.}
 }
 
 This is \strong{not} the \code{category} deny-list \code{\link[=addr_category]{addr_category()}} warns against. It
@@ -59,7 +61,18 @@ pass the embedding row, \code{addr_global_reachability(addr_embeddings(x)[[1]])}
 The Teredo \code{N/A} has an unrelated cause -- relay advertisement is
 per-deployment -- and no bits in the address answer it.
 
-Handle it explicitly. R propagates \code{NA} rather than resolving it: \code{any()}
+Every multicast address, in \verb{224.0.0.0/4} and \verb{ff00::/8}, also answers \code{NA}.
+Neither special-purpose registry lists those blocks, so IANA states no
+reachability for them. An IPv6 multicast scope (RFC 4291 section 2.7) does
+not fill the gap: it bounds where a group's traffic may go, and does not say
+that the group is reachable. In the \code{\link[=addr_classify]{addr_classify()}} record this \code{NA} is the
+one with \code{registry = "address_space"} and \code{category = "multicast"}.
+
+The \code{"unallocated"} category, such as \verb{fec0::/10}, answers \code{FALSE} and not
+\code{NA}: the address-space layer does answer its own question there, and says
+the space is not delegated.
+
+Handle \code{NA} explicitly. R propagates it rather than resolving it: \code{any()}
 returns \code{NA} instead of \code{FALSE}, \code{which()} drops the element entirely, and
 \code{if} raises an error on it. A policy layer must branch on all three values
 rather than let the third fall through to either side. raddr reports it;
@@ -73,6 +86,9 @@ addr_global_reachability(addr_pton(c("8.8.8.8", "192.0.0.9", "192.88.99.1")))
 
 # Both families, one rule
 addr_global_reachability(addr_pton(c("2001:4860:4860::8888", "fe80::1")))
+
+# IANA states no reachability for multicast, whatever its scope
+addr_global_reachability(addr_pton(c("224.0.0.1", "ff02::1", "ff0e::1")))
 
 # The outer address and what it embeds are separate questions: this block is
 # globally reachable and the IPv4 inside it is not

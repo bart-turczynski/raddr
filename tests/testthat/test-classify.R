@@ -1092,12 +1092,12 @@ test_that("each registry layer answers in its own terms", {
   # The two halves of the rule, and the case each one exists for. Without the
   # special-purpose column 192.0.0.9 takes a MUST-drop it does not deserve;
   # without `category = global` the address-space layer has nothing to say
-  # about 8.8.8.8 at all.
+  # about 8.8.8.8 at all. Neither layer answers for multicast.
   expect_identical(
     addr_global_reachability(addr_pton(c(
       "8.8.8.8", "192.0.0.9", "127.0.0.1", "224.0.0.1", "192.88.99.1"
     ))),
-    c(TRUE, TRUE, FALSE, FALSE, NA)
+    c(TRUE, TRUE, FALSE, NA, NA)
   )
 
   # One rule, both families.
@@ -1152,14 +1152,63 @@ test_that("the NA tier is exactly the blocks IANA left open", {
 })
 
 test_that("every IPv4 /8 gets an answer from one layer or the other", {
-  # The address-space layer covers all 256, so no ordinary IPv4 address can
-  # fall through both layers and read NA for want of a row.
+  # The address-space layer covers all 256, so no unicast IPv4 address can fall
+  # through both layers and read NA for want of a row. The NAs are the sixteen
+  # multicast /8s and nothing else.
   eights <- addr_pton(sprintf("%d.0.0.1", 0:255))
   got <- addr_global_reachability(eights)
 
   expect_length(got, 256L)
-  expect_false(anyNA(got))
-  expect_identical(sum(got), 220L)
+  expect_identical(which(is.na(got)) - 1L, 224:239)
+  expect_identical(sum(got, na.rm = TRUE), 220L)
+  expect_identical(sum(!got, na.rm = TRUE), 20L)
+})
+
+test_that("multicast is NA in both families, whatever its scope", {
+  # Neither special-purpose registry lists multicast, so IANA states no
+  # reachability for it. Scope (RFC 4291 section 2.7) is not a substitute:
+  # ff0e::1 is global scope and ff01::1 interface-local, and both are NA.
+  a <- addr_pton(c(
+    "224.0.0.0", "224.0.0.1", "239.255.255.255",
+    "ff00::", "ff01::1", "ff02::1", "ff05::1", "ff08::1", "ff0e::1",
+    "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+  ))
+  cl <- addr_classify(a)
+  expect_identical(addr_global_reachability(a), rep(NA, 10L))
+  expect_identical(addr_global_reachability(cl), rep(NA, 10L))
+
+  # The record says which NA this is (architecture section 5.3.6).
+  expect_true(all(field(cl, "registry") == "address_space"))
+  expect_true(all(field(cl, "category") == "multicast"))
+  expect_true(all(is.na(field(cl, "globally_reachable"))))
+
+  # A mixed vector keeps each answer in its own position.
+  expect_identical(
+    addr_global_reachability(addr_pton(c(
+      "ff0e::1", "8.8.8.8", NA, "224.0.0.1", "10.0.0.1"
+    ))),
+    c(NA, TRUE, NA, NA, FALSE)
+  )
+})
+
+test_that("an embedded multicast address is NA here, and still graded", {
+  # The one place the accessor and the MUST rules part: "globally reachable" has
+  # no answer for multicast, "global unicast" does, and it is no.
+  wrapped <- c(
+    nat64_wk_embedded_not_global = "64:ff9b::e000:1",
+    sixtofour_embedded_not_global = "2002:e000:1::"
+  )
+  for (code in names(wrapped)) {
+    expect_identical(
+      addr_global_reachability(embedded_of(wrapped[[code]])), NA, info = code
+    )
+    expect_identical(codes_of(wrapped[[code]])[[1L]], code, info = code)
+  }
+
+  # Teredo: a global server and a multicast client, answered separately.
+  teredo <- "2001:0:4136:e378:8000:63bf:1fff:fffe"
+  expect_identical(addr_global_reachability(embedded_of(teredo)), c(TRUE, NA))
+  expect_identical(codes_of(teredo)[[1L]], "teredo_client_not_global")
 })
 
 test_that("the space around the multicast blocks answers TRUE or FALSE", {
@@ -1197,7 +1246,8 @@ test_that("the accessor takes an address, a classification or an embedding", {
 
 test_that("it agrees with the fact the code layer already graded on", {
   # The MUST rules fire on an affirmative FALSE and nowhere else, so the
-  # exported accessor and the internal grading cannot be allowed to drift.
+  # exported accessor and the internal grading cannot be allowed to drift. They
+  # differ on multicast alone, which has its own test above.
   literals <- c(
     "64:ff9b::a9fe:a9fe",    # non-global embedded: the rule fires
     "64:ff9b::c01f:c401",    # 192.31.196.1, an AMT carve-out IANA marks global

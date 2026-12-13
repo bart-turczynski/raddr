@@ -227,7 +227,7 @@ read_embedded <- function(words, segments, at) {
 # Returns the column and, separately, whether each role's extracted address is
 # global. The three MUST rules of section 5.2.2 are stated about the embedded
 # address rather than the outer one, so the code layer needs an answer the
-# `raddr_embedding` record does not carry -- see `global_reachability()`.
+# `raddr_embedding` record does not carry -- see `embedded_unicast_global()`.
 extract_embeddings <- function(x, kind) {
   n <- vec_size(x)
   empty <- empty_raddr_embedding()
@@ -327,7 +327,7 @@ extract_embeddings <- function(x, kind) {
   slots[sort(unique(at))] <- vec_chop(rows, indices = groups)
   out$embeddings <- new_list_of(slots, ptype = empty)
 
-  global <- global_reachability(inner)
+  global <- embedded_unicast_global(inner)
   for (name in unique(role)) {
     out$global[[name]][at[role == name]] <- global[role == name]
   }
@@ -335,9 +335,8 @@ extract_embeddings <- function(x, kind) {
   out
 }
 
-# Whether an address is in globally reachable space. Written for the EXTRACTED
-# address, because that is the antecedent of all three of the MUST rules in
-# section 5.2.2, and it is worded three ways:
+# Whether an extracted address is global UNICAST, which is the antecedent of all
+# three of the MUST rules in section 5.2.2. It is worded three ways:
 #
 #   RFC 6052 section 3.1  "non-global IPv4 addresses, such as those defined in
 #                          [RFC1918] or listed in Section 3 of [RFC5735]"
@@ -375,20 +374,45 @@ extract_embeddings <- function(x, kind) {
 # positive level, only in the layer that has no other column, and a level added
 # later changes no answer that layer gives today.
 #
-# NOTHING HERE IS SPECIFIC TO AN EXTRACTED ADDRESS. The rule reads two registry
-# layers, and both cover IPv6 as well -- so the same body answers the question
-# for an outer address, and `addr_global_reachability()` is that export. It was
-# internal for as long as raddr was its own only consumer, and the argument for
-# exporting it is that the alternative is worse: a policy layer that cannot
-# reach this fact has to rebuild it from `category`, which is precisely the
-# deny-list section 5.3.3 forbids, in the layer that can least afford it.
-global_reachability <- function(class) {
+# MULTICAST IS AN AFFIRMATIVE `FALSE` HERE, and only here. "Is it global
+# unicast" has an answer for `224.0.0.1`, and RFC 3056 section 9 gives it by
+# name. "Is it globally reachable" does not, which is why the exported answer is
+# the separate function below. Returning its `NA` from this one would silence
+# all three rules, because `add_classify_code()` drops an `NA`.
+embedded_unicast_global <- function(class) {
   registry <- field(class, "registry")
   category <- field(class, "category")
 
   out <- field(class, "globally_reachable")
   from_space <- !is.na(registry) & registry == "address_space"
   out[from_space] <- category[from_space] == "global"
+  out
+}
+
+# Whether an address is in globally reachable space: the body of the exported
+# `addr_global_reachability()`.
+#
+# It reads the same two registry layers as `embedded_unicast_global()`, and both
+# cover IPv6 as well, so it answers for an outer address and an extracted one
+# alike. It is exported because the alternative is worse: a policy layer that
+# cannot reach this fact has to rebuild it from `category`, which is precisely
+# the deny-list section 5.3.3 forbids, in the layer that can least afford it.
+#
+# The two differ on multicast and nowhere else. Neither special-purpose registry
+# lists `224.0.0.0/4` or `ff00::/8`, so IANA states no reachability for them,
+# and the address-space layer's question -- is this unicast space delegated to
+# an RIR -- is not one multicast can answer. RFC 4291 section 2.7's scope does
+# not settle it either: scope bounds where a group's traffic may go, and IPv4
+# has no such field. So the answer is `NA`, explained by `registry` plus
+# `category` in the same record.
+#
+# `unallocated` space stays `FALSE`: the address-space layer does answer its own
+# question there, and the answer is that the space is not delegated.
+global_reachability <- function(class) {
+  out <- embedded_unicast_global(class)
+  multicast <- field(class, "registry") == "address_space" &
+    field(class, "category") == "multicast"
+  out[which(multicast)] <- NA
   out
 }
 
