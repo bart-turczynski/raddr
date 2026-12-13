@@ -130,6 +130,12 @@ test_that("pton matches Apple libc, except for the interface-index fold", {
 
   # And the fold rows still parse; it is only the bits that differ.
   expect_false(anyNA(addr_pton(folded)))
+
+  # Every one of them says so, which ties the code to the Apple measurement.
+  expect_identical(
+    addr_codes(addr_parse(folded), "pton"),
+    rep(list("zone_fold_host_dependent"), length(folded))
+  )
 })
 
 test_that("getaddrinfo matches Apple libc bit for bit", {

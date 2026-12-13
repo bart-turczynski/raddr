@@ -554,15 +554,25 @@ bytes. The measurement sharpens that in three ways it did not say:
 
 - the fold applies to **`fe80::/10` only** — not `fec0::`, not the `ff0x::`
   multicast link-local scopes;
-- it fires only when the zone **names a resolvable interface**. `%lo0` folds,
-  `%1`, `%bogus0` and `%LO0` do not;
+- it writes an index only when the zone **names a resolvable interface**.
+  `%lo0` does, `%1`, `%bogus0` and `%LO0` do not;
 - it **overwrites the second hextet** rather than filling a spare one:
-  `fe80:abcd::1%lo0` is `fe80:1::1`, and `abcd` is gone.
+  `fe80:abcd::1%lo0` is `fe80:1::1`, and `abcd` is gone. The hextet is
+  **cleared even when no index replaces it**: `fe80:abcd::1%1` is `fe80::1`,
+  so a zone that names no interface still changes the bits of an address whose
+  second hextet was not zero.
+
+The committed zoned rows inside the block all start at `fe80`. The upper bound
+was run by hand on macOS 26.7.1 **[verified 2026-12-13]**: `febf::1%lo0` gives
+`febf:1::1` and `febf:abcd::1%1` gives `febf::1`, while `fe7f:abcd::1%lo0` and
+`fec0:abcd::1%lo0` are unchanged. The same run showed that an **empty** zone
+clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. No fixture holds these
+rows.
 
 All three were re-measured through PHP's `inet_pton` **[verified 2026-07-27]**,
 which is a different binding to the same libc, and all three reproduce exactly —
 `fe80::1%lo0` gives `fe800001…`, while `%1`, `%bogus0`, `%LO0` and
-`%99999999999` do not fold. That rules out the oracle's Python binding as the
+`%99999999999` write no index. That rules out the oracle's Python binding as the
 source of the behavior, so the fold is libc's.
 
 **On glibc and musl the fold cannot arise, because `inet_pton` takes no zone ID
@@ -586,6 +596,14 @@ machine. raddr is pure and offline (§1), so it keeps the zone in its own field
 and reports the text it was given. This *strengthens* §5.1's argument rather than
 qualifying it: the zone is out of the bytes precisely because putting it in is
 machine-dependent.
+
+**The divergence is reported instead [added 2026-12-13].** A `pton` reading in
+`fe80::/10` with a non-empty zone carries `zone_fold_host_dependent` (§5.2.2).
+raddr cannot know which names resolve, so the code says that Apple's bits depend
+on the host and not that they were folded; it is therefore also on
+`fe80::1%bogus0`, which the measured hosts left alone. An empty zone carries no
+code, because it can name no interface on any host. The flag belongs to the
+Apple rule set alone.
 
 **raddr does reproduce the lift**, which is the same convention running the
 other way. Apple's `getaddrinfo` takes the second hextet of an `fe80::/10`
@@ -948,6 +966,14 @@ the literal is an address, and no applicable dialect gets to shrug after that.
 The §5.2 table says "all four" because its worked examples are IPv4, where all
 four are applicable; this is the same rule written out for both families.
 
+**Codes are not exactly the `rejected` cells.** Every parse code but one explains
+a refusal, so it appears only where the outcome is `rejected`. The exception is
+`zone_fold_host_dependent`, which qualifies a reading `pton` accepted (§3.5.3):
+the outcome stays `ok`, and the address, the zone and the derived status are
+what they would be without it. `accepted_parse_codes` in `R/codes.R` names the
+codes an accepted row may keep, and `addr_parse()` clears every other one. A
+consumer asking whether a dialect refused reads the outcome, not the codes.
+
 The consequence for `aton` and a colon literal is that it reports
 `not_an_address` rather than `rejected`, for `::ffff:1.2.3.4` exactly as for
 `::1` — the outcome no longer depends on how the tail happens to be spelled.
@@ -983,6 +1009,7 @@ vocabulary, because its own is fixed downstream.
 | `trailing_dot` | `parse` | WHATWG URL, IPv4 parser | the literal ends in a dot the dialect does not drop |
 | `zone_not_permitted` | `parse` | RFC 4291 §2.2 | a zone ID on a dialect that has none (§3.5.2) |
 | `multiple_zones` | `parse` | RFC 4007 §11.2 | more than one `%` |
+| `zone_fold_host_dependent` | `parse` | Apple libc `inet_pton(3)` | `pton` **accepted** a `fe80::/10` address with a non-empty zone, whose bits Apple takes from the host (§3.5.3) |
 | `bad_hextet` | `parse` | RFC 4291 §2.2 | a group is not one to four hex digits |
 | `empty_group` | `parse` | RFC 4291 §2.2 | a stray colon leaves a group empty |
 | `bad_elision` | `parse` | RFC 4291 §2.2 | more than one `::`, or a `:::` run |
@@ -1028,7 +1055,7 @@ to ship only the MUST rules:
 
 Shipping only the MUSTs would collapse a spectrum into a binary — the move raddr
 exists to refuse. So a weaker rule is still reported, and the *grade* is what
-says not to act on it as though it were a MUST. It is `NA` for all 15 parse
+says not to act on it as though it were a MUST. It is `NA` for all 16 parse
 codes, and that is the honest value rather than a filler: those describe what a
 parser **did** with a literal, not what a specification mandates about an
 address. A `stopifnot` in `R/codes.R` makes the two layers divide exactly on it.

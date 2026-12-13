@@ -106,7 +106,8 @@ curl reaches.}
 Apple \code{inet_pton()} also does the reverse, writing a resolved interface index
 \emph{into} the second hextet. raddr deliberately does not reproduce that: the
 index comes from the host's interface table, so it is not a function of the
-input, and raddr is pure and offline.
+input, and raddr is pure and offline. \code{\link[=addr_parse]{addr_parse()}} marks the \code{pton} reading
+of such a literal with the reason code \code{zone_fold_host_dependent} instead.
 
 The lift is Apple's own, measured 2026-07-29. glibc and musl do not
 perform it -- \verb{fe80:abcd::1} stays \verb{fe80:abcd::1} there -- and their

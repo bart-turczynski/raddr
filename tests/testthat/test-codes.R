@@ -155,6 +155,7 @@ code_corpus <- c(
   "1.2.3.4.",          # trailing_dot
   "fe80::1%lo0",       # zone_not_permitted
   "fe80::1%lo0%en0",   # multiple_zones
+  "fe80:abcd::1%lo0",  # zone_fold_host_dependent (pton, and accepted)
   "g::1",              # bad_hextet
   ":1",                # empty_group
   "::1::2",            # bad_elision
@@ -253,7 +254,7 @@ test_that("no documented code is an orphan", {
 # Codes travel through the engines as a per-row integer mask, one bit per code,
 # so the vocabulary is capped by the width of R's signed 32-bit integer.
 # `code_bits_for()` asserts that cap, and both of its call sites run at
-# namespace load with 15 and 9 levels -- so nothing else in the suite comes
+# namespace load with 16 and 9 levels -- so nothing else in the suite comes
 # within twice the ceiling, and the assertion was guarded by nothing until this
 # section existed.
 #
@@ -275,6 +276,23 @@ test_that("the 31st bit is the last one an integer mask can hold", {
     expect_true(is.na(as.integer(2^31))),
     "NAs introduced"
   )
+})
+
+test_that("one parse code, and no other, may sit on an accepted row", {
+  expect_identical(
+    codes_from_mask(accepted_parse_mask)[[1L]], "zone_fold_host_dependent"
+  )
+})
+
+test_that("only a rule set that models Apple's fold emits its code", {
+  # The flag is off unless asked for, so a rule set for another libc that
+  # accepts zones does not inherit Apple's behavior.
+  other <- ipv6_rules(leading_zeros = TRUE, zone = "any", tail = rules_pton)
+  mask <- function(rules) {
+    parse_ipv6_addr("fe80::1%lo0", rules, codes = TRUE)$mask
+  }
+  expect_identical(mask(other), 0L)
+  expect_identical(mask(rules_v6_libc), code_bit("zone_fold_host_dependent"))
 })
 
 test_that("a 32nd code trips the ceiling", {

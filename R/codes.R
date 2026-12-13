@@ -67,7 +67,7 @@ raddr_code_strengths <- c("must", "should", "may", "unspecified")
 # a row constructor from a test would move a percentage and assert nothing
 # (RADD-ggzaedxe).
 #
-# `strength` defaults to NA because that is the honest value for the 15
+# `strength` defaults to NA because that is the honest value for the
 # parse-layer codes: they describe what a parser DID with a literal, not what a
 # specification mandates about an address. Filling them in would be inventing a
 # grade for a rule that was never being graded.
@@ -124,6 +124,19 @@ raddr_codes <- local({
     raddr_codes_row(
       "multiple_zones", "parse", "RFC 4007 section 11.2",
       "More than one \"%\", so the zone ID has no single delimiter."
+    ),
+    # The one parse code an ACCEPTED reading carries. See
+    # `accepted_parse_codes` below.
+    raddr_codes_row(
+      "zone_fold_host_dependent", "parse", "Apple libc inet_pton(3)",
+      paste(
+        "The literal is a zoned fe80::/10 address. Apple's inet_pton() clears",
+        "the second hextet and, where the zone names an interface on the",
+        "host, writes that interface's index there, so the address bits it",
+        "returns depend on the host. raddr accepts the literal, keeps the",
+        "hextet as written and stores the zone beside the bits."
+      ),
+      since = "0.2.0"
     ),
     raddr_codes_row(
       "bad_hextet", "parse", "RFC 4291 section 2.2",
@@ -277,6 +290,12 @@ raddr_codes <- local({
 parse_code_levels <- raddr_codes$code[raddr_codes$layer == "parse"]
 classify_code_levels <- raddr_codes$code[raddr_codes$layer == "classify"]
 
+# The parse codes that qualify a reading instead of explaining a refusal, and so
+# the only ones an accepted row keeps. Every other parse code says why a dialect
+# declined, and `addr_parse()` clears it from a row the dialect accepted.
+accepted_parse_codes <- "zone_fold_host_dependent"
+stopifnot(all(accepted_parse_codes %in% parse_code_levels))
+
 # --- Carrying codes through the engines --------------------------------------
 #
 # The parsers work a pass at a time over the whole vector, so the codes have to
@@ -302,6 +321,7 @@ code_bits_for <- function(levels) {
 
 parse_code_bits <- code_bits_for(parse_code_levels)
 classify_code_bits <- code_bits_for(classify_code_levels)
+accepted_parse_mask <- sum(parse_code_bits[accepted_parse_codes])
 
 # A bit by name, so the engines never spell a power of two.
 code_bit <- function(code, bits = parse_code_bits) {
@@ -430,7 +450,9 @@ add_classify_code <- function(mask, code, hit) {
 #' @section Layers:
 #'
 #' \describe{
-#'   \item{`parse`}{Why a dialect declined to read a literal as an address.
+#'   \item{`parse`}{What a dialect made of a literal. Every code but one says
+#'     why the dialect declined to read it as an address. The exception,
+#'     `zone_fold_host_dependent`, sits on a reading `pton` **accepted**.
 #'     Reported by [addr_codes()].}
 #'   \item{`classify`}{Facts about a parsed address noted during
 #'     classification. Reported in the `codes` field of [addr_classify()].}

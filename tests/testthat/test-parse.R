@@ -190,18 +190,28 @@ test_that("codes come back in registry order however they were collected", {
   expect_identical(codes, parse_code_levels[parse_code_levels %in% codes])
 })
 
-test_that("an accepted or shrugged-at row carries no codes", {
+test_that("a shrugged-at row has no codes, an accepted one only the fold", {
   p <- addr_parse(c("127.0.0.1", "example.com"))
   expect_identical(addr_codes(p), list(character(), character()))
+
+  # `zone_fold_host_dependent` is the whole exception, and it is pton's.
+  p <- addr_parse(corpus_literals())
+  for (dialect in raddr_dialects) {
+    accepted <- which(addr_outcome(p, dialect) == "ok")
+    expect_identical(
+      unique(as.character(unlist(addr_codes(p, dialect)[accepted]))),
+      if (dialect == "pton") "zone_fold_host_dependent" else character(),
+      info = dialect
+    )
+  }
 })
 
-# --- Apple's zone fold (section 3.5.3, RADD-kpysgnpr) --------------------------
+# --- Apple's zone fold (section 3.5.3, RADD-kpysgnpr) -------------------------
 #
 # Apple's `inet_pton()` rewrites the second hextet of a zoned fe80::/10 address
-# from the host's interface table. raddr keeps the bits and the zone apart.
+# from the host's interface table. raddr keeps the bits and the zone apart, and
+# says so with the one code an accepted reading carries.
 
-# The /10 is stated from section 3.5.3. The committed Apple rows with a zone all
-# start at fe80, so `febf` is the rule's bound and not a measurement.
 zone_fold_inputs <- c(
   "fe80::1%lo0", "FE80::1%lo0", "fe80:abcd::1%lo0", "fe80::%lo0",
   "fe80::1%1", "fe80:abcd::1%1", "fe80::1%bogus0", "fe80::1%lo0 ",
@@ -225,9 +235,17 @@ test_that("a zoned link-local literal reads the same, fold or no fold", {
   )
 })
 
-test_that("a zoned link-local literal carries no code on pton", {
+test_that("a zoned link-local literal carries the fold code on pton", {
   p <- addr_parse(zone_fold_inputs)
-  expect_true(all(lengths(addr_codes(p, "pton")) == 0L))
+  expect_identical(
+    addr_codes(p, "pton"),
+    rep(list("zone_fold_host_dependent"), length(zone_fold_inputs))
+  )
+  # The default union shows it beside what the paper dialects objected to.
+  expect_identical(
+    addr_codes(p)[[1L]],
+    c("zone_not_permitted", "zone_fold_host_dependent")
+  )
 })
 
 test_that("the other dialects' codes on those rows are theirs alone", {
@@ -359,6 +377,13 @@ test_that("divergence is expanded, one block per row, with the codes", {
   expect_true(any(grepl("Status: divergent 1", out, fixed = TRUE)))
   expect_true(any(grepl("strict +<rejected: leading_zero>", out)))
   expect_true(any(grepl("pton +177\\.0\\.0\\.1", out)))
+})
+
+test_that("a code on an accepted reading prints after the address", {
+  out <- capture.output(print(addr_parse("fe80::1%lo0")))
+  expect_true(any(grepl(
+    "pton +fe80::1%lo0 <zone_fold_host_dependent>$", out
+  )))
 })
 
 test_that("the report is capped however long the vector is", {

@@ -87,6 +87,8 @@ Excerpt from `tests/testthat/fixtures/library-comparison/parse-classes.csv` (20 
 | `v6_zone_multi_percent` | `fe80::1%lo0%en0` | — | — | — | — | — | `fe80::1` `[z=lo0%en0]` | — | `fe80::1` `[!z]` | — / — / — | — / — / — | — / — / — |
 | `v6_zone_empty` | `fe80::1%` | — | — | `fe80::1` | — | — | — | — | `fe80::1` `[!z]` | — / — / — | — / — / — | `fe80::1` / — / `fe80::1` |
 
+On `v6_zone_named`, raddr's `pton` column and live Apple `inet_pton` differ on purpose. Apple writes the interface index of `lo0` into the second hextet; raddr keeps the address bits and the zone apart, because that index comes from the host's interface table. `addr_codes(p, "pton")` reports it as `zone_fold_host_dependent`, with the outcome still `ok`. The code is conditional, so `v6_zone_numeric` carries it too, although the bits agree on that row. See `docs/architecture.md` §3.5.3.
+
 ## Matrix 2: Full 2,063-literal parser corpus summary
 
 From `tests/testthat/fixtures/library-comparison/parse-corpus-summary.csv` (Linux glibc 2.39 container):
