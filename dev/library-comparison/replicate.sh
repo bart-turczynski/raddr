@@ -5,7 +5,7 @@
 #   sh dev/library-comparison/replicate.sh [--out DIR] [--freeze] [--no-musl] [--no-apple] [--rebuild]
 #
 # Runs:
-#   1. Pinned Debian Bookworm container (raddr-libcmp:latest) with R, raddr,
+#   1. Pinned Ubuntu 24.04 container (raddr-libcmp:latest) with R, raddr,
 #      R ipaddress, R iptools, Python ipaddress, Go net/netip, Rust std::net
 #      (stable + nightly), curl, and glibc.
 #   2. Alpine 3.20 container for musl libc (unless --no-musl).
@@ -34,7 +34,7 @@ while [ $# -gt 0 ]; do
         --no-apple) USE_APPLE=0; shift ;;
         --rebuild)  REBUILD=1; shift ;;
         -h|--help)
-            sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -45,6 +45,7 @@ while [ $# -gt 0 ]; do
 done
 
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 if [ "$REBUILD" -eq 1 ] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
     echo "==> Building pinned replication image $IMAGE ..." >&2

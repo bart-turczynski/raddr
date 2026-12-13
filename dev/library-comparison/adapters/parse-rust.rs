@@ -32,11 +32,13 @@ fn main() -> io::Result<()> {
     }
 
     let mut out = Vec::new();
-    for raw in payload.split(|b| *b == 0) {
-        let addr = std::str::from_utf8(raw).map(reading).unwrap_or_default();
-        out.extend_from_slice(addr.as_bytes());
-        out.push(0);
-        out.push(0);
+    if !payload.is_empty() {
+        for raw in payload.split(|b| *b == 0) {
+            let addr = std::str::from_utf8(raw).map(reading).unwrap_or_default();
+            out.extend_from_slice(addr.as_bytes());
+            out.push(0);
+            out.push(0);
+        }
     }
     io::stdout().write_all(&out)
 }

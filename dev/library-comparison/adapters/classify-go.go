@@ -71,6 +71,10 @@ func main() {
 			os.Exit(1)
 		}
 	}
+	if err := sc.Err(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	w.Flush()
 	if err := w.Error(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

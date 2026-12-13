@@ -25,7 +25,7 @@ Recorded in `tests/testthat/fixtures/library-comparison/versions.csv`:
 
 | Component | Version / Digest |
 |---|---|
-| Container OS / Arch | `Linux 7.0.14-linuxkit` (`aarch64`, Debian Bookworm / `rocker/r-ver:4.5.2`) |
+| Container OS / Arch | `Linux 7.0.14-linuxkit` (`aarch64`, Ubuntu 24.04 Noble / `rocker/r-ver:4.5.2`) |
 | R | `4.5.2` |
 | `raddr` | `0.1.2.9000` |
 | `raddr` IANA snapshot | `sha256:bfefdbaa18c809997bae7bf4dced822d7b800db05faca39d2a59335aefeaa0f8` |
@@ -61,7 +61,7 @@ Following the measurement discipline established in `rurl` (`measurement-traps.m
 | H5 | R `ipaddress` 1.0.4 lags recent IANA additions and misses longest-prefix-match carve-outs | **Confirmed:** Returns `is_global = TRUE` on `192.0.0.8` (dummy), `64:ff9b:1::1` (NAT64 local-use), `3fff::1` (RFC 9637 doc), and `5f00::1` (RFC 9602 SRv6 SID); returns `is_global = FALSE` on all six globally-reachable `2001::/23` carve-outs (`2001:1::1`, `2001:1::2`, `2001:3::1`, `2001:4:112::1`, `2001:20::1`, `2001:30::1`); coerces IANA `NA` on `2002::/16` to `TRUE` and on `2001::/32` to `FALSE`. |
 | H6 | Python `ipaddress` exhibits runtime-version lag and IPv4-mapped inconsistency | **Confirmed:** Python 3.12.3 returns `is_global = TRUE` on `3fff::1` and `5f00::1`, coerces `2002::/16` and `2001::/32` `NA` to `is_global = FALSE`, and returns `is_private = FALSE, is_global = FALSE` for `100.64.0.1` (CGNAT) while returning `is_private = FALSE, is_global = TRUE` for `::ffff:100.64.0.1` (IPv4-mapped CGNAT). |
 | H7 | Go's `net.IP` and `netip.Addr` disagree with IANA `Globally Reachable` and with each other on IPv4-mapped unspecified | **Confirmed:** `IsGlobalUnicast` returns `TRUE` on RFC 1918, CGNAT, documentation, benchmarking, ULA, and `5f00::/16`; on `::ffff:0.0.0.0`, `netip.Addr.IsUnspecified()` returns `FALSE` while `net.IP.IsUnspecified()` returns `TRUE`. |
-| H8 | Rust stable `std::net` omits global/shared/reserved/benchmarking predicates, and even nightly `feature(ip)` has internal predicate disagreement | **Confirmed:** Stable `rustc 1.100.1` still lacks `is_global`, `is_shared`, `is_reserved`, `is_benchmarking`, IPv6 `is_documentation`, and `is_ipv4_mapped`. Nightly `1.102.0` `is_global()` and `is_unicast_global()` disagree on 11 of 55 rows (`::ffff:*`, `64:ff9b:1::1`, `100::1`, `2001::1`, Teredo, 6to4, `5f00::1`), and `is_global()` returns `TRUE` for multicast (`224.0.0.1`, `ff01::1`, `ff02::1`, `ff0e::1`) and deprecated `fec0::1`. |
+| H8 | Rust stable `std::net` omits global/shared/reserved/benchmarking predicates, and even nightly `feature(ip)` has internal predicate disagreement | **Confirmed:** Stable `rustc 1.100.1` still lacks `is_global`, `is_shared`, `is_reserved`, `is_benchmarking`, IPv6 `is_documentation`, and `is_ipv4_mapped`. Nightly `1.102.0` `is_global()` and `is_unicast_global()` disagree on 14 of 55 rows: 11 unicast rows where `is_global()` is `FALSE` and `is_unicast_global()` is `TRUE` (`::ffff:*`, `64:ff9b:1::1`, `100::1`, `2001::1`, Teredo, 6to4, `5f00::1`), plus 3 IPv6 multicast rows (`ff01::1`, `ff02::1`, `ff0e::1`) in the opposite direction. `is_global()` also returns `TRUE` for IPv4 multicast (`224.0.0.1`, `239.0.0.1`) and deprecated `fec0::1`. |
 
 ## Matrix 1: Named parser divergence classes
 
@@ -83,7 +83,7 @@ Excerpt from `tests/testthat/fixtures/library-comparison/parse-classes.csv` (20 
 | `v6_dotted_tail_zero` | `::ffff:1.2.3.04` | — | — | `::ffff:102:304` | — | — | — | — | — *(macOS: `::ffff:102:304`)* | — / — / — | — / — / — | `::ffff:102:304` / — / `::ffff:102:304` |
 | `v6_link_local_scope_lift` | `fe80:abcd::1` | `fe80:abcd::1` | `fe80:abcd::1` | `fe80:abcd::1` | — | `fe80:abcd::1` | `fe80:abcd::1` | `fe80:abcd::1` | `fe80:abcd::1` | `fe80:abcd::1` / — / `fe80:abcd::1` | `fe80:abcd::1` / — / `fe80:abcd::1` | `fe80:abcd::1` / — / **`fe80::1 %43981`** |
 | `v6_zone_named` | `fe80::1%lo0` | — | — | `fe80::1` `[z]` | — | `fe80::1` `[z=lo0]` | `fe80::1` `[z=lo0]` | — | `fe80::1` `[!z]` | — / — / — | — / — / — | **`fe80:1::1`** `[!z]` / — / `fe80::1 %1` |
-| `v6_zone_numeric` | `fe80::1%1` | — | — | `fe80::1` `[z]` | — | `fe80::1` `[z=1]` | `fe80::1` `[z=1]` | — | `fe80::1` `[!z]` | — / — / `fe80::1 %1` | — / — / `fe80::1 %1` | `fe80::1` / — / `fe80::1 %1` |
+| `v6_zone_numeric` | `fe80::1%1` | — | — | `fe80::1` `[z]` | — | `fe80::1` `[z=1]` | `fe80::1` `[z=1]` | — | `fe80::1` `[!z]` | — / — / `fe80::1 %1` | — / — / `fe80::1 %1` | `fe80::1` `[!z]` / — / `fe80::1 %1` |
 | `v6_zone_multi_percent` | `fe80::1%lo0%en0` | — | — | — | — | — | `fe80::1` `[z=lo0%en0]` | — | `fe80::1` `[!z]` | — / — / — | — / — / — | — / — / — |
 | `v6_zone_empty` | `fe80::1%` | — | — | `fe80::1` | — | — | — | — | `fe80::1` `[!z]` | — / — / — | — / — / — | `fe80::1` / — / `fe80::1` |
 
@@ -97,8 +97,8 @@ From `tests/testthat/fixtures/library-comparison/parse-corpus-summary.csv` (Linu
 | Python `ipaddress` 3.12.3 | 685 | 26 | **0** | 26 RFC 4007 single-`%` zones preserved |
 | Go `net/netip` 1.24.4 | 688 | 29 | **0** | 29 zones preserved (includes 3 multi-`%` strings) |
 | Rust `std::net` 1.100.1 | 659 | 0 | **0** | Exact 1:1 match with `raddr strict` |
-| R `ipaddress` 1.0.4 (Linux glibc) | 689 | 0 (30 dropped) | **0** *(396 on macOS)* | 27 `zone_discarded`, 3 `zone_truncated_at_first_percent` |
-| R `iptools` 0.7.2 (Linux glibc) | 689 | 0 (30 dropped) | **0** *(396 on macOS)* | Identical to `ipaddress` on every row |
+| R `ipaddress` 1.0.4 (Linux glibc) | 689 | 0 (30 dropped) | **0** *(289 zone-free / 396 total on macOS)* | 27 `zone_discarded`, 3 `zone_truncated_at_first_percent` |
+| R `iptools` 0.7.2 (Linux glibc) | 689 | 0 (30 dropped) | **0** *(289 zone-free / 396 total on macOS)* | Identical to `ipaddress` on every row |
 
 ## Matrix 3: Key IANA classification divergences (55-address live suite)
 

@@ -5,13 +5,15 @@
 #
 # Includes pinned R (with rlang, vctrs, pkgload, digest, ipaddress, iptools),
 # Python 3 (stdlib ipaddress + glibc ctypes), Go (net + net/netip), Rust
-# (stable + nightly for #[feature(ip)]), and curl on Debian Bookworm (glibc).
+# (stable + nightly for #[feature(ip)]), and curl on Ubuntu 24.04 Noble (glibc 2.39).
 # Musl libc is measured separately in alpine:3.20 by replicate.sh.
 
 FROM rocker/r-ver:4.5.2
 
 ARG TARGETARCH
 ARG GO_VERSION=1.24.4
+ARG RUST_STABLE=1.100.1
+ARG RUST_NIGHTLY=nightly-2026-12-12
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PATH="/root/.cargo/bin:/usr/local/go/bin:${PATH}"
@@ -28,16 +30,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
-# Go toolchain (Debian Bookworm's apt golang is 1.19, predating Go 1.22.4's
-# CVE-2024-24790 net/netip Is4In6 unmapping fix).
+# Go toolchain (installs exact pinned Go release rather than distro package).
 RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${TARGETARCH}.tar.gz" \
       | tar -C /usr/local -xz
 
 # Rust stable + nightly (nightly exposes #[feature(ip)] predicates such as
 # is_global, is_shared, is_reserved, is_benchmarking, is_ipv4_mapped).
 RUN curl -fsSL https://sh.rustup.rs \
-      | sh -s -- -y --profile minimal --default-toolchain stable \
-    && rustup toolchain install nightly --profile minimal
+      | sh -s -- -y --profile minimal --default-toolchain "${RUST_STABLE}" \
+    && rustup toolchain install "${RUST_NIGHTLY}" --profile minimal
 
 # R peer packages + runner dependencies (iptools 0.7.2 is installed from CRAN
 # Archive because it was archived on CRAN). Fail the build if any package fails.
@@ -59,7 +60,7 @@ RUN mkdir -p /opt/libcmp/bin \
     && go build -o /opt/libcmp/bin/classify-go /opt/libcmp/adapters/classify-go.go \
     && rustc -O /opt/libcmp/adapters/parse-rust.rs -o /opt/libcmp/bin/parse-rust \
     && rustc -O /opt/libcmp/adapters/classify-rust.rs -o /opt/libcmp/bin/classify-rust-stable \
-    && rustc +nightly -O --cfg nightly_ip /opt/libcmp/adapters/classify-rust.rs -o /opt/libcmp/bin/classify-rust-nightly
+    && rustc "+${RUST_NIGHTLY}" -O --cfg nightly_ip /opt/libcmp/adapters/classify-rust.rs -o /opt/libcmp/bin/classify-rust-nightly
 
 WORKDIR /work
 ENTRYPOINT ["Rscript", "dev/library-comparison/run.R"]

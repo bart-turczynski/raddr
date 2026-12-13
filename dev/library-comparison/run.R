@@ -728,6 +728,23 @@ if (cfg$freeze) {
       new_path, colClasses = "character", na.strings = character(),
       check.names = FALSE
     )
+    opt_cols <- c(
+      "musl_pton", "musl_aton", "musl_gai", "musl_gai_zone",
+      "apple_pton", "apple_aton", "apple_gai", "apple_gai_zone"
+    )
+    req_cols <- setdiff(names(ref_df), opt_cols)
+    missing_req <- setdiff(req_cols, names(new_df))
+    if (length(missing_req)) {
+      drift <- c(
+        drift,
+        paste0(f, ": missing required columns: ", paste(missing_req, collapse = ", "))
+      )
+      next
+    }
+    skipped_opt <- setdiff(intersect(names(ref_df), opt_cols), names(new_df))
+    if (length(skipped_opt)) {
+      cat("NOTE:", f, "skipped optional columns:", paste(skipped_opt, collapse = ", "), "\n")
+    }
     shared_cols <- intersect(names(ref_df), names(new_df))
     if (!identical(ref_df[, shared_cols, drop = FALSE],
                    new_df[, shared_cols, drop = FALSE])) {

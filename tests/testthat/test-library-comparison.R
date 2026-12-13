@@ -7,13 +7,7 @@ test_that("raddr matches its recorded library-comparison parse classes", {
   )
   expect_gt(nrow(cls), 0L)
 
-  unescape_lit <- function(x) {
-    x <- gsub("\\s", " ", x, fixed = TRUE)
-    x <- gsub("\\t", "\t", x, fixed = TRUE)
-    x <- gsub("\\r", "\r", x, fixed = TRUE)
-    gsub("\\n", "\n", x, fixed = TRUE)
-  }
-  lits <- unescape_lit(cls$input)
+  lits <- unescape_control(cls$input)
 
   normalize_addr <- function(address) {
     out <- addr_expand(address)
