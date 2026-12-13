@@ -29,23 +29,23 @@ test_that("the corpus is worth running two implementations over", {
   expect_gt(length(literals), 1800L)
 
   accepted <- vapply(
-    c("strict", "whatwg", "pton", "aton", "getaddrinfo", "curl"),
+    all_dialects,
     function(d) sum(!is.na(addr_family(dialect_fn(d)(literals)))),
     integer(1)
   )
-  expect_true(all(accepted > 500L))
+  expect_true(all(accepted > 400L))
   expect_true(all(accepted < length(literals)))
 
-  # Every dialect differs from every other one somewhere in here.
+  # Every dialect differs from every other one somewhere in here, except that
+  # `inet_pton` is the paper grammar on both Linux libcs.
   readings <- lapply(
-    c("strict", "whatwg", "pton", "aton", "getaddrinfo", "curl"),
-    function(d) addr_expand(dialect_fn(d)(literals))
+    all_dialects, function(d) addr_expand(dialect_fn(d)(literals))
   )
-  pairs <- utils::combn(length(readings), 2L)
-  differ <- apply(pairs, 2L, function(p) {
-    !identical(readings[[p[[1L]]]], readings[[p[[2L]]]])
-  })
-  expect_true(all(differ))
+  names(readings) <- all_dialects
+  expect_identical(readings$pton_glibc, readings$strict)
+  expect_identical(readings$pton_musl, readings$strict)
+  distinct <- readings[setdiff(all_dialects, c("pton_glibc", "pton_musl"))]
+  expect_identical(anyDuplicated(distinct), 0L)
 
   # And both families, and a zone, are actually represented.
   families <- addr_family(addr_pton(literals))
@@ -78,6 +78,28 @@ test_that("the getaddrinfo composition agrees with the naive one", {
 
 test_that("the curl composition agrees with the naive one", {
   expect_dialect_agrees(corpus_literals(), "curl")
+})
+
+test_that("the Linux dialects agree with the naive parser", {
+  for (dialect in linux_dialects) {
+    expect_dialect_agrees(corpus_literals(), dialect)
+  }
+  # The corpus spells its zones as Apple does, so the forms that tell a number
+  # from a name, and one scope from another, are added here.
+  zones <- c(
+    "", "0", "1", "01", "4294967295", "4294967296", "99999999999999999999",
+    "00000000000000000000001", "0x1", "+1", "1x", "lo", " ", "1 ", "\tlo",
+    "a%b"
+  )
+  hosts <- c(
+    "fe7f::1", "fe80::1", "febf:abcd::1", "fec0::1", "ff00::1", "ff01::1",
+    "ff02::1", "ff03::1", "ff11::1", "ff12::1", "fff1::1", "fff2::1",
+    "::1", "::ffff:1.2.3.4", "::1.2.3.04", "fe80::g", "1.2.3.4", "fe80::1 "
+  )
+  zoned <- as.vector(outer(hosts, zones, paste, sep = "%"))
+  for (dialect in linux_dialects) {
+    expect_dialect_agrees(zoned, dialect)
+  }
 })
 
 # --- the renderers -----------------------------------------------------------

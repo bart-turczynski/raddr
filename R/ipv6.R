@@ -17,7 +17,10 @@
 #'   the four at *significant* digits and lets the zeros run as wide as they
 #'   like, so `0000000000001::` is `1::` **(verified 2026-07-26)**.
 #' @param zone `"reject"` if the dialect has no zone ID at all, `"any"` if it
-#'   accepts one. See section 3.5 for why the paper dialects reject.
+#'   accepts one whatever it says, `"scoped"` if it reads one the way glibc and
+#'   musl `getaddrinfo` do: a 32-bit decimal number on any address, or a name on
+#'   an address whose scope is a single link. See section 3.5 for why the paper
+#'   dialects reject.
 #' @param tail The IPv4 rule set the dotted-quad tail is read under. Both
 #'   choices are rule sets that already exist, which is the finding: the tail is
 #'   not a new grammar, it is the dialect's own four-part decimal grammar.
@@ -25,12 +28,15 @@
 #'   zoned `fe80::/10` address from the host's interface table. raddr never
 #'   does; the flag only says the row gets a code. Apple alone folds
 #'   (section 3.5.3), so it is off unless a rule set asks for it.
+#' @param name_scopes Under `zone = "scoped"`, the multicast scopes that may
+#'   carry a zone name. `fe80::/10` always may.
 #'
 #' @noRd
-ipv6_rules <- function(leading_zeros, zone, tail, zone_fold = FALSE) {
+ipv6_rules <- function(leading_zeros, zone, tail, zone_fold = FALSE,
+                       name_scopes = integer()) {
   list(
     leading_zeros = leading_zeros, zone = zone, tail = tail,
-    zone_fold = zone_fold
+    zone_fold = zone_fold, name_scopes = name_scopes
   )
 }
 
@@ -45,6 +51,21 @@ rules_v6_libc <- ipv6_rules(
   leading_zeros = TRUE, zone = "any", tail = rules_pton, zone_fold = TRUE
 )
 
+# What glibc and musl `getaddrinfo` read. Their `inet_pton` takes no zone and is
+# `rules_v6_paper`; the zone is `getaddrinfo`'s own. The two differ in one
+# place: glibc takes a name on interface-local multicast (scope 1) as well as on
+# link-local multicast (scope 2), and musl only on the second. See
+# tests/testthat/fixtures/zone-native-{glibc,musl}.csv.
+rules_v6_gai_glibc <- ipv6_rules(
+  leading_zeros = FALSE, zone = "scoped", tail = rules_strict,
+  name_scopes = c(1L, 2L)
+)
+
+rules_v6_gai_musl <- ipv6_rules(
+  leading_zeros = FALSE, zone = "scoped", tail = rules_strict,
+  name_scopes = 2L
+)
+
 # fe80::/10, RFC 4291 section 2.5.6, as the first 32 bits: 0xFE800000 through
 # 0xFEBFFFFF inclusive. The /10 is what Apple's libc tests, so the /10 is what
 # this models -- RFC 4291 section 2.5.6 also fixes the conformant format at
@@ -53,6 +74,27 @@ rules_v6_libc <- ipv6_rules(
 # BOUNDS; it is not a claim that the gate is conformance-checking.
 in_link_local_block <- function(w1) {
   w1 >= 4269801472 & w1 <= 4273995775
+}
+
+# ff00::/8 with one of `scopes` in the scope nibble (RFC 4291 section 2.7). The
+# flags nibble is not looked at, which is what both Linux libcs do: ff12:: and
+# fff2:: take a zone name as ff02:: does.
+in_multicast_scope <- function(w1, scopes) {
+  w1 >= 4278190080 & (w1 %/% 65536) %% 16 %in% scopes
+}
+
+zone_is_number <- function(zone) {
+  grepl("^[0-9]+\\z", zone, perl = TRUE)
+}
+
+# The zones glibc and musl `getaddrinfo` reject whatever the address: an empty
+# one, a number over 32 bits, and one containing whitespace, which no Linux
+# interface can be named. A double compares any digit run against 2^32 - 1
+# correctly, since it is only inexact far above it.
+zone_is_bad <- function(zone) {
+  over <- zone_is_number(zone)
+  over[over] <- as.numeric(zone[over]) > 4294967295
+  over | !nzchar(zone) | grepl("[ \t\r\n\v\f]", zone)
 }
 
 # Count the ":"-separated pieces of a string, where the empty string has none.
@@ -128,6 +170,12 @@ parse_ipv6_addr <- function(x, rules, codes = FALSE) {
       doubled[zoned] <- grepl("%", zone[zoned], fixed = TRUE)
       live <- live & !doubled
       mask <- mark(mask, doubled, "multiple_zones")
+      if (identical(rules$zone, "scoped")) {
+        bad <- zoned
+        bad[zoned] <- zone_is_bad(zone[zoned])
+        live <- live & !bad
+        mask <- mark(mask, bad, "bad_zone")
+      }
     }
   }
 
@@ -340,6 +388,19 @@ parse_ipv6_addr <- function(x, rules, codes = FALSE) {
     hextet <- logical(n)
     hextet[rows] <- spoiled
     mask <- mark(mask, hextet, "bad_hextet")
+  }
+
+  # A zone name needs an address of link scope or narrower; a number does not.
+  # This waits for the bits, so it can only run once the hextets are read.
+  if (identical(rules$zone, "scoped")) {
+    unscoped <- !spoiled & !is.na(zone[rows]) & !zone_is_number(zone[rows]) &
+      !in_link_local_block(w1) & !in_multicast_scope(w1, rules$name_scopes)
+    if (any(unscoped)) {
+      spoiled <- spoiled | unscoped
+      denied <- logical(n)
+      denied[rows] <- unscoped
+      mask <- mark(mask, denied, "zone_scope_not_permitted")
+    }
   }
 
   # The one mark on a row that parsed. The bits stay as written, because what

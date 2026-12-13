@@ -1,8 +1,8 @@
-# The six dialects. See docs/architecture.md sections 3.1 and 3.2.
+# The dialects. See docs/architecture.md sections 3.1 and 3.2.
 
 #' Read an address literal under one dialect
 #'
-#' Six functions, one per dialect. They exist because standards and
+#' Twelve functions, one per dialect. They exist because standards and
 #' implementations disagree about what an IP address literal means, and raddr's
 #' answer is to show you all of the readings rather than pick one.
 #'
@@ -42,9 +42,43 @@
 #' across Apple, glibc and musl on 2026-07-29, there is no reality-side reading
 #' the three libcs agree on: glibc and musl `inet_pton()` **reject** every
 #' leading zero above, and their `inet_aton()` rejects every overflow rather
-#' than wrapping it. raddr models Apple on all four reality-side readings, as a
-#' dialect that varied with the host would not be a function -- and reports that
-#' choice here rather than implying a standard it does not have.
+#' than wrapping it. A function whose answer varied with the host would not be
+#' one, so these two, `addr_getaddrinfo()` and `addr_curl()` always mean Apple,
+#' on every machine. The next section has the Linux readings.
+#'
+#' @section In reality, on Linux:
+#'
+#' Six more functions read a literal as glibc and musl do. They too answer the
+#' same on every machine: the name says which libc is meant.
+#'
+#' \describe{
+#'   \item{`addr_pton_glibc()`, `addr_pton_musl()`}{Accept exactly what
+#'     `addr_strict()` accepts. A leading zero is a rejection, and so is any
+#'     zone ID.}
+#'   \item{`addr_aton_glibc()`, `addr_aton_musl()`}{Hex, octal and short forms,
+#'     as Apple reads them, but `4294967296` and a digitless `0x` are rejected.
+#'     glibc stops at the first whitespace character, as Apple does, so
+#'     `1.2.3.4 junk` is an address to it. musl rejects that literal.}
+#'   \item{`addr_getaddrinfo_glibc()`, `addr_getaddrinfo_musl()`}{`pton`,
+#'     falling back to `aton`, behind the same whitespace rule as Apple's. So
+#'     `0177.0.0.1` is `127.0.0.1` here and `177.0.0.1` under Apple. They lift
+#'     no scope: `fe80:abcd::1` stays as written. They do read zones, by the
+#'     rules below.}
+#' }
+#'
+#' A Linux `getaddrinfo()` takes a **numeric** zone, up to 4294967295, on any
+#' address. It takes a zone **name** only on an address in `fe80::/10` or a
+#' multicast address of link-local scope such as `ff02::1`; glibc takes one on
+#' interface-local multicast such as `ff01::1` as well, and musl does not. An
+#' empty zone, a larger number and a zone containing whitespace are rejected.
+#'
+#' **A name must also exist on the host.** A real `getaddrinfo()` rejects
+#' `fe80::1%eth0` on a machine that has no `eth0`. raddr cannot look, so it
+#' accepts the name and keeps it in [addr_zone()]: read that answer as "accepted
+#' where the interface exists".
+#'
+#' There is no Linux counterpart of `addr_curl()` yet, because curl has not been
+#' measured there.
 #'
 #' @section IPv6:
 #'
@@ -58,7 +92,7 @@
 #'     as wide as they like, so `0000000000001::` is `1::` where `strict` and
 #'     `whatwg` reject. The dotted-quad tail splits the same way.}
 #'   \item{The zone ID}{The paper dialects have none: RFC 4291's grammar does
-#'     not admit one and the WHATWG parser rejects `%`. The reality dialects
+#'     not admit one and the WHATWG parser rejects `%`. The Apple dialects
 #'     accept a zone on any address and resolve nothing, so `%bogus0` parses.
 #'     The zone is stored beside the bits and read with [addr_zone()]; it never
 #'     enters the address and never affects equality.}
@@ -80,13 +114,13 @@
 #' perform it -- `fe80:abcd::1` stays `fe80:abcd::1` there -- and their
 #' `inet_pton()` takes no zone ID at all, so the fold cannot arise either. That
 #' makes `addr_getaddrinfo()` and `addr_curl()` Apple readings across the whole
-#' of `fe80::/10` rather than at its edges. Outside that block the platforms
-#' agree.
+#' of `fe80::/10` rather than at its edges. Outside that block there is nothing
+#' to lift.
 #'
 #' @section Compositions:
 #'
-#' The last two are precedence orderings over the reality primitives, not
-#' parsers in their own right:
+#' `addr_getaddrinfo()` and `addr_curl()` are precedence orderings over the
+#' reality primitives, not parsers in their own right:
 #'
 #' \describe{
 #'   \item{`addr_getaddrinfo()`}{`pton`, falling back to `aton`. Whitespace is
@@ -94,7 +128,8 @@
 #'     containing whitespace outright, where bare `aton` would accept it.}
 #'   \item{`addr_curl()`}{`aton`, falling back to **`addr_getaddrinfo()`** --
 #'     the opposite precedence, which is the whole reason `192.0.048.1` reaches
-#'     a host under curl that a browser refuses to dial.}
+#'     a host under curl that a browser refuses to dial. It is an Apple
+#'     reading, and has no Linux counterpart yet.}
 #' }
 #'
 #' The asymmetry in that second fallback is not a slip. curl's URL layer
@@ -125,10 +160,9 @@
 #' table.
 #'
 #' The same corpus was run under glibc 2.36 and musl 1.2.5 on 2026-07-29 by
-#' `data-raw/oracle-libc-linux.sh`, which is what fixes these functions to Apple
-#' rather than to a standard. Those fixtures are recorded, never modeled;
-#' `tests/testthat/test-libc.R` asserts the divergence set so a libc upgrade
-#' shows up as a changed file.
+#' `data-raw/oracle-libc-linux.sh`, and its zone questions were extended on
+#' 2026-12-13. The `_glibc` and `_musl` functions model those recordings, and
+#' `tests/testthat/test-libc.R` checks them against every recorded row.
 #'
 #' @param x A character vector of address literals.
 #'
@@ -152,6 +186,14 @@
 #' addr_pton("fe80:abcd::1")
 #' addr_getaddrinfo("fe80:abcd::1")
 #' addr_curl("fe80:abcd::1")
+#'
+#' # The same C function, three libcs
+#' addr_aton("4294967296")
+#' addr_aton_glibc("4294967296")
+#' addr_aton_glibc("127.0.0.1 ")
+#' addr_aton_musl("127.0.0.1 ")
+#' addr_getaddrinfo("0177.0.0.1")
+#' addr_getaddrinfo_glibc("0177.0.0.1")
 #'
 #' # The zone travels beside the bits, so it does not affect equality
 #' addr_pton("fe80::1%lo0") == addr_pton("fe80::1%en0")
@@ -264,4 +306,47 @@ addr_curl <- function(x) {
   # which `pton` refuses anyway, so the gate never decides a curl reading. That
   # is pinned as unobservable in test-ipv6.R rather than argued away.
   compose_dialects(addr_aton(x), addr_getaddrinfo(x))
+}
+
+# The Linux readings (RADD-lbuwbbqs). Each libc has its own functions even where
+# the two agree today, because the measurement is per libc. `linux_rules` in
+# R/parse.R says what each one is.
+linux_address <- function(x, dialect) {
+  linux_reading(vec_cast(x, character(), x_arg = "x"), dialect)$address
+}
+
+#' @rdname dialects
+#' @export
+addr_pton_glibc <- function(x) {
+  linux_address(x, "pton_glibc")
+}
+
+#' @rdname dialects
+#' @export
+addr_aton_glibc <- function(x) {
+  linux_address(x, "aton_glibc")
+}
+
+#' @rdname dialects
+#' @export
+addr_getaddrinfo_glibc <- function(x) {
+  linux_address(x, "getaddrinfo_glibc")
+}
+
+#' @rdname dialects
+#' @export
+addr_pton_musl <- function(x) {
+  linux_address(x, "pton_musl")
+}
+
+#' @rdname dialects
+#' @export
+addr_aton_musl <- function(x) {
+  linux_address(x, "aton_musl")
+}
+
+#' @rdname dialects
+#' @export
+addr_getaddrinfo_musl <- function(x) {
+  linux_address(x, "getaddrinfo_musl")
 }

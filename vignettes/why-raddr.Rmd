@@ -27,8 +27,8 @@ One literal, one machine, three different hosts:
 "0177.0.0.1"
   strict (RFC dotted-quad; Python ipaddress, Go, Rust)  ->  reject
   whatwg (= what browsers do)                           ->  127.0.0.1
-  pton   (POSIX inet_pton, Apple libc)                  ->  177.0.0.1
-  aton   (BSD inet_aton)                                ->  127.0.0.1
+  pton   (Apple inet_pton)                              ->  177.0.0.1
+  aton   (Apple inet_aton)                              ->  127.0.0.1
 ```
 
 Every existing library picks one of those readings and discards the rest. raddr
@@ -44,8 +44,8 @@ Not one list, but what a *standard* requires ("on paper") versus what an
 |---|---|---|---|
 | paper | `strict` | RFC dotted-quad grammar; Python `ipaddress`, Go, Rust | fixed |
 | paper | `whatwg` | WHATWG URL host parser; what browsers do | fixed, versioned spec |
-| reality | `pton` | POSIX `inet_pton` | **platform-varying** |
-| reality | `aton` | BSD `inet_aton` | stable in practice |
+| reality | `pton` | Apple `inet_pton` | **platform-varying** |
+| reality | `aton` | Apple `inet_aton` | **platform-varying** |
 
 Two more dialects are precedence orderings over those reality primitives, not
 separate parsers:
@@ -58,6 +58,10 @@ addr_curl         =  aton, falling back to addr_getaddrinfo
 curl falls back to the resolver *entry point* rather than to the bare parser
 under it, because that is what real curl reaches — measured against curl 8.20.0,
 after the derived version of this line turned out to be wrong for IPv6.
+
+Because the reality side varies by platform, glibc and musl have readings of
+their own: `addr_pton_glibc()`, `addr_aton_glibc()`, `addr_getaddrinfo_glibc()`
+and the three `_musl` ones. The names without a suffix always mean Apple.
 
 ### Measured divergence
 
@@ -79,6 +83,10 @@ Two rows carry most of the package's value:
 
 - **`192.0.048.1`** — curl reaches a host a browser refuses to dial.
 - **`4294967296`** — `aton` wraps modulo 2^32 to `0.0.0.0`; the standards reject.
+
+Both are Apple readings. Measured on glibc 2.36 and musl 1.2.5, every Linux
+reading rejects these two literals, and `getaddrinfo` reads `0177.0.0.1` as
+127.0.0.1.
 
 ### For IPv6 the disagreement inverts
 

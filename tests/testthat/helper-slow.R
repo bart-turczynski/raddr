@@ -123,6 +123,52 @@ slow_rules <- list(
       empty_hex = TRUE, empty_hex_final = FALSE
     ),
     v6 = NULL
+  ),
+  # The Linux primitives. `inet_pton` is the paper grammar on both libcs, and
+  # the two `inet_aton` differ by whether whitespace ends the address.
+  pton_glibc = list(
+    v4 = list(
+      hex = FALSE, octal = FALSE, leading_zeros = FALSE, parts = 4L,
+      trailing_dot = FALSE, wrap = FALSE, stop_at_space = FALSE,
+      empty_hex = FALSE, empty_hex_final = TRUE
+    ),
+    v6 = list(leading_zeros = FALSE, zone = "reject", tail = "pton_glibc")
+  ),
+  pton_musl = list(
+    v4 = list(
+      hex = FALSE, octal = FALSE, leading_zeros = FALSE, parts = 4L,
+      trailing_dot = FALSE, wrap = FALSE, stop_at_space = FALSE,
+      empty_hex = FALSE, empty_hex_final = TRUE
+    ),
+    v6 = list(leading_zeros = FALSE, zone = "reject", tail = "pton_musl")
+  ),
+  aton_glibc = list(
+    v4 = list(
+      hex = TRUE, octal = TRUE, leading_zeros = TRUE, parts = NULL,
+      trailing_dot = FALSE, wrap = FALSE, stop_at_space = TRUE,
+      empty_hex = FALSE, empty_hex_final = TRUE
+    ),
+    v6 = NULL
+  ),
+  aton_musl = list(
+    v4 = list(
+      hex = TRUE, octal = TRUE, leading_zeros = TRUE, parts = NULL,
+      trailing_dot = FALSE, wrap = FALSE, stop_at_space = FALSE,
+      empty_hex = FALSE, empty_hex_final = TRUE
+    ),
+    v6 = NULL
+  )
+)
+
+# The IPv6 side of the Linux `getaddrinfo`, which reads zones its `inet_pton`
+# refuses. `names` is the last hex digit of the ff.. hextets that take a name.
+slow_gai_v6 <- list(
+  getaddrinfo_glibc = list(
+    leading_zeros = FALSE, zone = "scoped", tail = "pton_glibc",
+    names = c("1", "2")
+  ),
+  getaddrinfo_musl = list(
+    leading_zeros = FALSE, zone = "scoped", tail = "pton_musl", names = "2"
   )
 )
 
@@ -227,7 +273,32 @@ slow_v6_zone <- function(s, zone) {
   if (grepl("%", rest, fixed = TRUE)) {
     return(NULL)
   }
+  if (zone == "scoped" && slow_zone_unreadable(rest)) {
+    return(NULL)
+  }
   list(body = substr(s, 1L, at - 1L), zone = rest)
+}
+
+slow_is_number <- function(s) {
+  nzchar(s) && all(slow_chars(s) %in% slow_digit_chars[1:10])
+}
+
+# What a Linux `getaddrinfo` refuses in a zone before it looks at the address.
+slow_zone_unreadable <- function(s) {
+  if (!nzchar(s) ||
+        any(slow_chars(s) %in% c(" ", "\t", "\r", "\n", "\v", "\f"))) {
+    return(TRUE)
+  }
+  slow_is_number(s) && slow_run_value(s, 10)$over
+}
+
+# And whether it takes a name on this address, from the first hextet's spelling.
+slow_takes_name <- function(first, names) {
+  hex <- slow_chars(slow_hex_string(first, 4L))
+  link_local <- hex[[1L]] == "f" && hex[[2L]] == "e" &&
+    hex[[3L]] %in% c("8", "9", "a", "b")
+  multicast <- hex[[1L]] == "f" && hex[[2L]] == "f" && hex[[4L]] %in% names
+  link_local || multicast
 }
 
 # The "::" elision: at most one, and everything on either side of it. A second
@@ -332,6 +403,11 @@ slow_v6 <- function(s, rules) {
   if (is.null(values)) {
     return(NULL)
   }
+  if (rules$zone == "scoped" && !is.na(split$zone) &&
+        !slow_is_number(split$zone) &&
+        !slow_takes_name(values[[1L]], rules$names)) {
+    return(NULL)
+  }
   list(hextets = c(values, quad), zone = split$zone)
 }
 
@@ -390,7 +466,24 @@ slow_parse_one <- function(s, dialect) {
     ))
   }
 
-  rules <- slow_rules[[dialect]]
+  if (dialect %in% names(slow_gai_v6)) {
+    if (grepl("[ \t\r\n\v\f]", sub("%.*$", "", s))) {
+      return(slow_nothing)
+    }
+    libc <- sub("getaddrinfo_", "", dialect, fixed = TRUE)
+    # No scope lift at the end, which is the difference from Apple's.
+    return(slow_compose(
+      slow_read(s, list(
+        v4 = slow_rules[[paste0("pton_", libc)]]$v4, v6 = slow_gai_v6[[dialect]]
+      )),
+      slow_parse_one(s, paste0("aton_", libc))
+    ))
+  }
+  slow_read(s, slow_rules[[dialect]])
+}
+
+# One primitive over one literal.
+slow_read <- function(s, rules) {
   # The two grammars are disjoint, so a dialect is the two engines side by side.
   # IPv4 is asked first: `inet_aton` truncates at whitespace, so "1.2.3.4 :5" is
   # an IPv4 address carrying a colon, and asking IPv6 first would lose it.

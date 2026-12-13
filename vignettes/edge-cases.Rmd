@@ -148,24 +148,40 @@ implemented it.
 ## What raddr models, and what it does not
 
 `strict` and `whatwg` are fixed specifications and read the same everywhere.
-`pton` and `aton` model *measured* behavior, and the C library matters:
+The reality dialects model *measured* behavior, and the C library matters. Each
+cell is what `inet_pton` / `inet_aton` / `getaddrinfo` make of the literal:
 
 | literal | Apple | glibc | musl |
 |---|---|---|---|
-| `1.2.3.4 ` (trailing space) | accept | accept | reject |
-| `1.2.3.4junk` | reject | **accept** | reject |
+| `0177.0.0.1` | 177.0.0.1 / 127.0.0.1 / 177.0.0.1 | reject / 127.0.0.1 / 127.0.0.1 | reject / 127.0.0.1 / 127.0.0.1 |
+| `4294967296` | reject / 0.0.0.0 / 0.0.0.0 | reject / reject / reject | reject / reject / reject |
+| `1.2.3.4 ` (trailing space) | reject / 1.2.3.4 / reject | reject / 1.2.3.4 / reject | reject / reject / reject |
+| `1.2.3.4x` | reject / reject / reject | reject / reject / reject | reject / reject / reject |
 
-raddr's reality dialects are measured against **Apple libc**. glibc's public
-`inet_aton` ignores trailing garbage outright — which is why glibc had to ship a
-separate `__inet_aton_exact` for callers that must not tolerate it, the clearest
-possible evidence that the leniency is deliberate. musl rejects any trailing
-byte that is not `.` or NUL.
+`addr_pton()`, `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` always mean
+**Apple's** libc. The Linux readings have functions of their own:
 
-Three answers, and raddr currently ships one. Where a reality dialect appears in
-this vignette, read it as "what this libc does", not "what every libc does".
-The glibc and musl `inet_pton` rows are not measured at all yet.
+```{r}
+addr_getaddrinfo("0177.0.0.1")
+addr_getaddrinfo_glibc("0177.0.0.1")
+addr_aton_glibc("1.2.3.4 ")
+addr_aton_musl("1.2.3.4 ")
+```
 
-raddr itself is pure R and calls no resolver, so it returns these same answers
+Zone IDs divide them too. A Linux `getaddrinfo` takes a number on any address,
+but a name only where the address is confined to a link. glibc and musl disagree
+about one case, interface-local multicast:
+
+```{r}
+zoned <- c("2001:db8::1%1", "2001:db8::1%eth0", "fe80::1%eth0", "ff01::1%eth0")
+addr_getaddrinfo_glibc(zoned)
+addr_getaddrinfo_musl(zoned)
+```
+
+A real Linux host also rejects a name that none of its interfaces has. raddr
+cannot see the host, so it accepts the name.
+
+raddr itself is pure R and calls no resolver, so it returns the same answers
 on every machine — **including a machine whose libc would answer differently**.
 That is a feature for reproducibility and a trap if you assume the local system
 agrees.

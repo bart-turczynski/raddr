@@ -30,7 +30,7 @@ addr_parse("0177.0.0.1")
 Three different answers, on one machine, for one string. The RFC dotted-quad
 grammar rejects it outright, because a leading zero is not part of that grammar.
 A browser reads the leading zero as an octal prefix and reaches `127.0.0.1` —
-loopback. POSIX `inet_pton` strips the zero and reads decimal, reaching
+loopback. Apple's `inet_pton` strips the zero and reads decimal, reaching
 `177.0.0.1` — a routable address in LACNIC's space, on the other side of the
 world.
 
@@ -48,8 +48,8 @@ not a degraded version of the first.
 |---|---|---|
 | paper | `strict` | RFC dotted-quad grammar; Python `ipaddress`, Go, Rust |
 | paper | `whatwg` | the WHATWG URL host parser; what browsers do |
-| reality | `pton` | POSIX `inet_pton` |
-| reality | `aton` | BSD `inet_aton` |
+| reality | `pton` | Apple's `inet_pton` |
+| reality | `aton` | Apple's `inet_aton` |
 
 Each is an ordinary function over a character vector, returning an address
 vector with `NA` wherever that dialect refuses:
@@ -69,8 +69,8 @@ much easier to helpfully default away than a function name is.
 
 ## `addr_parse()` takes no mode argument
 
-`addr_parse()` runs every dialect, always, and hands back a record holding all
-of the readings at once:
+`addr_parse()` runs all four of those dialects, always, and hands back a record
+holding all of the readings at once:
 
 ```{r}
 p <- addr_parse(literals)
@@ -197,11 +197,17 @@ addr_pton("fe80::1%lo0") == addr_pton("fe80::1%en0")
 
 `strict` and `whatwg` are fixed specifications and are the same everywhere.
 `pton` and `aton` are not: they model measured behavior, and the behavior varies
-by C library. raddr's readings are measured against Apple libc. glibc's
-`inet_aton` ignores trailing garbage where Apple's and musl's do not, and the
-glibc and musl `inet_pton` rows are not yet measured at all. Where a reality
-dialect is quoted here, read it as "what this libc does", not "what every libc
-does".
+by C library. `addr_pton()`, `addr_aton()`, `addr_getaddrinfo()` and
+`addr_curl()` always mean Apple's. On Linux, glibc and musl `inet_pton` reject
+every leading zero, so the string this article opened with is not an address to
+them, and their `getaddrinfo` falls through to the octal reading. Those readings
+have functions and dialect names of their own:
+
+```{r}
+addr_pton_glibc("0177.0.0.1")
+addr_getaddrinfo_glibc("0177.0.0.1")
+addr_reading(p, "getaddrinfo_musl")
+```
 
 Note that raddr itself is pure R. It does not call your system's resolver — it
 never touches the network and never performs a lookup — so these functions
@@ -269,7 +275,7 @@ answer would be exactly the kind of tidying this package refuses to do.
 
 ## Where to go next
 
-- `?dialects` for the six readers and what each one models.
+- `?dialects` for the readers and what each one models.
 - `?addr_parse` and `?"parse-accessors"` for the record and how to take it apart.
 - `?addr_classify` for the registry layer, and `?addr_registry` for the vendored
   snapshots and their version stamps.

@@ -165,10 +165,6 @@ gen_literal <- function() {
   hedgehog::gen.choice(gen_literal_v4(), gen_literal_v6())
 }
 
-property_dialects <- c(
-  "strict", "whatwg", "pton", "aton", "getaddrinfo", "curl"
-)
-
 # --- rendering and reading are inverses (section 5.1.3) -----------------------
 
 test_that("a generated address survives being rendered and read back", {
@@ -377,6 +373,13 @@ test_that("addr_parse() is total over a generated literal", {
       )
       expect_true(!folds || (dialect == "pton" && outcome == "ok"))
     }
+    for (dialect in linux_dialects) {
+      outcome <- as.character(addr_outcome(p, dialect))
+      expect_false(is.na(outcome))
+      expect_identical(
+        length(addr_codes(p, dialect)[[1L]]) > 0L, outcome == "rejected"
+      )
+    }
   }, tests = property_tests())
 })
 
@@ -388,7 +391,7 @@ test_that("every reading of a generated literal classifies without erroring", {
   set.seed(6890L)
   hedgehog::forall(gen_literal(), function(s) {
     p <- addr_parse(s)
-    for (dialect in property_dialects) {
+    for (dialect in all_dialects) {
       a <- addr_reading(p, dialect)
       known <- !is.na(addr_family(a))
 
@@ -403,7 +406,7 @@ test_that("every reading of a generated literal classifies without erroring", {
       expect_length(addr_embeddings(a), 1L)
 
       # Whatever a dialect accepted, `addr_pton()` reads back (section 5.1.3),
-      # and this reaches it through the six dialects rather than through a
+      # and this reaches it through the dialects rather than through a
       # draw -- the accepted set is different for each of them.
       if (known) {
         expect_same_address(addr_pton(addr_format(a)), a)

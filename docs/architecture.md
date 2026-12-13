@@ -70,7 +70,7 @@ classification.
 **P2 — Unparseable is a distinct outcome, never bare `NA`.** Scoped to
 `addr_parse()`, raddr's primary answer: every `addr_parse()` result carries a
 named outcome the consumer must read. `NA` fails silently in every R idiom a
-consumer reaches for. The six single-dialect parsers are an explicit, documented
+consumer reaches for. The single-dialect parsers are an explicit, documented
 exception — see §6.1.
 
 **P3 — Dialect is chosen by function name, never by a leniency flag.** No
@@ -150,6 +150,22 @@ libcs agree on. Naming a standard would have implied one.
 The two compositions below inherit that, so **all four reality-side readings are
 platform-varying** — `getaddrinfo` and `curl` for a reason of their own on top
 of what they inherit, since the scope lift of §3.5.3 is Apple's alone.
+
+**glibc and musl have dialects of their own [added 2026-12-13].** Each libc gets
+a `pton`, an `aton` and a `getaddrinfo`, named for it, and each is as fixed as
+the four above:
+
+| Dialect | Models | Differs from Apple's |
+|---|---|---|
+| `pton_glibc`, `pton_musl` | `inet_pton` | accepts exactly what `strict` does: no leading zero, no zone ID |
+| `aton_glibc` | `inet_aton` | no 2^32 wrap, no digitless `0x` |
+| `aton_musl` | `inet_aton` | the same, and no truncation at whitespace |
+| `getaddrinfo_glibc`, `getaddrinfo_musl` | `getaddrinfo` | composed over the rows above; no scope lift; its own zone rule (§3.5.3.1) |
+
+They are separate functions even where the two agree, because the measurement is
+per libc. Neither is stored in the record (§5.2.1). curl has only been measured
+on macOS, so there is no Linux `curl`: the composition of §3.2 was derived
+wrongly once already.
 
 ### 3.2 The two compositions
 
@@ -282,15 +298,16 @@ passing quietly.
   a three-way split, not a two-way one.
 
 So the reality side is Apple ≠ glibc ≠ musl on IPv4, and Apple ≠ (glibc = musl)
-on IPv6 — the two Linux libcs differ from each other on trailing whitespace and
-nowhere else.
+on every row of the IPv6 corpus — the two Linux libcs differ from each other on
+trailing whitespace, and on one zone rule that corpus does not reach (§3.5.3.1).
 
-**raddr continues to model Apple, deliberately.** The alternative is not a
-better dialect but a non-function: `addr_pton()` would return different values
-on different machines, which P1 (pure, offline, no I/O) forbids and which would
-make every fixture in this repository unassertable. What changes is the labeling
-— §3.1 now names Apple in the "models" column rather than a standard — and the
-evidence, which is committed rather than deferred.
+**The unsuffixed functions continue to model Apple, deliberately.** An
+`addr_pton()` that followed the host would be a non-function: it would return
+different values on different machines, which P1 (pure, offline, no I/O) forbids
+and which would make every fixture in this repository unassertable. That reason
+does not reach a function that always means glibc, so the Linux readings were
+added beside them **[2026-12-13]** rather than recorded and left unmodeled
+(§3.1). There is no `libc =` argument, because P3 puts the dialect in the name.
 
 ### 3.3.1 The rest of the measured surface **[verified 2026-07-26]**
 
@@ -643,14 +660,28 @@ never the reason raddr *should*, and the measurement shows why the distinction
 matters: the transform is a function of the input, but whether a platform
 applies it at all is not.
 
-Two further Linux restrictions, recorded because they bound how far a zoned
-Linux reading can be read across:
+**The Linux zone rule [verified 2026-12-13].** Apple takes any zone on anything.
+A Linux `getaddrinfo` asks first whether the zone is a number:
 
-- a zone is accepted only on a **scoped** address. Link-local and multicast take
-  one; global (`2001:db8::1%lo`), loopback (`::1%lo`) and a full-arity unicast
-  address do not. Apple takes a zone on anything.
+- a **number** up to 4294967295 is accepted on any address, global and loopback
+  included (`2001:db8::1%1`, `::1%1`). Leading zeros are ignored. A larger one is
+  a rejection. This section used to say that a global address takes no zone; only
+  names had been asked about.
+- a **name** is accepted only on `fe80::/10` and on multicast of link-local
+  scope, whatever the flags nibble (`ff02::`, `ff12::`, `fff2::`). **glibc also
+  takes one on interface-local multicast (`ff01::`) and musl does not**, which is
+  the one known IPv6 difference between the two.
 - the name must **resolve**. `%bogus0` and the wrong-case `%LO` are rejections.
   Apple accepts either and reports scope 0.
+- an empty zone and a zone with whitespace in it are rejections.
+
+The third is a question about the host, so raddr does not answer it: the Linux
+dialects accept a name on an address that may carry one, keep the text, and say
+in `?dialects` that a real host must also have the interface. `bad_zone` and
+`zone_scope_not_permitted` name the other rejections. Whitespace is refused
+outright rather than passed as a name, because no Linux interface can have one in
+its name. `test-libc.R` lists the recorded rows that differ on this account one
+by one.
 
 Six fixture rows are therefore expected to differ from the `pton` oracle column,
 and `tests/testthat/test-ipv6.R` names them individually rather than matching a
@@ -980,6 +1011,14 @@ The consequence for `aton` and a colon literal is that it reports
 `not_an_address` rather than `rejected`, for `::ffff:1.2.3.4` exactly as for
 `::1` — the outcome no longer depends on how the tail happens to be spelled.
 
+**The Linux dialects are not stored [added 2026-12-13].** `addr_reading()`,
+`addr_outcome()` and `addr_codes()` parse `input` again under the one asked for.
+Storing them would change the record's shape and slow every parse. Nothing is
+lost from `status`: over the hostile corpus each one accepts a subset of what a
+stored primitive accepts, with the same value, and `test-parse.R` asserts it.
+`addr_codes(p)` without a dialect is the union over the stored four, so it never
+shows a code that only a Linux dialect raises.
+
 #### 5.2.2 The reason-code vocabulary **[implemented 2026-07-27]**
 
 One const registry in `R/codes.R`, exported as `addr_codes_registry()`, with the
@@ -1011,6 +1050,8 @@ vocabulary, because its own is fixed downstream.
 | `trailing_dot` | `parse` | WHATWG URL, IPv4 parser | the literal ends in a dot the dialect does not drop |
 | `zone_not_permitted` | `parse` | RFC 4291 §2.2 | a zone ID on a dialect that has none (§3.5.2) |
 | `multiple_zones` | `parse` | RFC 4007 §11.2 | more than one `%` |
+| `bad_zone` | `parse` | glibc and musl `getaddrinfo(3)` | the zone ID is empty, contains whitespace, or is a number over 4294967295 (§3.5.3.1) |
+| `zone_scope_not_permitted` | `parse` | glibc and musl `getaddrinfo(3)` | the zone ID is a name, on an address the dialect takes only a number on (§3.5.3.1) |
 | `zone_fold_host_dependent` | `parse` | Apple libc `inet_pton(3)` | `pton` **accepted** a `fe80::/10` address with a non-empty zone, whose bits Apple takes from the host (§3.5.3) |
 | `bad_hextet` | `parse` | RFC 4291 §2.2 | a group is not one to four hex digits |
 | `empty_group` | `parse` | RFC 4291 §2.2 | a stray colon leaves a group empty |
@@ -1770,18 +1811,21 @@ addr_whatwg(x)         # -> raddr_address
 addr_pton(x)           # -> raddr_address
 addr_aton(x)           # -> raddr_address
 addr_getaddrinfo(x)    # -> raddr_address   (pton, then aton)
-addr_curl(x)           # -> raddr_address   (aton, then pton)
+addr_curl(x)           # -> raddr_address   (aton, then getaddrinfo)
+
+addr_pton_glibc(x)     addr_aton_glibc(x)     addr_getaddrinfo_glibc(x)
+addr_pton_musl(x)      addr_aton_musl(x)      addr_getaddrinfo_musl(x)
 ```
 
-**All seven take `character`.** They are parsers, not accessors. To read a
+**All of them take `character`.** They are parsers, not accessors. To read a
 dialect out of an existing `raddr_parse`, use `addr_reading(p, dialect)`.
 
 `addr_reading()`'s `dialect` argument is a view selector on output, not a
-leniency knob on input, so P3 is unaffected. It admits **all six** dialect names;
-`raddr_parse` stores only the four primitives, and the two compositions are
-resolved from those on request (§3.2).
+leniency knob on input, so P3 is unaffected. It admits **every** dialect name;
+`raddr_parse` stores only the four primitives. The two compositions are resolved
+from those on request (§3.2), and the six Linux dialects from `input` (§5.2.1).
 
-**P2 is scoped to `addr_parse()`, deliberately.** The six single-dialect parsers
+**P2 is scoped to `addr_parse()`, deliberately.** The single-dialect parsers
 return a bare `raddr_address`, so a rejected input comes back as `NA` — which is
 what P2 forbids of the *multi-dialect* result. That is the trade for having them:
 they exist so a caller who has already chosen a dialect is not made to carry an
@@ -3888,7 +3932,7 @@ see, because each of them only ever looks at one surface.
 | `addr_parse()` is total | the record vs its own input (P2) |
 | `rejected` carries codes and `not_an_address` does not | `outcome` vs `codes`, in both directions (§5.2.1) |
 | `status` is a function of the four outcomes | the derived status vs the columns it derives from |
-| the record's readings are the standalone parsers' | `addr_reading()` vs the six exported parsers (§3.2) |
+| the record's readings are the standalone parsers' | `addr_reading()` vs the exported parsers (§3.2) |
 | classification never errors on a parser output | `addr_classify()` vs every reading of the hostile corpus |
 | every wrapper gives back the address it embeds | the extractor vs the RFCs' own spellings (§8.1) |
 | every address matches exactly one registry row | `prefix_match()`'s grouped keys vs `addr_within()` (§5.3) |
@@ -4038,7 +4082,7 @@ without them still runs every assertion.
 | Oracle | Measures | Written by |
 |---|---|---|
 | Apple libc | `pton`, `aton`, `getaddrinfo`, the scope lift | `oracle-ipv{4,6}.py` |
-| **glibc 2.36, musl 1.2.5** | the same surface on a libc raddr does not model (§3.3.0) | `oracle-libc-linux.sh` |
+| **glibc 2.36, musl 1.2.5** | the same surface on the two Linux libcs (§3.3.0) | `oracle-libc-linux.sh` |
 | **the local interface table** | the zone, the fold and the lift, under each host's own names | `oracle-zone-native.py` |
 | CPython `ipaddress` | the `strict` dialect, on paper | `oracle-ipv6.py` |
 | ada, via `adaR` | the `whatwg` dialect, as browsers ship it | `oracle-ipv{4,6}.R` |
@@ -4305,7 +4349,7 @@ nothing checked.
 | the order is transitive, and ties are an equivalence | drawn *triples*, repeats included (§5.1.2) |
 | containment is downward closed in the prefix length | drawn address pairs, every length at once (§6.3) |
 | `addr_parse()` is total, and only `rejected` carries codes | drawn literals (P2, §5.2.1) |
-| every reading classifies without erroring | drawn literals × six dialects (§5.3) |
+| every reading classifies without erroring | drawn literals × every dialect (§5.3) |
 
 The generators are built from `paste`, `sprintf` and `as.hexmode`, never from
 the parser they feed — §11.4's rule for the wrapper round-trip, for the same

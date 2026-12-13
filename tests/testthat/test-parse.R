@@ -152,7 +152,8 @@ test_that("agreement on the value must include the family", {
 
 # --- Accessors ----------------------------------------------------------------
 
-test_that("the accessors admit all six dialect names", {
+test_that("the accessors admit every dialect name", {
+  expect_setequal(raddr_dialects, all_dialects)
   p <- addr_parse("0177.0.0.1")
   for (dialect in raddr_dialects) {
     expect_true(is_raddr_address(addr_reading(p, dialect)))
@@ -361,6 +362,109 @@ test_that("a composition's codes are the union of its primitives'", {
     addr_codes(p, "curl")[[1L]],
     union(addr_codes(p, "aton")[[1L]], addr_codes(p, "pton")[[1L]])
   )
+})
+
+# --- The Linux dialects are resolved, not stored (RADD-lbuwbbqs) --------------
+
+test_that("the Linux dialects are not part of the record", {
+  p <- addr_parse(c("fe80::1%", "4294967296"))
+  expect_false(any(raddr_linux_dialects %in% vctrs::fields(p)))
+  expect_named(vctrs::field(p, "outcome"), raddr_primitives)
+  # So the default union is over the stored four, and says nothing of them.
+  expect_identical(addr_codes(p)[[1L]], "zone_not_permitted")
+  out <- capture.output(print(p))
+  expect_false(any(grepl("glibc|musl", out)))
+})
+
+test_that("no Linux reading could have changed the derived status", {
+  # Each accepts a subset of what a dialect the record already reads accepts,
+  # with the same value: that is why leaving them out of `status` hides nothing.
+  literals <- corpus_literals()
+  p <- addr_parse(literals)
+  within <- function(linux, stored) {
+    reading <- addr_reading(p, linux)
+    at <- !is.na(addr_family(reading))
+    expect_true(any(at), info = linux)
+    expect_identical(
+      addr_expand(reading)[at],
+      addr_expand(addr_reading(p, stored))[at],
+      info = linux
+    )
+  }
+  for (libc in c("glibc", "musl")) {
+    within(paste0("pton_", libc), "strict")
+    within(paste0("aton_", libc), "aton")
+
+    # getaddrinfo reads its IPv4 as aton does and its IPv6 as Apple's pton.
+    gai <- addr_reading(p, paste0("getaddrinfo_", libc))
+    family <- as.character(addr_family(gai))
+    v4 <- which(family == "v4")
+    v6 <- which(family != "v4")
+    expect_identical(
+      addr_expand(gai)[v4], addr_expand(addr_reading(p, "aton"))[v4]
+    )
+    expect_identical(
+      addr_expand(gai)[v6], addr_expand(addr_reading(p, "pton"))[v6]
+    )
+  }
+})
+
+test_that("a Linux dialect has codes on exactly the rows it rejected", {
+  literals <- corpus_literals()
+  p <- addr_parse(literals)
+  for (dialect in raddr_linux_dialects) {
+    outcome <- addr_outcome(p, dialect)
+    expect_identical(is.na(outcome), is.na(literals), info = dialect)
+    expect_identical(
+      lengths(addr_codes(p, dialect)) > 0L,
+      !is.na(outcome) & outcome == "rejected",
+      info = dialect
+    )
+    expect_identical(
+      !is.na(outcome) & outcome == "ok",
+      !is.na(addr_family(addr_reading(p, dialect))),
+      info = dialect
+    )
+  }
+})
+
+test_that("each Linux rejection names its own reason", {
+  x <- c(
+    "0177.0.0.1", "4294967296", "0x", "1.2.3.4 ", "fe80::1%lo0", "::1%lo0",
+    "fe80::1%", "fe80::1%4294967296", "fe80::1%lo0 ", "fe80::1%lo0%en0",
+    "ff01::1%lo0", "00001::", "fe80::1 %1", "example.com"
+  )
+  p <- addr_parse(x)
+  codes <- function(dialect) {
+    vapply(addr_codes(p, dialect), paste, character(1L), collapse = "+")
+  }
+  zone <- "zone_not_permitted"
+  expect_identical(codes("pton_glibc"), c(
+    "leading_zero", "out_of_range+wrong_part_count",
+    "not_a_number+wrong_part_count", "", rep(zone, 7L),
+    "bad_hextet", zone, ""
+  ))
+  expect_identical(codes("pton_musl"), codes("pton_glibc"))
+  expect_identical(
+    codes("aton_glibc"), c("", "out_of_range", "empty_hex", rep("", 11L))
+  )
+  # musl's `inet_aton` refuses the trailing space, and shrugs: a literal that
+  # does not end in a number is not an attempt at an address.
+  expect_identical(codes("aton_musl"), codes("aton_glibc"))
+  expect_identical(
+    as.character(addr_outcome(p, "aton_musl"))[[4L]], "not_an_address"
+  )
+  glibc <- c(
+    "", "zone_scope_not_permitted", "bad_zone", "bad_zone", "bad_zone",
+    "multiple_zones", "", "bad_hextet", "bad_hextet+whitespace", ""
+  )
+  expect_identical(codes("getaddrinfo_glibc")[5:14], glibc)
+  musl <- glibc
+  musl[[7L]] <- "zone_scope_not_permitted"
+  expect_identical(codes("getaddrinfo_musl")[5:14], musl)
+  for (dialect in c("getaddrinfo_glibc", "getaddrinfo_musl")) {
+    expect_true("whitespace" %in% addr_codes(p, dialect)[[4L]])
+  }
 })
 
 # --- Printing: quiet on agreement, loud on divergence (section 4) -------------

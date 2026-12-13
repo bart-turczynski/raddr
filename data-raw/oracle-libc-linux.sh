@@ -5,16 +5,17 @@
 #     sh data-raw/oracle-libc-linux.sh
 #
 # The Apple rows come from running data-raw/oracle-ipv4.py and
-# data-raw/oracle-ipv6.py directly; those two fixtures are the ones the dialect
-# tests assert against, because Apple is the libc raddr models (section 3.1).
-# The Linux rows are recorded rather than modeled: they are what makes the
-# "platform-varying" label in section 3.1 a measurement instead of a hedge, and
-# tests/testthat/test-libc.R asserts the *divergence set* so that a libc upgrade
-# in either image changes a committed file rather than passing quietly.
+# data-raw/oracle-ipv6.py directly; those two fixtures are the ones the
+# unsuffixed dialects are tested against, because they model Apple (section 3.1).
+# The Linux rows are what the `_glibc` and `_musl` dialects model.
+# tests/testthat/test-libc.R checks them against every row, and asserts the
+# *divergence set* too, so that a libc upgrade in either image changes a
+# committed file rather than passing quietly.
 #
 # Two images, because glibc and musl are not the same answer -- musl's
 # inet_aton refuses the trailing whitespace that glibc's and Apple's accept, and
-# that is the whole of the difference between them (section 3.3).
+# its getaddrinfo refuses a zone name on ff01:: that glibc's accepts (sections
+# 3.3.0 and 3.5.3.1).
 #
 # Requires Docker. Nothing else in the package does, which is why this is a
 # separate script rather than a branch inside the Python oracles: the corpus

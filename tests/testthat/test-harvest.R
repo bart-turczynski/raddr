@@ -19,8 +19,6 @@ class_of <- function(literal) addr_classify(addr_strict(literal))
 
 block_of <- function(literal) field(class_of(literal), "block")
 
-all_dialects <- c("strict", "whatwg", "pton", "aton", "getaddrinfo", "curl")
-
 # --- the one cross-column rule RFC 6890 states -------------------------------
 
 test_that("Destination = False implies no Forwardable, no Global", {
@@ -368,17 +366,17 @@ test_that("a bracketed literal is not an address", {
 })
 
 test_that("trailing junk is rejected by every dialect raddr models", {
-  # `1.2.3.4junk` is the one row in this harvest raddr cannot settle: glibc
-  # accepts it and Apple and musl reject it, and the fixture records Apple
-  # only. So this asserts what raddr's model actually claims -- rejection
-  # everywhere -- rather than a divergence it has not measured. RADD-xrgomyhx
-  # is the Docker run that would give the fixture a per-libc column; until it
-  # lands, a passing test here is a statement about Apple and nothing else.
+  # Garbage glued to the address is a rejection on every libc measured. glibc
+  # was once written down here as accepting it; the recorded `1.2.3.4x` row of
+  # ipv4-libc-glibc.csv says otherwise.
   for (dialect in all_dialects) {
     expect_true(is.na(dialect_fn(dialect)("1.2.3.4junk")), label = dialect)
   }
-  # `inet_aton` stops at whitespace, though, so the space form is an address to
-  # it and to curl -- the same string one character apart.
+  # Apple's and glibc's `inet_aton` stop at whitespace, though, so the space
+  # form is an address to them and to curl -- the same string one character
+  # apart. musl's does not.
   expect_identical(format(addr_aton("1.2.3.4 junk")), "1.2.3.4")
+  expect_identical(format(addr_aton_glibc("1.2.3.4 junk")), "1.2.3.4")
+  expect_true(is.na(addr_aton_musl("1.2.3.4 junk")))
   expect_true(is.na(addr_getaddrinfo("1.2.3.4 junk")))
 })

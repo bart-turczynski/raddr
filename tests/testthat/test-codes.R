@@ -155,6 +155,8 @@ code_corpus <- c(
   "1.2.3.4.",          # trailing_dot
   "fe80::1%lo0",       # zone_not_permitted
   "fe80::1%lo0%en0",   # multiple_zones
+  "fe80::1%",          # bad_zone                 (Linux getaddrinfo)
+  "::1%lo0",           # zone_scope_not_permitted (Linux getaddrinfo)
   "fe80:abcd::1%lo0",  # zone_fold_host_dependent (pton, and accepted)
   "g::1",              # bad_hextet
   ":1",                # empty_group
@@ -254,7 +256,7 @@ test_that("no documented code is an orphan", {
 # Codes travel through the engines as a per-row integer mask, one bit per code,
 # so the vocabulary is capped by the width of R's signed 32-bit integer.
 # `code_bits_for()` asserts that cap, and both of its call sites run at
-# namespace load with 16 and 9 levels -- so nothing else in the suite comes
+# namespace load with 18 and 9 levels -- so nothing else in the suite comes
 # within twice the ceiling, and the assertion was guarded by nothing until this
 # section existed.
 #
@@ -293,6 +295,13 @@ test_that("only a rule set that models Apple's fold emits its code", {
   }
   expect_identical(mask(other), 0L)
   expect_identical(mask(rules_v6_libc), code_bit("zone_fold_host_dependent"))
+  # And the Linux rule sets that ship do not, nor do their dialects.
+  for (dialect in raddr_linux_dialects) {
+    v6 <- linux_rules[[dialect]]$v6
+    expect_false(isTRUE(v6$zone_fold), info = dialect)
+    codes <- addr_codes(addr_parse("fe80:abcd::1%lo0"), dialect)[[1L]]
+    expect_false("zone_fold_host_dependent" %in% codes, info = dialect)
+  }
 })
 
 test_that("a 32nd code trips the ceiling", {

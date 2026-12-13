@@ -45,7 +45,7 @@ Recorded in `tests/testthat/fixtures/library-comparison/versions.csv`:
 
 Following the measurement discipline established in `rurl` (`measurement-traps.md`) and `robotstxtr` (`library-comparison.md`):
 
-1. **Contract-relative scoring.** No parser is scored against a majority vote. RFC dotted-quad / RFC 4291 text is compared against `raddr`'s `strict` dialect, Python `ipaddress`, Go `net/netip`, and Rust `std::net`. Non-strict readings are matched against `raddr`'s named dialects (`whatwg`, `pton`, `aton`, `getaddrinfo`, `curl`).
+1. **Contract-relative scoring.** No parser is scored against a majority vote. RFC dotted-quad / RFC 4291 text is compared against `raddr`'s `strict` dialect, Python `ipaddress`, Go `net/netip`, and Rust `std::net`. Non-strict readings are matched against `raddr`'s named dialects (`whatwg`, `pton`, `aton`, `getaddrinfo`, `curl`). The glibc and musl dialects are left out of that matching: both `pton` readings accept exactly what `strict` does.
 2. **Zones kept separate.** Accept-and-keep, reject, and accept-and-discard are three materially different answers; every adapter reports address bits and zone ID in separate NUL-delimited fields.
 3. **Classification scored against two references.** Each library's predicates are compared against IANA's authoritative `Globally Reachable` column (`TRUE` / `FALSE` / `NA`) *and* against the library's own documented scope (e.g., Go's `IsPrivate` documents RFC 1918 + RFC 4193 only).
 4. **NUL-delimited wire format and per-row error isolation.** All parser adapters communicate over raw NUL-delimited byte streams so whitespace, CR/LF, and control characters pass unaltered; R peer adapters isolate errors per row rather than wrapping a vectorized call in a single `tryCatch()`.
@@ -56,7 +56,7 @@ Following the measurement discipline established in `rurl` (`measurement-traps.m
 |---|---|---|
 | H1 | `raddr` `strict` agrees with Python `ipaddress`, Go `net/netip`, and Rust `std::net` on every zone-free literal in the 2,063-row corpus | **Confirmed:** 0 zone-free divergences across all 2,063 literals (`strict` and Rust accept 659; Python adds 26 zoned rows; Go adds 29 zoned rows). |
 | H2 | R `ipaddress` and `iptools` inherit host `inet_pton` leniency through AsioHeaders, making their parsing **OS-dependent** | **Confirmed (major finding):** On macOS (Apple libc, `09-peer-parser-conformance.md`), both accept 396 extra non-strict rows (`0177.0.0.1` -> `177.0.0.1`, `192.0.048.1` -> `192.0.48.1`, `00001::` -> `1::`). On Linux (glibc 2.39), both reject all 289 non-zone lenient rows and diverge from `strict` only on the 30 zoned rows (27 `zone_discarded`, 3 `zone_truncated_at_first_percent`). The same R code (`ipaddress::ip_address("0177.0.0.1")`) returns `177.0.0.1` on macOS and `NA` on Linux. |
-| H3 | Three libc implementations (`glibc`, `musl`, `Apple`) disagree on octal, decimal leading zeros, `2^32` wrap, trailing whitespace, and IPv6 scope lifting | **Confirmed:** Every single one of those five axes splits across the three libcs in `parse-classes.csv` (see Matrix 1). |
+| H3 | Three libc implementations (`glibc`, `musl`, `Apple`) disagree on octal, decimal leading zeros, `2^32` wrap, trailing whitespace, and IPv6 scope lifting | **Confirmed, as Apple against Linux:** On octal, decimal leading zeros, `2^32` wrap and scope lifting, glibc and musl give one answer and Apple another. Trailing whitespace is the only axis that separates glibc from musl, and there glibc agrees with Apple (see Matrix 1). |
 | H4 | `raddr` matches IANA's 6-column special-purpose registries on all 57 test addresses, preserving `NA` on 6to4 (`2002::/16`) and Teredo (`2001::/32`) | **Confirmed:** 57/57 exact match on the registry columns. `addr_global_reachability()`, which is derived from them, returned `FALSE` on the multicast rows (five then, seven now), where IANA states nothing; it now returns `NA` there. |
 | H5 | R `ipaddress` 1.0.4 lags recent IANA additions and misses longest-prefix-match carve-outs | **Confirmed:** Returns `is_global = TRUE` on `192.0.0.8` (dummy), `64:ff9b:1::1` (NAT64 local-use), `3fff::1` (RFC 9637 doc), and `5f00::1` (RFC 9602 SRv6 SID); returns `is_global = FALSE` on all six globally-reachable `2001::/23` carve-outs (`2001:1::1`, `2001:1::2`, `2001:3::1`, `2001:4:112::1`, `2001:20::1`, `2001:30::1`); coerces IANA `NA` on `2002::/16` to `TRUE` and on `2001::/32` to `FALSE`. |
 | H6 | Python `ipaddress` exhibits runtime-version lag and IPv4-mapped inconsistency | **Confirmed:** Python 3.12.3 returns `is_global = TRUE` on `3fff::1` and `5f00::1`, coerces `2002::/16` and `2001::/32` `NA` to `is_global = FALSE`, and returns `is_private = FALSE, is_global = FALSE` for `100.64.0.1` (CGNAT) while returning `is_private = FALSE, is_global = TRUE` for `::ffff:100.64.0.1` (IPv4-mapped CGNAT). |
@@ -88,6 +88,8 @@ Excerpt from `tests/testthat/fixtures/library-comparison/parse-classes.csv` (20 
 | `v6_zone_empty` | `fe80::1%` | — | — | `fe80::1` | — | — | — | — | `fe80::1` `[!z]` | — / — / — | — / — / — | `fe80::1` / — / `fe80::1` |
 
 On `v6_zone_named`, raddr's `pton` column and live Apple `inet_pton` differ on purpose. Apple writes the interface index of `lo0` into the second hextet; raddr keeps the address bits and the zone apart, because that index comes from the host's interface table. `addr_codes(p, "pton")` reports it as `zone_fold_host_dependent`, with the outcome still `ok`. The code is conditional, so `v6_zone_numeric` carries it too, although the bits agree on that row. See `docs/architecture.md` §3.5.3.
+
+raddr also reads each class as glibc and musl do (`addr_pton_glibc()`, `addr_aton_musl()` and their siblings; the `raddr_*_glibc` and `raddr_*_musl` columns of the fixture). Those readings equal the live glibc and musl columns on all 20 rows but one. On `v6_zone_named` both containers reject `fe80::1%lo0` because their loopback is called `lo`; raddr cannot know which names a host has, so `getaddrinfo_glibc` and `getaddrinfo_musl` accept the name and keep it.
 
 ## Matrix 2: Full 2,063-literal parser corpus summary
 
@@ -131,7 +133,7 @@ The peer cells of the "IPv6 multicast scope and flags" row come from a one-off r
 
 | Capability | `raddr` | R `ipaddress` | R `iptools` | Python `ipaddress` | Go `net/netip` | Rust `std::net` |
 |---|---|---|---|---|---|---|
-| Multi-dialect parsing (`strict` + `whatwg` + libc + `curl`) | Yes (6) | No (1, OS-varying) | No (1, OS-varying) | No (1) | No (1) | No (1) |
+| Multi-dialect parsing (`strict` + `whatwg` + libc + `curl`) | Yes (12: 2 on paper, 4 Apple, 3 glibc, 3 musl) | No (1, OS-varying) | No (1, OS-varying) | No (1) | No (1) | No (1) |
 | Structured parse/classify reason codes | Yes (`addr_codes_registry()`) | No | No | No | No | No |
 | OS-independent parsing (no host `inet_pton` drift) | Yes (pure R) | No (AsioHeaders) | No (AsioHeaders) | Yes | Yes | Yes |
 | IPv6 zone preservation | Yes (separate field) | No (silently dropped) | No (silently dropped) | Yes (`.scope_id`) | Yes (`.Zone()`) | No (rejected) |

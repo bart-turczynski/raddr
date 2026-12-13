@@ -125,6 +125,23 @@ raddr_codes <- local({
       "multiple_zones", "parse", "RFC 4007 section 11.2",
       "More than one \"%\", so the zone ID has no single delimiter."
     ),
+    raddr_codes_row(
+      "bad_zone", "parse", "glibc and musl getaddrinfo(3)",
+      paste(
+        "The zone ID is empty, contains whitespace, or is a number over",
+        "4294967295, and this dialect reads none of those."
+      ),
+      since = "0.2.0"
+    ),
+    raddr_codes_row(
+      "zone_scope_not_permitted", "parse", "glibc and musl getaddrinfo(3)",
+      paste(
+        "The zone ID is a name and this dialect takes a name only on a",
+        "link-local address or a multicast address of link scope or, under",
+        "glibc, interface scope. It takes a number on any address."
+      ),
+      since = "0.2.0"
+    ),
     # The one parse code an ACCEPTED reading carries. See
     # `accepted_parse_codes` below.
     raddr_codes_row(

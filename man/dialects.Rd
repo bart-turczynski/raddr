@@ -8,6 +8,12 @@
 \alias{addr_aton}
 \alias{addr_getaddrinfo}
 \alias{addr_curl}
+\alias{addr_pton_glibc}
+\alias{addr_aton_glibc}
+\alias{addr_getaddrinfo_glibc}
+\alias{addr_pton_musl}
+\alias{addr_aton_musl}
+\alias{addr_getaddrinfo_musl}
 \title{Read an address literal under one dialect}
 \usage{
 addr_strict(x)
@@ -21,6 +27,18 @@ addr_aton(x)
 addr_getaddrinfo(x)
 
 addr_curl(x)
+
+addr_pton_glibc(x)
+
+addr_aton_glibc(x)
+
+addr_getaddrinfo_glibc(x)
+
+addr_pton_musl(x)
+
+addr_aton_musl(x)
+
+addr_getaddrinfo_musl(x)
 }
 \arguments{
 \item{x}{A character vector of address literals.}
@@ -29,7 +47,7 @@ addr_curl(x)
 A \code{raddr_address} vector, \code{NA} where the dialect rejects the input.
 }
 \description{
-Six functions, one per dialect. They exist because standards and
+Twelve functions, one per dialect. They exist because standards and
 implementations disagree about what an IP address literal means, and raddr's
 answer is to show you all of the readings rather than pick one.
 }
@@ -73,9 +91,45 @@ Both say \emph{Apple} rather than POSIX or BSD, and that is load-bearing. Measur
 across Apple, glibc and musl on 2026-07-29, there is no reality-side reading
 the three libcs agree on: glibc and musl \code{inet_pton()} \strong{reject} every
 leading zero above, and their \code{inet_aton()} rejects every overflow rather
-than wrapping it. raddr models Apple on all four reality-side readings, as a
-dialect that varied with the host would not be a function -- and reports that
-choice here rather than implying a standard it does not have.
+than wrapping it. A function whose answer varied with the host would not be
+one, so these two, \code{addr_getaddrinfo()} and \code{addr_curl()} always mean Apple,
+on every machine. The next section has the Linux readings.
+}
+
+\section{In reality, on Linux}{
+
+
+Six more functions read a literal as glibc and musl do. They too answer the
+same on every machine: the name says which libc is meant.
+
+\describe{
+\item{\code{addr_pton_glibc()}, \code{addr_pton_musl()}}{Accept exactly what
+\code{addr_strict()} accepts. A leading zero is a rejection, and so is any
+zone ID.}
+\item{\code{addr_aton_glibc()}, \code{addr_aton_musl()}}{Hex, octal and short forms,
+as Apple reads them, but \code{4294967296} and a digitless \verb{0x} are rejected.
+glibc stops at the first whitespace character, as Apple does, so
+\verb{1.2.3.4 junk} is an address to it. musl rejects that literal.}
+\item{\code{addr_getaddrinfo_glibc()}, \code{addr_getaddrinfo_musl()}}{\code{pton},
+falling back to \code{aton}, behind the same whitespace rule as Apple's. So
+\verb{0177.0.0.1} is \verb{127.0.0.1} here and \verb{177.0.0.1} under Apple. They lift
+no scope: \verb{fe80:abcd::1} stays as written. They do read zones, by the
+rules below.}
+}
+
+A Linux \code{getaddrinfo()} takes a \strong{numeric} zone, up to 4294967295, on any
+address. It takes a zone \strong{name} only on an address in \verb{fe80::/10} or a
+multicast address of link-local scope such as \verb{ff02::1}; glibc takes one on
+interface-local multicast such as \verb{ff01::1} as well, and musl does not. An
+empty zone, a larger number and a zone containing whitespace are rejected.
+
+\strong{A name must also exist on the host.} A real \code{getaddrinfo()} rejects
+\verb{fe80::1\%eth0} on a machine that has no \code{eth0}. raddr cannot look, so it
+accepts the name and keeps it in \code{\link[=addr_zone]{addr_zone()}}: read that answer as "accepted
+where the interface exists".
+
+There is no Linux counterpart of \code{addr_curl()} yet, because curl has not been
+measured there.
 }
 
 \section{IPv6}{
@@ -91,7 +145,7 @@ side:
 as wide as they like, so \verb{0000000000001::} is \verb{1::} where \code{strict} and
 \code{whatwg} reject. The dotted-quad tail splits the same way.}
 \item{The zone ID}{The paper dialects have none: RFC 4291's grammar does
-not admit one and the WHATWG parser rejects \verb{\%}. The reality dialects
+not admit one and the WHATWG parser rejects \verb{\%}. The Apple dialects
 accept a zone on any address and resolve nothing, so \verb{\%bogus0} parses.
 The zone is stored beside the bits and read with \code{\link[=addr_zone]{addr_zone()}}; it never
 enters the address and never affects equality.}
@@ -113,15 +167,15 @@ The lift is Apple's own, measured 2026-07-29. glibc and musl do not
 perform it -- \verb{fe80:abcd::1} stays \verb{fe80:abcd::1} there -- and their
 \code{inet_pton()} takes no zone ID at all, so the fold cannot arise either. That
 makes \code{addr_getaddrinfo()} and \code{addr_curl()} Apple readings across the whole
-of \verb{fe80::/10} rather than at its edges. Outside that block the platforms
-agree.
+of \verb{fe80::/10} rather than at its edges. Outside that block there is nothing
+to lift.
 }
 
 \section{Compositions}{
 
 
-The last two are precedence orderings over the reality primitives, not
-parsers in their own right:
+\code{addr_getaddrinfo()} and \code{addr_curl()} are precedence orderings over the
+reality primitives, not parsers in their own right:
 
 \describe{
 \item{\code{addr_getaddrinfo()}}{\code{pton}, falling back to \code{aton}. Whitespace is
@@ -129,7 +183,8 @@ the one place the composition leaks: \code{getaddrinfo()} rejects an input
 containing whitespace outright, where bare \code{aton} would accept it.}
 \item{\code{addr_curl()}}{\code{aton}, falling back to \strong{\code{addr_getaddrinfo()}} --
 the opposite precedence, which is the whole reason \verb{192.0.048.1} reaches
-a host under curl that a browser refuses to dial.}
+a host under curl that a browser refuses to dial. It is an Apple
+reading, and has no Linux counterpart yet.}
 }
 
 The asymmetry in that second fallback is not a slip. curl's URL layer
@@ -164,10 +219,9 @@ measurements; \code{tests/testthat/test-ipv4.R} holds them as the divergence
 table.
 
 The same corpus was run under glibc 2.36 and musl 1.2.5 on 2026-07-29 by
-\code{data-raw/oracle-libc-linux.sh}, which is what fixes these functions to Apple
-rather than to a standard. Those fixtures are recorded, never modeled;
-\code{tests/testthat/test-libc.R} asserts the divergence set so a libc upgrade
-shows up as a changed file.
+\code{data-raw/oracle-libc-linux.sh}, and its zone questions were extended on
+2026-12-13. The \verb{_glibc} and \verb{_musl} functions model those recordings, and
+\code{tests/testthat/test-libc.R} checks them against every recorded row.
 }
 
 \examples{
@@ -188,6 +242,14 @@ addr_aton("4294967296")
 addr_pton("fe80:abcd::1")
 addr_getaddrinfo("fe80:abcd::1")
 addr_curl("fe80:abcd::1")
+
+# The same C function, three libcs
+addr_aton("4294967296")
+addr_aton_glibc("4294967296")
+addr_aton_glibc("127.0.0.1 ")
+addr_aton_musl("127.0.0.1 ")
+addr_getaddrinfo("0177.0.0.1")
+addr_getaddrinfo_glibc("0177.0.0.1")
 
 # The zone travels beside the bits, so it does not affect equality
 addr_pton("fe80::1\%lo0") == addr_pton("fe80::1\%en0")
