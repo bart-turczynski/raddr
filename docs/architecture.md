@@ -1545,7 +1545,7 @@ already separates them: `registry = address_space` with `category = multicast`
 is the multicast one (§5.2.4), and every other `NA` for a present address has
 `registry = special_purpose` and is IANA's own.
 
-It also makes `registry_version` honest. §7.3 fixed the two pairs' stamps
+The `registry` field also makes `registry_version` honest. §7.3 fixed the two pairs' stamps
 separately *because* one date across both would assert something about a table
 it says nothing about; a per-row version with no per-row registry reintroduces
 exactly that ambiguity. So the two travel together, and P7 is satisfied per row
@@ -1658,7 +1658,8 @@ Three properties keep the opt-in from eroding the default:
    the local-use prefix. There is no equivalent requirement for a
    network-specific prefix, so no code is emitted here even when the embedded
    address is not global. The fact is available from
-   `addr_global_reachability()`; the policy is the consumer's.
+   `addr_global_reachability()`, except that embedded multicast answers `NA` there
+   and shows as `category = "multicast"`; the policy is the consumer's.
 
 The geometry is the same length-keyed table the fixed prefixes read, so the
 u-byte split at `/40`, `/48` and `/56` is handled by construction. That splice is

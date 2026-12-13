@@ -64,7 +64,8 @@ no equivalent requirement for a Network-Specific Prefix, and RFC 8215
 section 5 says in terms that it does not reach the local-use prefix either.
 So no classify code is emitted here even when the embedded address is not
 global -- see \code{\link[=addr_global_reachability]{addr_global_reachability()}} for the fact, which is a fact and
-not a permission.
+not a permission. An embedded multicast address answers \code{NA} there and shows
+as \code{category = "multicast"} in the row.
 
 This function emits \strong{no} codes at all, including
 \code{nat64_u_byte_nonzero}: a code is a property of a classification, and a

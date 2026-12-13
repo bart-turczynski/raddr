@@ -39,10 +39,10 @@ question is about unicast space, so multicast answers \code{NA}.}
 }
 
 This is \strong{not} the \code{category} deny-list \code{\link[=addr_category]{addr_category()}} warns against. It
-reads one \emph{positive} level, only in the layer that has no other column, and
-a level added later changes no answer that layer gives today. Reaching this
-fact through this function rather than rebuilding it from \code{category} is the
-whole reason it is exported.
+reads \code{category} only in the layer that has no other column, and only two
+levels of it: \code{"global"} to answer \code{TRUE}, and \code{"multicast"} to withhold an
+answer. Reaching this fact through this function rather than rebuilding it
+from \code{category} is the whole reason it is exported.
 }
 
 \section{\code{NA} is a third answer, not a missing one}{

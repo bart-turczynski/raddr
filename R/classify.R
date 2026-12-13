@@ -867,10 +867,10 @@ addr_embeddings <- function(x) {
 #' }
 #'
 #' This is **not** the `category` deny-list [addr_category()] warns against. It
-#' reads one *positive* level, only in the layer that has no other column, and
-#' a level added later changes no answer that layer gives today. Reaching this
-#' fact through this function rather than rebuilding it from `category` is the
-#' whole reason it is exported.
+#' reads `category` only in the layer that has no other column, and only two
+#' levels of it: `"global"` to answer `TRUE`, and `"multicast"` to withhold an
+#' answer. Reaching this fact through this function rather than rebuilding it
+#' from `category` is the whole reason it is exported.
 #'
 #' @section `NA` is a third answer, not a missing one:
 #'

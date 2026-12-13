@@ -552,7 +552,8 @@ nat64_prefix <- function(prefix, arg = "prefix") {
 #' section 5 says in terms that it does not reach the local-use prefix either.
 #' So no classify code is emitted here even when the embedded address is not
 #' global -- see [addr_global_reachability()] for the fact, which is a fact and
-#' not a permission.
+#' not a permission. An embedded multicast address answers `NA` there and shows
+#' as `category = "multicast"` in the row.
 #'
 #' This function emits **no** codes at all, including
 #' `nat64_u_byte_nonzero`: a code is a property of a classification, and a
