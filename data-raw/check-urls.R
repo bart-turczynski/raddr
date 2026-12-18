@@ -51,7 +51,7 @@
 # hosts answer it; GitLab answers 403, not 404, for a project that does not
 # exist, so here it stays a failure.
 #
-# Exceptions include r-universe (SEOR-uzqwlehl, ported here by SEOR-ssbjjipn). Since
+# For r-universe (SEOR-uzqwlehl, ported by SEOR-ssbjjipn). Since
 # 2026-11-16 every `*.r-universe.dev` page answers a non-browser client 403
 # with `cf-mitigated: challenge`, Cloudflare's Turnstile, whether or not the
 # page exists. Its JSON API sits outside the challenge and answers 200 for a
@@ -127,7 +127,9 @@ verification_api_url <- function(url) {
   api <- r_universe_api_url(url)
   profile <- "^https://orcid[.]org/(([0-9]{4}-){3}[0-9]{3}[0-9X])$"
   match <- grepl(profile, url)
-  api[match] <- sub(profile, "https://pub.orcid.org/v3.0/\\1/record", url[match])
+  api[match] <- sub(
+    profile, "https://pub.orcid.org/v3.0/\\1/record", url[match]
+  )
   api
 }
 
@@ -432,7 +434,9 @@ verify_urls <- function(dir = ".") {
         toString(unlist(rows$From[i]))
       ))
       if (which == "challenged") {
-        cat(sprintf("      confirmed by %s\n", verification_api_url(rows$URL[[i]])))
+        cat(sprintf(
+          "      confirmed by %s\n", verification_api_url(rows$URL[[i]])
+        ))
       }
       if ("New" %in% names(rows) && nzchar(rows$New[[i]])) {
         cat(sprintf("      moved permanently to %s\n", rows$New[[i]]))
