@@ -140,9 +140,6 @@ whitespace, only a space was measured).
 \verb{fe80::1\%eth0} on a machine that has no \code{eth0}. raddr cannot look, so it
 accepts the name and keeps it in \code{\link[=addr_zone]{addr_zone()}}: read that answer as "accepted
 where the interface exists".
-
-There is no Linux counterpart of \code{addr_curl()} yet, because curl has not been
-measured there.
 }
 
 \section{IPv6}{
@@ -200,7 +197,7 @@ containing whitespace outright, where bare \code{aton} would accept it.}
 \item{\code{addr_curl()}}{\code{aton}, falling back to \strong{\code{addr_getaddrinfo()}} --
 the opposite precedence, which is the whole reason \verb{192.0.048.1} reaches
 a host under curl that a browser refuses to dial. It is an Apple
-reading, and has no Linux counterpart yet.}
+reading.}
 }
 
 The asymmetry in that second fallback is not a slip. curl's URL layer
@@ -236,8 +233,10 @@ table.
 
 The same corpus was run under glibc 2.36 and musl 1.2.5 on 2026-07-29 by
 \code{data-raw/oracle-libc-linux.sh}, and its zone questions were extended on
-2026-12-13. The \verb{_glibc} and \verb{_musl} functions model those recordings, and
+2026-12-13. The six Linux libc functions model those recordings, and
 \code{tests/testthat/test-libc.R} checks them against every recorded row.
+The Linux curl readings use separate probes from
+\code{data-raw/oracle-curl-linux.R} run on 2026-12-18.
 }
 
 \examples{

@@ -4,6 +4,10 @@ test_that("encoding errors identify every bad row before parsing", {
   Encoding(zone) <- "UTF-8"
   bytes <- bad
   Encoding(bytes) <- "bytes"
+  if (!validEnc(bad)) {
+    expect_error(addr_parse(c("::1", bad)), class = "raddr_error_encoding")
+  }
+  Encoding(bad) <- "UTF-8"
   good <- c("127.0.0.1", NA_character_, "::1")
   x <- c(good[1], zone, good[2], bytes, bad, good[3])
   err <- expect_error(

@@ -84,9 +84,6 @@
 #' accepts the name and keeps it in [addr_zone()]: read that answer as "accepted
 #' where the interface exists".
 #'
-#' There is no Linux counterpart of `addr_curl()` yet, because curl has not been
-#' measured there.
-#'
 #' @section IPv6:
 #'
 #' The shape of the disagreement inverts. The two paper dialects agree about
@@ -139,7 +136,7 @@
 #'   \item{`addr_curl()`}{`aton`, falling back to **`addr_getaddrinfo()`** --
 #'     the opposite precedence, which is the whole reason `192.0.048.1` reaches
 #'     a host under curl that a browser refuses to dial. It is an Apple
-#'     reading, and has no Linux counterpart yet.}
+#'     reading.}
 #' }
 #'
 #' The asymmetry in that second fallback is not a slip. curl's URL layer
@@ -171,8 +168,10 @@
 #'
 #' The same corpus was run under glibc 2.36 and musl 1.2.5 on 2026-07-29 by
 #' `data-raw/oracle-libc-linux.sh`, and its zone questions were extended on
-#' 2026-12-13. The `_glibc` and `_musl` functions model those recordings, and
+#' 2026-12-13. The six Linux libc functions model those recordings, and
 #' `tests/testthat/test-libc.R` checks them against every recorded row.
+#' The Linux curl readings use separate probes from
+#' `data-raw/oracle-curl-linux.R` run on 2026-12-18.
 #'
 #' @param x A character vector of address literals.
 #'
