@@ -126,7 +126,7 @@ rules below.}
 latter reads \verb{192.0.048.1} as \verb{192.0.48.1} and accepts \verb{1.2.3.4.}.
 Results can vary with the curl build. For zones and whitespace,
 which the URL probe cannot measure, these use the corresponding
-Linux getaddrinfo rules.}
+Linux \code{getaddrinfo} rules.}
 }
 
 A Linux \code{getaddrinfo()} takes a \strong{numeric} zone, up to 4294967295, on any

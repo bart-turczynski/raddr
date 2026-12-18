@@ -69,7 +69,7 @@
 #'     latter reads `192.0.048.1` as `192.0.48.1` and accepts `1.2.3.4.`.
 #'     Results can vary with the curl build. For zones and whitespace,
 #'     which the URL probe cannot measure, these use the corresponding
-#'     Linux getaddrinfo rules.}
+#'     Linux `getaddrinfo` rules.}
 #' }
 #'
 #' A Linux `getaddrinfo()` takes a **numeric** zone, up to 4294967295, on any
