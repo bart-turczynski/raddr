@@ -38,14 +38,16 @@ test_that("the corpus is worth running two implementations over", {
   expect_true(all(accepted < length(literals)))
 
   # Every dialect differs from every other one somewhere in here, except that
-  # `inet_pton` is the paper grammar on both Linux libcs.
+  # Linux pton matches strict and glibc curl agrees with getaddrinfo.
   readings <- lapply(
     all_dialects, function(d) addr_expand(dialect_fn(d)(literals))
   )
   names(readings) <- all_dialects
   expect_identical(readings$pton_glibc, readings$strict)
   expect_identical(readings$pton_musl, readings$strict)
-  distinct <- readings[setdiff(all_dialects, c("pton_glibc", "pton_musl"))]
+  expect_identical(readings$curl_glibc, readings$getaddrinfo_glibc)
+  aliases <- c("pton_glibc", "pton_musl", "curl_glibc")
+  distinct <- readings[setdiff(all_dialects, aliases)]
   expect_identical(anyDuplicated(distinct), 0L)
 
   # And both families, and a zone, are actually represented.

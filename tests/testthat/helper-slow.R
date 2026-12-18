@@ -466,6 +466,17 @@ slow_parse_one <- function(s, dialect) {
     ))
   }
 
+  if (dialect == "curl_glibc") {
+    return(slow_parse_one(s, "getaddrinfo_glibc"))
+  }
+  if (dialect == "curl_musl") {
+    if (grepl(":", s, fixed = TRUE)) {
+      return(slow_parse_one(s, "getaddrinfo_musl"))
+    }
+    legacy <- slow_rules$aton_musl
+    legacy$v4$trailing_dot <- TRUE
+    return(slow_compose(slow_read(s, legacy), slow_read(s, slow_rules$pton)))
+  }
   if (dialect %in% names(slow_gai_v6)) {
     if (grepl("[ \t\r\n\v\f]", sub("%.*$", "", s))) {
       return(slow_nothing)
@@ -479,7 +490,11 @@ slow_parse_one <- function(s, dialect) {
       slow_parse_one(s, paste0("aton_", libc))
     ))
   }
-  slow_read(s, slow_rules[[dialect]])
+  out <- slow_read(s, slow_rules[[dialect]])
+  if (dialect == "pton" && identical(out$zone, "")) {
+    return(slow_gai_scope(out))
+  }
+  out
 }
 
 # One primitive over one literal.

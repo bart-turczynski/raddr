@@ -16,7 +16,8 @@ test_that("raddr matches its recorded library-comparison parse classes", {
     out
   }
 
-  for (d in all_dialects) {
+  # Linux curl has separate fixtures in test-literal-input.R.
+  for (d in setdiff(all_dialects, c("curl_glibc", "curl_musl"))) {
     col <- paste0("raddr_", d)
     expect_equal(normalize_addr(dialect_fn(d)(lits)), cls[[col]], label = col)
   }

@@ -27,8 +27,9 @@ addr_input(x)
 
 \item{dialect}{One of \code{"strict"}, \code{"whatwg"}, \code{"pton"}, \code{"aton"},
 \code{"getaddrinfo"}, \code{"curl"}, \code{"pton_glibc"}, \code{"aton_glibc"},
-\code{"getaddrinfo_glibc"}, \code{"pton_musl"}, \code{"aton_musl"} or
-\code{"getaddrinfo_musl"}. For \code{addr_codes()}, \code{NULL} unions the codes of the
+\code{"getaddrinfo_glibc"}, \code{"pton_musl"}, \code{"aton_musl"},
+\code{"getaddrinfo_musl"}, \code{"curl_glibc"} or \code{"curl_musl"}.
+For \code{addr_codes()}, \code{NULL} unions the codes of the
 four primitives the record stores, so it leaves out \code{whitespace},
 \code{bad_zone} and \code{zone_scope_not_permitted}, which only the others raise.}
 }
