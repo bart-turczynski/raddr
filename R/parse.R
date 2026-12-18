@@ -18,7 +18,8 @@ raddr_compositions <- c("getaddrinfo", "curl")
 # not ask for.
 raddr_linux_dialects <- c(
   "pton_glibc", "aton_glibc", "getaddrinfo_glibc",
-  "pton_musl", "aton_musl", "getaddrinfo_musl"
+  "pton_musl", "aton_musl", "getaddrinfo_musl",
+  "curl_glibc", "curl_musl"
 )
 
 raddr_dialects <- c(
@@ -56,6 +57,12 @@ linux_rules <- list(
     v4 = rules_strict, v6 = rules_v6_gai_musl, fallback = rules_aton_musl
   )
 )
+# Alpine curl tries legacy numbers before decimal dotted quads.
+linux_rules$curl_glibc <- linux_rules$getaddrinfo_glibc
+linux_rules$curl_musl <- list(
+  v4 = rules_aton_musl, v6 = rules_v6_gai_musl, fallback = rules_pton
+)
+linux_rules$curl_musl$v4$trailing_dot <- TRUE
 stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 
 #' Read an address literal under every dialect at once
@@ -102,7 +109,7 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #'
 #' @section What is not in the record:
 #'
-#' The two compositions and the six Linux readings (see [dialects]) are worked
+#' The two compositions and the eight Linux readings (see [dialects]) are worked
 #' out when you ask for them with [addr_reading()], [addr_outcome()] or
 #' [addr_codes()]. They play no part in the status or in printing. `pton` and
 #' `aton` here are Apple's.
@@ -115,7 +122,9 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' There is no mode to select and nothing to force -- see [dialects] for why the
 #' dialect is a function name rather than an argument.
 #'
-#' @param x A character vector of address literals.
+#' @param x A character vector of address literals. Invalidly encoded text
+#'   and strings marked `"bytes"` raise `raddr_error_encoding`. Its `locations`
+#'   field gives all affected positions (one-based).
 #'
 #' @return A `raddr_parse` vector with one element per input, carrying `input`,
 #'   the four per-dialect readings, the per-dialect `outcome` and `codes`, and
@@ -140,6 +149,14 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' @export
 addr_parse <- function(x) {
   x <- vec_cast(x, character(), x_arg = "x")
+  invalid <- which(!validEnc(x) | Encoding(x) == "bytes")
+  if (length(invalid)) {
+    abort(
+      sprintf("Invalid text encoding at element %d of `x`.", invalid[[1L]]),
+      class = "raddr_error_encoding",
+      locations = unname(invalid)
+    )
+  }
   n <- length(x)
 
   readings <- lapply(raddr_primitives, function(dialect) {
@@ -494,8 +511,9 @@ linux_result <- function(x, dialect) {
 #' @param x A `raddr_parse` vector.
 #' @param dialect One of `"strict"`, `"whatwg"`, `"pton"`, `"aton"`,
 #'   `"getaddrinfo"`, `"curl"`, `"pton_glibc"`, `"aton_glibc"`,
-#'   `"getaddrinfo_glibc"`, `"pton_musl"`, `"aton_musl"` or
-#'   `"getaddrinfo_musl"`. For `addr_codes()`, `NULL` unions the codes of the
+#'   `"getaddrinfo_glibc"`, `"pton_musl"`, `"aton_musl"`,
+#'   `"getaddrinfo_musl"`, `"curl_glibc"` or `"curl_musl"`.
+#'   For `addr_codes()`, `NULL` unions the codes of the
 #'   four primitives the record stores, so it leaves out `whitespace`,
 #'   `bad_zone` and `zone_scope_not_permitted`, which only the others raise.
 #'

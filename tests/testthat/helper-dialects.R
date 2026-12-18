@@ -2,13 +2,14 @@
 # because more than one suite quantifies over "every dialect" and a second copy
 # would let one file gain a dialect the other never hears about.
 #
-# Split in two because the Linux six are not all distinct from the rest: both
+# Split in two because the Linux eight are not all distinct from the rest: both
 # `pton_*` accept what `strict` accepts. A claim that the dialects differ, or a
 # label naming the dialect a peer agrees with, is about the first six.
 core_dialects <- c("strict", "whatwg", "pton", "aton", "getaddrinfo", "curl")
 linux_dialects <- c(
   "pton_glibc", "aton_glibc", "getaddrinfo_glibc",
-  "pton_musl", "aton_musl", "getaddrinfo_musl"
+  "pton_musl", "aton_musl", "getaddrinfo_musl",
+  "curl_glibc", "curl_musl"
 )
 all_dialects <- c(core_dialects, linux_dialects)
 
@@ -21,6 +22,8 @@ dialect_fn <- function(name) {
     aton = addr_aton,
     getaddrinfo = addr_getaddrinfo,
     curl = addr_curl,
+    curl_glibc = addr_curl_glibc,
+    curl_musl = addr_curl_musl,
     pton_glibc = addr_pton_glibc,
     aton_glibc = addr_aton_glibc,
     getaddrinfo_glibc = addr_getaddrinfo_glibc,

@@ -2,7 +2,7 @@
 
 #' Read an address literal under one dialect
 #'
-#' Twelve functions, one per dialect. They exist because standards and
+#' Fourteen functions, one per dialect. They exist because standards and
 #' implementations disagree about what an IP address literal means, and raddr's
 #' answer is to show you all of the readings rather than pick one.
 #'
@@ -48,7 +48,7 @@
 #'
 #' @section In reality, on Linux:
 #'
-#' Six more functions read a literal as glibc and musl do. They too answer the
+#' Eight more functions read a literal as glibc and musl do. They too answer the
 #' same on every machine: the name says which libc is meant.
 #'
 #' \describe{
@@ -64,6 +64,12 @@
 #'     `0177.0.0.1` is `127.0.0.1` here and `177.0.0.1` under Apple. They lift
 #'     no scope: `fe80:abcd::1` stays as written. They do read zones, by the
 #'     rules below.}
+#'   \item{`addr_curl_glibc()`, `addr_curl_musl()`}{Model curl 8.5.0 on Ubuntu
+#'     24.04 and curl 8.24.0 with c-ares on Alpine 3.25 respectively. The
+#'     latter reads `192.0.048.1` as `192.0.48.1` and accepts `1.2.3.4.`.
+#'     Results can vary with the curl build. For zones and whitespace,
+#'     which the URL probe cannot measure, these use the corresponding
+#'     Linux getaddrinfo rules.}
 #' }
 #'
 #' A Linux `getaddrinfo()` takes a **numeric** zone, up to 4294967295, on any
@@ -110,6 +116,9 @@
 #' index comes from the host's interface table, so it is not a function of the
 #' input, and raddr is pure and offline. [addr_parse()] marks the `pton` reading
 #' of such a literal with the reason code `zone_fold_host_dependent` instead.
+#'
+#' With an empty zone, `addr_pton()` clears the second hextet of a link-local
+#' address just as Apple does. No interface lookup is needed.
 #'
 #' The lift is Apple's own, measured 2026-07-29. glibc and musl do not
 #' perform it -- `fe80:abcd::1` stays `fe80:abcd::1` there -- and their
@@ -350,4 +359,16 @@ addr_aton_musl <- function(x) {
 #' @export
 addr_getaddrinfo_musl <- function(x) {
   linux_address(x, "getaddrinfo_musl")
+}
+
+#' @rdname dialects
+#' @export
+addr_curl_glibc <- function(x) {
+  linux_address(x, "curl_glibc")
+}
+
+#' @rdname dialects
+#' @export
+addr_curl_musl <- function(x) {
+  linux_address(x, "curl_musl")
 }

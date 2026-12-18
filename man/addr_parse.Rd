@@ -7,7 +7,9 @@
 addr_parse(x)
 }
 \arguments{
-\item{x}{A character vector of address literals.}
+\item{x}{A character vector of address literals. Invalidly encoded text
+and strings marked \code{"bytes"} raise \code{raddr_error_encoding}. Its \code{locations}
+field gives all affected positions (one-based).}
 }
 \value{
 A \code{raddr_parse} vector with one element per input, carrying \code{input},
@@ -62,7 +64,7 @@ Whenever the answer matters, read the per-dialect outcome instead.
 \section{What is not in the record}{
 
 
-The two compositions and the six Linux readings (see \link{dialects}) are worked
+The two compositions and the eight Linux readings (see \link{dialects}) are worked
 out when you ask for them with \code{\link[=addr_reading]{addr_reading()}}, \code{\link[=addr_outcome]{addr_outcome()}} or
 \code{\link[=addr_codes]{addr_codes()}}. They play no part in the status or in printing. \code{pton} and
 \code{aton} here are Apple's.

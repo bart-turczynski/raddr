@@ -411,9 +411,12 @@ parse_ipv6_addr <- function(x, rules, codes = FALSE) {
     }
   }
 
-  # The one mark on a row that parsed. The bits stay as written, because what
-  # Apple puts there comes from the host's interface table (section 3.5.3). An
-  # empty zone can name no interface, so nothing about it depends on the host.
+  # Apple clears the index for an empty zone. Only nonempty zones need
+  # the host's interface table (section 3.5.3).
+  if (rules$zone_fold) {
+    clear <- which(zone[rows] == "" & in_link_local_block(w1))
+    w1[clear] <- w1[clear] - w1[clear] %% 65536
+  }
   if (codes && rules$zone_fold) {
     named <- !is.na(zone[rows]) & nzchar(zone[rows])
     folds <- logical(n)

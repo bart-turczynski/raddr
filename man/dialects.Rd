@@ -14,6 +14,8 @@
 \alias{addr_pton_musl}
 \alias{addr_aton_musl}
 \alias{addr_getaddrinfo_musl}
+\alias{addr_curl_glibc}
+\alias{addr_curl_musl}
 \title{Read an address literal under one dialect}
 \usage{
 addr_strict(x)
@@ -39,6 +41,10 @@ addr_pton_musl(x)
 addr_aton_musl(x)
 
 addr_getaddrinfo_musl(x)
+
+addr_curl_glibc(x)
+
+addr_curl_musl(x)
 }
 \arguments{
 \item{x}{A character vector of address literals.}
@@ -47,7 +53,7 @@ addr_getaddrinfo_musl(x)
 A \code{raddr_address} vector, \code{NA} where the dialect rejects the input.
 }
 \description{
-Twelve functions, one per dialect. They exist because standards and
+Fourteen functions, one per dialect. They exist because standards and
 implementations disagree about what an IP address literal means, and raddr's
 answer is to show you all of the readings rather than pick one.
 }
@@ -99,7 +105,7 @@ on every machine. The next section has the Linux readings.
 \section{In reality, on Linux}{
 
 
-Six more functions read a literal as glibc and musl do. They too answer the
+Eight more functions read a literal as glibc and musl do. They too answer the
 same on every machine: the name says which libc is meant.
 
 \describe{
@@ -115,6 +121,12 @@ falling back to \code{aton}, behind the same whitespace rule as Apple's. So
 \verb{0177.0.0.1} is \verb{127.0.0.1} here and \verb{177.0.0.1} under Apple. They lift
 no scope: \verb{fe80:abcd::1} stays as written. They do read zones, by the
 rules below.}
+\item{\code{addr_curl_glibc()}, \code{addr_curl_musl()}}{Model curl 8.5.0 on Ubuntu
+24.04 and curl 8.24.0 with c-ares on Alpine 3.25 respectively. The
+latter reads \verb{192.0.048.1} as \verb{192.0.48.1} and accepts \verb{1.2.3.4.}.
+Results can vary with the curl build. For zones and whitespace,
+which the URL probe cannot measure, these use the corresponding
+Linux getaddrinfo rules.}
 }
 
 A Linux \code{getaddrinfo()} takes a \strong{numeric} zone, up to 4294967295, on any
@@ -163,6 +175,9 @@ Apple \code{inet_pton()} also does the reverse, writing a resolved interface ind
 index comes from the host's interface table, so it is not a function of the
 input, and raddr is pure and offline. \code{\link[=addr_parse]{addr_parse()}} marks the \code{pton} reading
 of such a literal with the reason code \code{zone_fold_host_dependent} instead.
+
+With an empty zone, \code{addr_pton()} clears the second hextet of a link-local
+address just as Apple does. No interface lookup is needed.
 
 The lift is Apple's own, measured 2026-07-29. glibc and musl do not
 perform it -- \verb{fe80:abcd::1} stays \verb{fe80:abcd::1} there -- and their
