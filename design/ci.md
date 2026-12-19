@@ -173,9 +173,14 @@ would inherit it.
   calls OSS Index (Sonatype Guide's compatibility endpoint, through
   `helper-guide.R`'s client since SEOR-xrxmvpnd) only in `security-audit`.
   `test-osv.R` needs no credentials and calls osv.dev in all of those
-  legs, so an osv.dev outage turns them red, and on a `v*` tag that blocks
-  `pages`; a Guide outage, an HTTP 429 or a new OSS Index advisory turns
-  only `security-audit` red.
+  legs, so an osv.dev outage turns them red. A Guide outage, an HTTP 429 or
+  a new OSS Index advisory turns only `security-audit` red. Either blocks
+  `pages` on a `v*` tag: `security-audit`, `osv-audit` and the check legs
+  have no `allow_failure`, and `pages`, in the later `deploy` stage with no
+  `needs`, waits for them. raddr's own `x-floor` keeps the credentials (it
+  extends `.t2-job`, which drops nothing), but its `rcmdcheck::rcmdcheck()`
+  leaves `NOT_CRAN` unset, so `skip_on_cran()` skips both audits there, as
+  `t2-ascran`'s unset `NOT_CRAN` does.
 - **No server-side drift checks.** The former `check:linux-release`,
   `readme`, `news-version` and `citation-version` jobs ran the whole verify
   chain (floor drift, lintr, spelling, docs drift, URLs), README drift, the

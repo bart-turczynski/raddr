@@ -10,8 +10,9 @@
 # `rosv::osv_query()` is version-aware: for a given (package, version) it
 # returns zero rows when that version is unaffected, so a non-empty result is
 # a genuine advisory against the installed version. It is a network test, so
-# it skips on CRAN, offline, or when rosv is not installed. The `osv-audit`
-# job in .gitlab-ci.yml runs it on the dependency-audit schedule.
+# it skips on CRAN, offline, or when rosv is not installed. The fleet-ci
+# template's `osv-audit` job, included by .gitlab-ci.yml, runs it in T2 (the
+# weekly `deep-check` schedule and every release pipeline).
 #
 # The closure starts from raddr's own DESCRIPTION rather than from the
 # installed package: the audit job loads raddr with pkgload and never installs

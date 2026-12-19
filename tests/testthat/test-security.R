@@ -28,7 +28,9 @@
 # OSSINDEX_AUDIT_REQUIRED=true, and under that flag every precondition below
 # becomes a hard failure naming what is missing. The flag is set by the
 # fleet-ci template's `security-audit` job (pinned in `.gitlab-ci.yml`) and
-# nowhere else; every other job drops the credentials, so the test skips there.
+# nowhere else. Every other template job drops the credentials, so the test
+# skips there. raddr's own `x-floor` keeps them, but its rcmdcheck call leaves
+# NOT_CRAN unset, so `skip_on_cran()` skips the test there.
 #
 # NOTE ON THE LOCAL GATE. `.fleet-ci.yml`'s `exclude_tests` drops this file
 # from the T1 gate, whose R CMD check runs with NOT_CRAN=true and fails on a
@@ -64,7 +66,8 @@ test_that("hard dependencies report only allow-listed OSS Index advisories", {
         "are absent, so Sonatype Guide would reject every request with HTTP ",
         "401 and this job would report success having audited nothing. Add ",
         "both as CI/CD variables (project Settings > CI/CD > Variables); the ",
-        "commands are in the `security-audit` job in .gitlab-ci.yml."
+        "`security-audit` job is the fleet-ci template's, included by ",
+        ".gitlab-ci.yml."
       )
     }
     # Deliberately no skip_if_offline() on this path: a network the job cannot
