@@ -60,8 +60,10 @@ cheap_gates:
   - Rscript data-raw/check-registry-upstream.R --self-test
 
 # The gate runs R CMD check with NOT_CRAN=true, so skip_on_cran() no longer
-# keeps these out of it. T2 runs both, as osv-audit and security-audit (and
-# in every T2 leg that runs the suite; design/ci.md, "Gaps accepted").
+# keeps these out of it. T2 runs both, as osv-audit and security-audit; the
+# OSV test also runs in every T2 leg that runs the suite, the OSS Index audit
+# in security-audit only (design/ci.md, "Gaps accepted"). The offline
+# allow-list tests are in test-security-allowlist.R, which the gate runs.
 exclude_tests:
   - path: tests/testthat/test-osv.R
     why: queries osv.dev over the network; the osv-audit job runs it in T2

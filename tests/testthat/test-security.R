@@ -26,8 +26,9 @@
 # `security-audit` CI job, it is not: a job that skips and reports success has
 # audited nothing (PUNY-rsxtbbln, SEOR-fkvlzltx). That job sets
 # OSSINDEX_AUDIT_REQUIRED=true, and under that flag every precondition below
-# becomes a hard failure naming what is missing. The flag is set in
-# `.gitlab-ci.yml` and nowhere else.
+# becomes a hard failure naming what is missing. The flag is set by the
+# fleet-ci template's `security-audit` job (pinned in `.gitlab-ci.yml`) and
+# nowhere else; every other job drops the credentials, so the test skips there.
 #
 # NOTE ON THE LOCAL GATE. `.fleet-ci.yml`'s `exclude_tests` drops this file
 # from the T1 gate, whose R CMD check runs with NOT_CRAN=true and fails on a

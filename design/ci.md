@@ -162,18 +162,20 @@ would inherit it.
   `_R_CHECK_CRAN_INCOMING_=false` and `_R_CHECK_CRAN_INCOMING_REMOTE_=false`.
   The incoming feasibility and URL checks run in `t2-ascran` (T2 and T3),
   and `data-raw/check-urls.R` still checks every declared URL in T1.
-- **The live OSS Index audit runs in every suite-running job with
-  `NOT_CRAN=true`, not only in `security-audit`.** T1 and the T2 check legs
-  set `NOT_CRAN=true`, where the former verify left it unset, so
-  `skip_on_cran()` no longer keeps `test-security.R`'s audit test out. In
-  `t2-check-release`, `t2-check-oldrel`, `t2-check-devel`, `t2-locale` and
-  `t3-manual` it finds `OSSINDEX_USER` and `OSSINDEX_TOKEN` (project
-  variables reach every job they are not scoped away from) and calls OSS
-  Index (Sonatype Guide's compatibility endpoint, through
-  `helper-guide.R`'s client since SEOR-xrxmvpnd), and `test-osv.R` calls
-  osv.dev. A Guide outage, an HTTP 429 or a new advisory turns all of them
-  red, and on a `v*` tag that blocks `pages`. Scoping the credentials to the audit job is a fleet follow-up
-  (seor SEOR-yrsmlrvp).
+- **The live OSS Index audit runs only in `security-audit`; the OSV audit
+  runs in every suite-running job with `NOT_CRAN=true`.** The T2 check
+  legs set `NOT_CRAN=true`, where the former verify left it unset, so
+  `skip_on_cran()` no longer keeps the network tests out. The template
+  drops `OSSINDEX_USER` and `OSSINDEX_TOKEN` in every job except
+  `security-audit`, the one job that sets `OSSINDEX_AUDIT_REQUIRED`, so
+  `test-security.R`'s audit skips in `t2-check-release`,
+  `t2-check-oldrel`, `t2-check-devel`, `t2-locale` and `t3-manual`, and
+  calls OSS Index (Sonatype Guide's compatibility endpoint, through
+  `helper-guide.R`'s client since SEOR-xrxmvpnd) only in `security-audit`.
+  `test-osv.R` needs no credentials and calls osv.dev in all of those
+  legs, so an osv.dev outage turns them red, and on a `v*` tag that blocks
+  `pages`; a Guide outage, an HTTP 429 or a new OSS Index advisory turns
+  only `security-audit` red.
 - **No server-side drift checks.** The former `check:linux-release`,
   `readme`, `news-version` and `citation-version` jobs ran the whole verify
   chain (floor drift, lintr, spelling, docs drift, URLs), README drift, the
