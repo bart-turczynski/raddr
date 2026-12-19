@@ -174,10 +174,6 @@ would inherit it.
   osv.dev. A Guide outage, an HTTP 429 or a new advisory turns all of them
   red, and on a `v*` tag that blocks `pages`. Scoping the credentials to the audit job is a fleet follow-up
   (seor SEOR-yrsmlrvp).
-- **T1 drops `test-security.R`'s two offline tests.** `exclude_tests` drops
-  the whole file, so the allow-list well-formedness test and the validator's
-  rejection test no longer run before a push; they run in T2. Moving them
-  into a file of their own changes `tests/`, so it is a follow-up.
 - **No server-side drift checks.** The former `check:linux-release`,
   `readme`, `news-version` and `citation-version` jobs ran the whole verify
   chain (floor drift, lintr, spelling, docs drift, URLs), README drift, the
