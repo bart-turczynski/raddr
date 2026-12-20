@@ -27,7 +27,11 @@ Two local layers remain, following the convention used by sibling repos in `~/Pr
 
 Do not give `origin` a second push URL to fan out to several remotes on one `git push`. Git runs the pre-push hook **once per push URL** — measured with a two-URL remote and a counting hook, not assumed — so a fan-out runs the full `--as-cran` gate once per target. Mirror traffic goes through the script's `--no-verify` path instead, which is also right on the merits: those commits passed the gate already on their way to `origin`.
 
-## The tracker is not in git unless it is snapshotted
+## The tracker snapshot is historical
+
+Since 2026-12-20 raddr's issues live in [GitLab Issues](https://gitlab.com/bart-turczynski/raddr/-/work_items), created confidential. fp is a read-only archive: the open issues moved, each carrying its fp ID, and their fp copies were closed with a link to the GitLab issue; closed issues stay in fp. `docs/tracker-snapshot.md`, regenerated on 2026-12-20 with all 194 fp issues and every `RADD-*` id the tree cites, is final and the script that refreshed it from fp is retired. Git mirrors and bundles do not back up GitLab issues. The next section is the record of the fp era: its instructions (running the script, refreshing before a bundle, fp as authoritative) and its counts no longer apply.
+
+## The tracker is not in git unless it is snapshotted (fp era, retired)
 
 `.fp/` is gitignored, so no commit, bundle or clone contains the issue tracker — while the tree cites `RADD-*` ids as the evidence behind its decisions. Run `sh data-raw/snapshot-tracker.sh` to regenerate `docs/tracker-snapshot.md`, which is the only copy of that reasoning in git. Refresh it before taking a bundle you intend to keep. `fp` stays authoritative; the snapshot is a backstop, and it is overwritten wholesale on every run.
 

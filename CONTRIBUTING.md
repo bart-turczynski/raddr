@@ -54,3 +54,7 @@ CI tiers and the local gate in
 [`design/`](https://gitlab.com/bart-turczynski/raddr/-/tree/main/design).
 
 Keep local-only planning state in `_scratch/`. Do not commit `_scratch/`, `.fp/`, secrets, dependency folders, build outputs, or generated caches.
+
+## NEWS.md
+
+A NEWS.md bullet is one terse line: one source line, at most 32 words, only for a change a package user acts on or notices (behavior, API, dependencies, R or system requirements, installation). Where a standard decides the change, cite the clause in a few words, such as "(RFC 4291 §2.5.5)"; the reasoning goes in the issue. At most one issue or MR reference, at the end. No bullet for housekeeping (CI, gates, lint, spelling, metadata, agent files) and no Internal section. The `news-terse` pre-push hook enforces it.
