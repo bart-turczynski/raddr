@@ -37,8 +37,8 @@ repos:
   # spelling::spell_check_package() (the gate's docs tier, .fleet-ci.yml)
   # reads DESCRIPTION, roxygen, vignettes, README and NEWS, but not code,
   # comments, string literals or tooling. This covers those for British
-  # spellings. Skipped: generated man/, fixture and upstream data, the
-  # tracker snapshot, what docs/ holds as a record rather than prose -- the
+  # spellings. Skipped: generated man/, fixture and upstream data, what
+  # docs/ holds as a record rather than prose -- the
   # run transcripts (AGENTS.md: never edited to match a later state) and
   # docs/research/ (evidence, docs/research/README.md) -- and .fleet-ci/
   # (fleet-ci's bin/vendor output). SEOR-xtmnpmae.
@@ -49,7 +49,7 @@ repos:
         name: codespell (British spellings, en-GB_to_en-US; SEOR-xtmnpmae)
         args: [--builtin, en-GB_to_en-US]
         stages: [pre-commit, pre-push]
-        exclude: '^(\.fleet-ci/|man/|inst/extdata/|tests/testthat/fixtures/|docs/research/|docs/tracker-snapshot\.md$|docs/(check-matrix|ci-workflow-lint|dep-floor-check|gitlab-ci|r-floor-check|release-build|win-builder)\.md$)'
+        exclude: '^(\.fleet-ci/|man/|inst/extdata/|tests/testthat/fixtures/|docs/research/|docs/(check-matrix|ci-workflow-lint|dep-floor-check|gitlab-ci|r-floor-check|release-build|win-builder)\.md$)'
   - repo: local
     hooks:
       # Scoped to the files that can put the declared floors out of step with
