@@ -25,6 +25,6 @@ Verify: .fleet-ci/gate auto
 For the gate, hooks, CI tiers and a red gate on an untouched tree, see `design/ci.md`.
 For `NEWS.md` bullets and what not to commit, see `CONTRIBUTING.md`.
 For the epistemic rules this project works by, see `docs/working-method.md`.
-For remotes, mirrors and the historical tracker snapshot, see `docs/remotes-and-backups.md`.
+For remotes, mirrors and the issue tracker's history, see `docs/remotes-and-backups.md`.
 For the verify gate's history and dependency floors, see `docs/verification-gates.md`.
 For design decisions, see `docs/architecture.md`.
