@@ -2,8 +2,8 @@
 # test-security.R, in seor's shape (seor tests/testthat/helper-security.R,
 # SEOR-fkvlzltx; the fleet standard asks every package for it, SEOR-lavybtkr).
 # The allow-list lives here rather than in the test file because more than one
-# test block reads it -- the offline well-formedness check and the network
-# audit itself.
+# test file reads it -- the offline well-formedness check in
+# test-security-allowlist.R and the network audit itself.
 #
 # WHY A LIST THAT IS EMPTY. The contract is "every reported advisory has a
 # current, explicit disposition", not "the scan reports nothing". raddr's hard
@@ -14,9 +14,11 @@
 # below fails a row that is not currently reported, so an anticipatory row is
 # stale on arrival.
 #
-# Three rules keep the list honest. test-security.R enforces them. Each matches
-# a row to a reported advisory on the pair (`package`, `id`), never on the id
-# alone, so a row covers its CVE in its own package and nowhere else:
+# Three rules keep the list honest. test-security.R's audit enforces them on
+# what OSS Index reports, and test-security-allowlist.R tests them offline.
+# Each matches a row to a reported advisory on the pair (`package`, `id`),
+# never on the id alone, so a row covers its CVE in its own package and
+# nowhere else:
 #
 #   A  UNEXPECTED  an advisory reported and not allow-listed FAILS. This is
 #                  the gate still doing its job.
