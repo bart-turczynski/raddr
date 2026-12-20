@@ -21,9 +21,8 @@ variant: fleet-r
 #   below.
 # No other script under tests/, scripts/ or data-raw/, nor the hook config,
 # reads an allowlisted path: the other docs/ names there are comments,
-# outputs (check-matrix.sh, build-release.sh, snapshot-tracker.sh write
-# their transcripts) or codespell excludes, and codespell runs on every push
-# whatever the tier.
+# outputs (check-matrix.sh and build-release.sh write their transcripts)
+# or codespell excludes, and codespell runs on every push whatever the tier.
 docs_exclude:
   - docs/architecture.md
   - docs/r-floor-check.md
