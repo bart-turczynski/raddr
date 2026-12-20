@@ -20,6 +20,7 @@ Verify: .fleet-ci/gate auto
 - Git follows the house `agent-workflow` skill.
 - `data-raw/mirror-drain.sh` pushes with `--no-verify`: an agent asks the owner first.
 - Transcripts under `docs/`: record of their run, never edited to a later state.
+- Remaining `github.com` strings: third-party provenance or transcripts; they stay.
 
 For the gate, hooks, CI tiers and a red gate on an untouched tree, see `design/ci.md`.
 For `NEWS.md` bullets and what not to commit, see `CONTRIBUTING.md`.

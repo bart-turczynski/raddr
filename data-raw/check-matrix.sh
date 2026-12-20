@@ -440,8 +440,9 @@ fi
 # Without this the repository's own trailing-whitespace pre-commit hook rewrites
 # the generated file on the way in, so the committed bytes stop matching what the
 # script emits and every later run shows churn that is not a result changing --
-# the file can never be clean twice running. Nothing in a check log depends on a trailing space, and the hook would
-# strip them anyway; doing it here is what keeps the two in agreement.
+# the file can never be clean twice running. Nothing in a check log depends on
+# a trailing space, and the hook would strip them anyway; doing it here is what
+# keeps the two in agreement.
 cat <<EOF | sed 's/[[:space:]]*$//'
 # The CI matrix, run locally — transcript
 
