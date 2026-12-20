@@ -29,6 +29,6 @@ Do not give `origin` a second push URL to fan out to several remotes on one `git
 
 ## Issue tracker
 
-Since 2026-12-20 raddr's issues live in [GitLab Issues](https://gitlab.com/bart-turczynski/raddr/-/work_items), created confidential. fp is a read-only archive on the maintainer's machine: the open issues moved, each carrying its fp ID, and their fp copies were closed with a link to the GitLab issue. Closed issues stay in fp, which is where a `RADD-*` id cited in the tree resolves. Git mirrors and bundles back up neither tracker.
+Since 2026-12-20 raddr's issues live in [GitLab Issues](https://gitlab.com/bart-turczynski/raddr/-/work_items), created confidential. fp is a read-only archive on the maintainer's machine: the open issues moved, each carrying its fp ID, and their fp copies were closed with a link to the GitLab issue. A `RADD-*` id cited in the tree resolves to its GitLab issue when it was open at the move (search the id), else to the fp archive. The committed fp copy that served clones without fp, `docs/tracker-snapshot.md`, was deleted on 2026-12-20; its last version (fp as of 2026-09-05) is in git history: `git show 516b460:docs/tracker-snapshot.md`. Git mirrors and bundles back up neither tracker.
 
 Comments in shipped source stay self-contained, carrying an issue id as a back-reference rather than as the explanation: a reader of the CRAN tarball cannot resolve the id (`RADD-lfjdkynn`).
