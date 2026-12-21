@@ -53,7 +53,7 @@ document. That difference is why only the classify layer is graded:
 table(registry$layer, registry$strength, useNA = "ifany")
 ```
 
-`strength` is `NA` for all eighteen parse codes, and that is the honest value
+`strength` is `NA` for all nineteen parse codes, and that is the honest value
 rather than a placeholder. "This dialect wanted digits here" is not a rule with
 normative force; it is a description of a grammar.
 
@@ -408,6 +408,29 @@ address and not the zone ID — it tests the text before the `%`.
 ```{r}
 codes_by_dialect("1.2.3.4 junk")
 addr_curl("1.2.3.4 junk")
+```
+
+### `invalid_encoding`
+
+*Meaning.* The element is not readable text: its bytes are invalid in its
+declared encoding, or it is marked `"bytes"`.
+
+*Why it is a signal.* It says nothing about addresses. The string never reached
+a grammar, so no dialect has a reading of it to agree or disagree about.
+
+*Detection and precision.* Every dialect raises it, and alone, so the status is
+`malformed`. The rest of the vector parses as it would without the row, and a
+genuine `NA` stays `NA`. Unmarked bytes are judged by the session's encoding:
+`"\xff"` is unreadable in a UTF-8 locale and an ordinary character in the C
+locale.
+
+```{r}
+bytes <- rawToChar(as.raw(c(0xff, 0xfe)))
+Encoding(bytes) <- "bytes"
+p <- addr_parse(c("127.0.0.1", bytes, NA))
+addr_outcome(p, "strict")
+addr_codes(p, "getaddrinfo_glibc")
+addr_status(p)
 ```
 
 ## The classify layer

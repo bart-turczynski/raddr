@@ -1026,6 +1026,18 @@ stored primitive accepts, with the same value, and `test-parse.R` asserts it.
 `addr_codes(p)` without a dialect is the union over the stored four, so it never
 shows a code that only a Linux dialect raises.
 
+**Unreadable text is a row, not an error [added 2026-12-21, #4].** An element
+invalid in its declared encoding, or marked `"bytes"`, reaches no engine:
+`addr_parse()` hands the dialects `NA` in its place, then gives every dialect the
+outcome `rejected` with the one code `invalid_encoding`, and the row the status
+`malformed`. `input` keeps the bytes as given. Every accessor that reads `input`
+again — the Linux dialects and the `getaddrinfo` whitespace gate — finds those
+rows from the stored `strict` codes and reads `NA` there instead, so no session
+re-tests or re-parses the bytes. A genuine `NA` keeps its `NA` outcomes. The
+error this replaced, `raddr_error_encoding`, never shipped in a release: it made
+a caller drop the rows and parse again, and the record already has a way to say
+"rejected, and why". No condition is signaled, as for any rejection (§9).
+
 #### 5.2.2 The reason-code vocabulary **[implemented 2026-07-27]**
 
 One const registry in `R/codes.R`, exported as `addr_codes_registry()`, with the
@@ -1066,6 +1078,7 @@ vocabulary, because its own is fixed downstream.
 | `wrong_group_count` | `parse` | RFC 4291 §2.2 | the literal does not resolve to exactly eight groups |
 | `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail fails the dialect's own IPv4 rules |
 | `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which `getaddrinfo` refuses outright (§3.2) |
+| `invalid_encoding` | `parse` | RFC 3629 §3; R `Encoding()` | the element is invalid in its declared encoding or marked `"bytes"`, so no dialect reads it (§5.2.1) |
 | `nat64_wk_embedded_not_global` | `classify` | RFC 6052 §3.1 | the NAT64 well-known prefix carries a non-global embedded IPv4 |
 | `sixtofour_embedded_not_global` | `classify` | RFC 3056 §9 | a 6to4 `V4ADDR` is not in the format of a global unicast address |
 | `teredo_client_not_global` | `classify` | RFC 4380 §4 | a global Teredo address embeds a non-global client IPv4 |

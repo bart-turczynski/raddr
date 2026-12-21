@@ -122,9 +122,29 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' There is no mode to select and nothing to force -- see [dialects] for why the
 #' dialect is a function name rather than an argument.
 #'
-#' @param x A character vector of address literals. Invalidly encoded text
-#'   and strings marked `"bytes"` raise `raddr_error_encoding`. Its `locations`
-#'   field gives all affected positions (one-based).
+#' @section Text that is not text:
+#'
+#' An element whose bytes are invalid in its declared encoding, or which is
+#' marked `"bytes"`, is not read at all: no dialect sees it. Its row keeps its
+#' place and its `input`, every dialect's reading is `NA` with outcome
+#' `"rejected"` and the single code `invalid_encoding`, and its status is
+#' `"malformed"`. The other rows are exactly what they would be without it. No
+#' condition is signaled, as for any other rejection. A genuine `NA` stays
+#' distinct: its outcomes and status are `NA` and it carries no code.
+#'
+#' Which bytes count as invalid follows R's own reading of the string, so it
+#' depends on the session: in a UTF-8 locale an unmarked string must be valid
+#' UTF-8, while in the C locale any unmarked byte is a character, and such a
+#' string is parsed and rejected or shrugged at like any other text. A string
+#' marked `"UTF-8"` is checked as UTF-8 in every locale.
+#'
+#' Development versions after 0.1.2 raised `raddr_error_encoding` instead, with
+#' the positions in `locations`. That condition is gone. A caller that caught it
+#' finds the same positions with
+#' `which(vapply(addr_codes(p, "strict"), function(c) "invalid_encoding" %in% c,
+#' logical(1)))`, and no longer needs to drop them and parse again.
+#'
+#' @param x A character vector of address literals.
 #'
 #' @return A `raddr_parse` vector with one element per input, carrying `input`,
 #'   the four per-dialect readings, the per-dialect `outcome` and `codes`, and
@@ -149,23 +169,22 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' @export
 addr_parse <- function(x) {
   x <- vec_cast(x, character(), x_arg = "x")
-  invalid <- which(!validEnc(x) | Encoding(x) == "bytes")
-  if (length(invalid)) {
-    abort(
-      sprintf("Invalid text encoding at element %d of `x`.", invalid[[1L]]),
-      class = "raddr_error_encoding",
-      locations = unname(invalid)
-    )
-  }
   n <- length(x)
+
+  # Unreadable text goes to the engines as NA, so no grammar and no regex ever
+  # sees its bytes, and is then given its own outcome below. `x` itself is what
+  # the record stores as `input`.
+  unreadable <- unreadable_text(x)
+  text <- x
+  text[unreadable] <- NA_character_
 
   readings <- lapply(raddr_primitives, function(dialect) {
     rules <- primitive_rules[[dialect]]
-    parse_dialect_full(x, rules$v4, rules$v6, codes = TRUE)
+    parse_dialect_full(text, rules$v4, rules$v6, codes = TRUE)
   })
   names(readings) <- raddr_primitives
 
-  colon <- grepl(":", x, fixed = TRUE) & !is.na(x)
+  colon <- grepl(":", text, fixed = TRUE) & !is.na(text)
   has_v6 <- vapply(
     raddr_primitives,
     function(dialect) !is.null(primitive_rules[[dialect]]$v6),
@@ -176,7 +195,7 @@ addr_parse <- function(x) {
   # a grammar for the family the literal is spelled in at all; `attempt` is
   # whether, having one, it reads the literal as an attempt to use it.
   applicable <- lapply(has_v6, function(ipv6) if (ipv6) !logical(n) else !colon)
-  attempt <- lapply(has_v6, function(ipv6) ip_attempt(x, colon, ipv6))
+  attempt <- lapply(has_v6, function(ipv6) ip_attempt(text, colon, ipv6))
   names(applicable) <- raddr_primitives
   names(attempt) <- raddr_primitives
 
@@ -190,10 +209,16 @@ addr_parse <- function(x) {
   for (dialect in raddr_primitives) {
     accepted <- !is.na(field(readings[[dialect]]$address, "family"))
     accepted_by[[dialect]] <- accepted
-    outcome[[dialect]] <- outcome_factor(accepted, attempt[[dialect]], x)
+    outcome[[dialect]] <- reject_unreadable(
+      outcome_factor(accepted, attempt[[dialect]], text), unreadable
+    )
     mask <- settle_mask(readings[[dialect]]$mask, accepted, attempt[[dialect]])
+    mask[unreadable] <- code_bit("invalid_encoding")
     codes[[dialect]] <- new_list_of(codes_from_mask(mask), ptype = character())
   }
+
+  status <- derive_status(readings, accepted_by, applicable, attempt, text)
+  status[unreadable] <- "malformed"
 
   new_raddr_parse(
     input = x,
@@ -203,8 +228,41 @@ addr_parse <- function(x) {
     aton = readings$aton$address,
     outcome = new_data_frame(outcome, n = n),
     codes = new_data_frame(codes, n = n),
-    status = derive_status(readings, accepted_by, applicable, attempt, x)
+    status = status
   )
+}
+
+# Text R itself cannot read as characters: invalid in its declared encoding, or
+# marked "bytes". A genuine NA is not unreadable; it is missing.
+unreadable_text <- function(x) {
+  !is.na(x) & (!validEnc(x) | Encoding(x) == "bytes")
+}
+
+# The outcome every dialect gives an unreadable row: it refused the input, for
+# the one reason `invalid_encoding`.
+reject_unreadable <- function(outcome, unreadable) {
+  outcome[unreadable] <- "rejected"
+  outcome
+}
+
+# The rows `addr_parse()` refused as unreadable, recovered from the record's own
+# codes rather than by testing the stored bytes again, so the answer is the one
+# the parse gave whatever session reads it. The code always stands alone, so
+# only rows with exactly one code need looking at.
+unreadable_rows <- function(x) {
+  strict <- field(x, "codes")$strict
+  out <- logical(length(strict))
+  at <- which(lengths(strict) == 1L)
+  out[at] <- unlist(strict[at], use.names = FALSE) == "invalid_encoding"
+  out
+}
+
+# The stored input with the unreadable rows as NA: what every accessor that
+# parses or scans `input` again reads instead of `input` itself.
+readable_input <- function(x) {
+  input <- field(x, "input")
+  input[unreadable_rows(x)] <- NA_character_
+  input
 }
 
 new_raddr_parse <- function(input, strict, whatwg, pton, aton,
@@ -409,7 +467,7 @@ blank_address <- function(a, at) {
 }
 
 composed_reading <- function(x, dialect) {
-  gated <- gai_whitespace(field(x, "input"))
+  gated <- gai_whitespace(readable_input(x))
   gai <- gai_extract_scope(compose_dialects(
     blank_address(field(x, "pton"), gated),
     blank_address(field(x, "aton"), gated)
@@ -461,9 +519,12 @@ linux_reading <- function(x, dialect, codes = FALSE) {
   )
 }
 
-# The outcome and codes of one Linux dialect, from the record's `input`.
+# The outcome and codes of one Linux dialect, from the record's `input`. An
+# unreadable row is not parsed again: it gets the outcome and the code
+# `addr_parse()` gave it under every stored dialect.
 linux_result <- function(x, dialect) {
-  input <- field(x, "input")
+  unreadable <- unreadable_rows(x)
+  input <- readable_input(x)
   reading <- linux_reading(input, dialect, codes = TRUE)
   accepted <- !is.na(field(reading$address, "family"))
 
@@ -475,9 +536,13 @@ linux_result <- function(x, dialect) {
     # shrug.
     attempt <- attempt | gai_whitespace(input)
   }
+  mask <- settle_mask(reading$mask, accepted, attempt)
+  mask[unreadable] <- code_bit("invalid_encoding")
   list(
-    outcome = outcome_factor(accepted, attempt, input),
-    codes = codes_from_mask(settle_mask(reading$mask, accepted, attempt))
+    outcome = reject_unreadable(
+      outcome_factor(accepted, attempt, input), unreadable
+    ),
+    codes = codes_from_mask(mask)
   )
 }
 
@@ -555,7 +620,7 @@ addr_reading <- function(x, dialect) {
     return(field(x, dialect))
   }
   if (dialect %in% raddr_linux_dialects) {
-    return(linux_reading(field(x, "input"), dialect)$address)
+    return(linux_reading(readable_input(x), dialect)$address)
   }
   composed_reading(x, dialect)
 }
@@ -581,7 +646,7 @@ addr_outcome <- function(x, dialect) {
     outcome[[parts[[1L]]]] == "not_an_address" &
     outcome[[parts[[2L]]]] == "not_an_address"
   if (dialect == "getaddrinfo") {
-    silent <- silent & !gai_whitespace(field(x, "input"))
+    silent <- silent & !gai_whitespace(readable_input(x))
   }
   outcome_factor(accepted, !silent, field(x, "input"))
 }
@@ -624,7 +689,7 @@ addr_codes <- function(x, dialect = NULL) {
     rejected
   )
   if (dialect == "getaddrinfo") {
-    gated <- which(gai_whitespace(field(x, "input")) & rejected)
+    gated <- which(gai_whitespace(readable_input(x)) & rejected)
     for (i in gated) {
       out[[i]] <- union(out[[i]], "whitespace")
     }
@@ -736,9 +801,12 @@ obj_print_footer.raddr_parse <- function(x, ...) {
     return(invisible(x))
   }
   shown <- at[seq_len(min(length(at), divergence_cap))]
-  input <- field(x, "input")
-  for (i in shown) {
-    cat(sprintf("\n[%d] \"%s\"\n", i, input[[i]]))
+  # Escaped as print() escapes a string, so a byte that is not a character in
+  # the session reading the record is shown as an escape, not written raw.
+  input <- encodeString(field(x, "input")[shown], quote = "\"")
+  for (k in seq_along(shown)) {
+    i <- shown[[k]]
+    cat(sprintf("\n[%d] %s\n", i, input[[k]]))
     for (dialect in raddr_primitives) {
       cat(sprintf(
         "  %-7s %s\n",

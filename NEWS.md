@@ -1,7 +1,7 @@
 # raddr 0.1.2.9000
 
 * New `addr_curl_glibc()` and `addr_curl_musl()` model measured Linux curl builds. Parse accessors accept both dialect names (`RADD-urbcmpck`).
-* `addr_parse()` reports invalid text and bytes-marked strings with `raddr_error_encoding` and their positions in `locations` (`RADD-fbqebhdb`).
+* `addr_parse()` rejects invalid text and bytes-marked strings row by row, with code `invalid_encoding` in every dialect, and keeps the other rows' readings; `raddr_error_encoding` is gone (#4).
 * `addr_pton()` now clears the second hextet of `fe80::/10` literals with an empty zone, matching Apple (`RADD-zwfkastt`).
 * New parse code `zone_fold_host_dependent` marks accepted `pton` readings of zoned `fe80::/10` literals, so a non-empty `addr_codes()` no longer implies rejection; test `addr_outcome()` (`RADD-kpysgnpr`).
 * New `addr_pton_glibc()`, `addr_aton_glibc()`, `addr_getaddrinfo_glibc()` and three `_musl` counterparts read literals as Linux does; the accessors take the same names as `dialect`. `addr_pton()` and its siblings stay Apple's (`RADD-lbuwbbqs`).
