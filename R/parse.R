@@ -246,9 +246,11 @@ reject_unreadable <- function(outcome, unreadable) {
 }
 
 # The rows `addr_parse()` refused as unreadable, recovered from the record's own
-# codes rather than by testing the stored bytes again, so the answer is the one
-# the parse gave whatever session reads it. The code always stands alone, so
-# only rows with exactly one code need looking at.
+# codes rather than by testing the stored bytes again, so a row flagged at parse
+# time is never parsed again by any session. A row the parse did NOT flag is not
+# covered: an unmarked high byte parsed in the C locale is ordinary text there,
+# and an accessor that reads it again in a UTF-8 session can fail on it. The
+# code always stands alone, so only rows with exactly one code need looking at.
 unreadable_rows <- function(x) {
   strict <- field(x, "codes")$strict
   out <- logical(length(strict))
@@ -845,4 +847,45 @@ vec_ptype_abbr.raddr_parse <- function(x, ...) {
 #' @export
 vec_ptype_full.raddr_parse <- function(x, ...) {
   "raddr_parse"
+}
+
+# --- Equality and order -------------------------------------------------------
+#
+# The proxies are vctrs' own for the record, with one change: an unreadable
+# row's `input` is replaced by its encoding mark and its bytes in hex. vctrs
+# translates strings to UTF-8 to hash or order them, and refuses a string marked
+# "bytes", so without this `unique()`, `==` and `duplicated()` fail on any
+# record holding one. Two such rows are equal exactly when their bytes and marks
+# are, and every other row's proxy is what it would be without these methods.
+
+#' @export
+vec_proxy_equal.raddr_parse <- function(x, ...) {
+  vec_proxy_equal(spelled_fields(x))
+}
+
+#' @export
+vec_proxy_order.raddr_parse <- function(x, ...) {
+  vec_proxy_order(spelled_fields(x))
+}
+
+# Without its own method, the compare proxy would be built from the equal proxy
+# above and fail with a different message than it always has. A record has no
+# comparison: the `codes` columns are lists.
+#' @export
+vec_proxy_compare.raddr_parse <- function(x, ...) {
+  vec_proxy_compare(spelled_fields(x))
+}
+
+# The record's fields as a data frame, which is what vctrs proxies a record by,
+# with the unreadable inputs spelled out.
+spelled_fields <- function(x) {
+  data <- vec_data(x)
+  at <- which(unreadable_rows(x))
+  data$input[at] <- vapply(at, function(i) {
+    paste0(
+      Encoding(data$input[[i]]), ":",
+      paste(as.character(charToRaw(data$input[[i]])), collapse = "")
+    )
+  }, character(1L))
+  data
 }

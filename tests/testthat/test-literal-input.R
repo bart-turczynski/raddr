@@ -30,6 +30,15 @@ with_ctype <- function(locales, code) {
 
 utf8_locales <- c("C.UTF-8", "en_US.UTF-8", "C.utf8", "en_US.utf8")
 
+# Every printed byte is ASCII, which holds in any locale; validEnc() would pass
+# anything in the C locale.
+expect_ascii <- function(out) {
+  ascii <- vapply(
+    out, function(line) all(charToRaw(line) < as.raw(128L)), logical(1L)
+  )
+  expect_true(all(ascii))
+}
+
 expect_unreadable_rows <- function(p, at) {
   for (dialect in raddr_dialects) {
     expect_true(
@@ -95,7 +104,7 @@ expect_mixed_parse <- function() {
 
   # Printing writes no invalid text, and never expands an unreadable row.
   out <- capture.output(print(p))
-  expect_true(all(validEnc(out)))
+  expect_ascii(out)
   expect_true(any(grepl("malformed 3", out, fixed = TRUE)))
   expect_false(any(grepl("^\\[(2|4|7)\\]", out)))
   expect_identical(format(p)[at_bad], rep(NA_character_, 3L))
@@ -115,7 +124,7 @@ expect_all_unreadable <- function() {
   expect_identical(vctrs::vec_size(p), 3L)
   expect_unreadable_rows(p, 1:3)
   out <- capture.output(print(p))
-  expect_true(all(validEnc(out)))
+  expect_ascii(out)
   expect_true(any(grepl("Status: malformed 3", out, fixed = TRUE)))
 }
 
@@ -129,12 +138,47 @@ test_that("an all-unreadable vector is a record, in the C locale", {
 
 test_that("a slice or a combination keeps the rejection", {
   bad <- unreadable_corpus()
-  p <- addr_parse(c("::1", bad[[2L]], "10.0.0.1"))
-  q <- vctrs::vec_c(vctrs::vec_slice(p, 2L), addr_parse("1.2.3.4"))
-  expect_unreadable_rows(q, 1L)
-  expect_identical(addr_outcome(q, "aton_musl")[[2L]], factor(
+  p <- addr_parse(c("::1", bad[[2L]], "10.0.0.1", bad[[3L]]))
+  q <- vctrs::vec_c(
+    vctrs::vec_slice(p, c(2L, 4L)), addr_parse("1.2.3.4"),
+    vctrs::vec_slice(p, 4L)
+  )
+  expect_unreadable_rows(q, c(1L, 2L, 4L))
+  expect_identical(Encoding(addr_input(q)[c(2L, 4L)]), c("bytes", "bytes"))
+  expect_identical(addr_outcome(q, "aton_musl")[[3L]], factor(
     "ok", levels = raddr_outcomes
   ))
+})
+
+test_that("unique(), duplicated() and == take a record with bytes in it", {
+  bad <- unreadable_corpus()
+  # bytes, invalid UTF-8, a valid row, NA, the bytes row again, the valid row
+  # again, and invalid UTF-8 with the same bytes as the bytes row.
+  x <- c(bad[[3L]], bad[[2L]], "::1", NA, bad[[3L]], "::1")
+  p <- addr_parse(x)
+
+  expect_identical(duplicated(p), c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE))
+  u <- unique(p)
+  expect_identical(vctrs::vec_size(u), 4L)
+  expect_identical(addr_input(u), x[1:4])
+  expect_identical(Encoding(addr_input(u)[1:2]), c("bytes", "UTF-8"))
+
+  expect_no_error(eq <- p == p)
+  expect_length(eq, 6L)
+  same <- vctrs::vec_equal(p, p, na_equal = TRUE)
+  expect_true(all(same))
+  # Same bytes, different marks: two different inputs.
+  expect_false(vctrs::vec_equal(
+    vctrs::vec_slice(p, 1L), vctrs::vec_slice(p, 2L), na_equal = TRUE
+  ))
+  expect_identical(vctrs::vec_match(vctrs::vec_slice(p, 5L), p), 1L)
+
+  # A record with no unreadable row has the proxy it always had.
+  clean <- addr_parse(c("::1", "0177.0.0.1", NA))
+  expect_identical(
+    vctrs::vec_proxy_equal(clean),
+    vctrs::vec_proxy_equal(vctrs::vec_data(clean))
+  )
 })
 
 test_that("an unmarked high byte is unreadable only in a UTF-8 locale", {
@@ -151,10 +195,7 @@ test_that("an unmarked high byte is unreadable only in a UTF-8 locale", {
     expect_identical(as.character(addr_status(p)), c("ok", "divergent"))
     out <- capture.output(print(p))
     expect_true(any(grepl("[2] \"1.2.3.4 \\", out, fixed = TRUE)))
-    ascii <- vapply(
-      out, function(line) all(charToRaw(line) < as.raw(128L)), logical(1L)
-    )
-    expect_true(all(ascii))
+    expect_ascii(out)
   })
 })
 

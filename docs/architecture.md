@@ -1032,8 +1032,14 @@ invalid in its declared encoding, or marked `"bytes"`, reaches no engine:
 outcome `rejected` with the one code `invalid_encoding`, and the row the status
 `malformed`. `input` keeps the bytes as given. Every accessor that reads `input`
 again — the Linux dialects and the `getaddrinfo` whitespace gate — finds those
-rows from the stored `strict` codes and reads `NA` there instead, so no session
-re-tests or re-parses the bytes. A genuine `NA` keeps its `NA` outcomes. The
+rows from the stored `strict` codes and reads `NA` there instead, so a row
+flagged at parse time is never re-tested or re-parsed, in any session. A row the
+parse did not flag is not covered: an unmarked high byte parsed in the C locale
+is ordinary text there, and a record carrying one into a UTF-8 session can make
+an accessor that reads `input` again fail on it. The equality and order proxies
+spell a flagged row's `input` as its encoding mark and its bytes in hex, because
+vctrs refuses to hash a string marked `"bytes"`; every other row's proxy is
+unchanged. A genuine `NA` keeps its `NA` outcomes. The
 error this replaced, `raddr_error_encoding`, never shipped in a release: it made
 a caller drop the rows and parse again, and the record already has a way to say
 "rejected, and why". No condition is signaled, as for any rejection (§9).
