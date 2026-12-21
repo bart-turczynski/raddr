@@ -67,7 +67,9 @@
 #'   \item{`addr_curl_glibc()`, `addr_curl_musl()`}{Model curl 8.5.0 on Ubuntu
 #'     24.04 and curl 8.24.0 with c-ares on Alpine 3.25 respectively. The
 #'     latter reads `192.0.048.1` as `192.0.48.1` and accepts `1.2.3.4.`.
-#'     Results can vary with the curl build. For zones and whitespace,
+#'     Results can vary with the curl build: its version and resolver backend
+#'     (threaded `getaddrinfo()` or c-ares) matter, not only the libc, and
+#'     Alpine 3.20's curl 8.14.1 rejects `1.2.3.4.`. For zones and whitespace,
 #'     which the URL probe cannot measure, these use the corresponding
 #'     Linux `getaddrinfo` rules.}
 #' }
@@ -171,7 +173,10 @@
 #' 2026-12-13. The six Linux libc functions model those recordings, and
 #' `tests/testthat/test-libc.R` checks them against every recorded row.
 #' The Linux curl readings use separate probes from
-#' `data-raw/oracle-curl-linux.R` run on 2026-12-18.
+#' `data-raw/oracle-curl-linux.R` run on 2026-12-18 and reproduced on
+#' 2026-12-21 by `data-raw/oracle-curl-linux.sh`, which records each build's
+#' image, libc, curl version and resolver backend in
+#' `tests/testthat/fixtures/curl-provenance.dcf`.
 #'
 #' @param x A character vector of address literals.
 #'
