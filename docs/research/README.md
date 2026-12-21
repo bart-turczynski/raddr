@@ -22,6 +22,7 @@ pick.**
 | `07-block-semantics.md` | What each special-purpose block is for, and how naive classifiers misread it |
 | `08-encoding-reverse.md` | Reverse pointers, numeric encodings, prefix notation, round-trip failures |
 | `09-peer-parser-conformance.md` | Executed hard-case parser comparison across raddr, all surveyed R peers, and canonical Python, Go, and Rust libraries |
+| `10-linux-curl-builds.md` | The three Linux curl builds behind the curl fixtures: provenance, the six divergent rows, and what the builds can and cannot isolate. Added 2026-12-21 for issue #5, after the nine above |
 
 ## How to read these
 

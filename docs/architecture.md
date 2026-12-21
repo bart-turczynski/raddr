@@ -163,9 +163,12 @@ the four above:
 | `getaddrinfo_glibc`, `getaddrinfo_musl` | `getaddrinfo` | composed over the rows above; no scope lift; its own zone rule (§3.5.3.1) |
 
 They are separate functions even where the two agree, because the measurement is
-per libc. Neither is stored in the record (§5.2.1). curl has only been measured
-on macOS, so there is no Linux `curl`: the composition of §3.2 was derived
-wrongly once already.
+per libc. Neither is stored in the record (§5.2.1). Linux curl is not derived
+from these rows, because the composition of §3.2 was derived wrongly once
+already. `curl_glibc` and `curl_musl` model two measured builds instead: curl
+8.5.0 on Ubuntu 24.04 and curl 8.24.0 with c-ares on Alpine 3.25. What they
+read depends on the curl version and resolver backend as well as the libc
+(`docs/research/10-linux-curl-builds.md`).
 
 ### 3.2 The two compositions
 
