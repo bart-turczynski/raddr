@@ -24,14 +24,15 @@ source("tests/testthat/helper-dialects.R")
 
 unknown <- "unknown"
 
-# A command's output lines, or character(0) when it is missing or fails to
-# start. stderr is kept: musl's ldd prints its version there.
-command_lines <- function(cmd, args = character()) {
+# A command's stdout lines, or character(0) when it is missing or fails to
+# start. stderr is dropped unless asked for -- musl's ldd prints its version
+# there -- so a loader or library warning cannot pose as a value.
+command_lines <- function(cmd, args = character(), stderr = FALSE) {
   if (!nzchar(Sys.which(cmd))) {
     return(character())
   }
   tryCatch(
-    suppressWarnings(system2(cmd, args, stdout = TRUE, stderr = TRUE)),
+    suppressWarnings(system2(cmd, args, stdout = TRUE, stderr = stderr)),
     error = function(e) character()
   )
 }
@@ -50,8 +51,8 @@ libc_identity <- function() {
   if (length(glibc) && grepl("^glibc [0-9]", glibc[[1L]])) {
     return(c(name = "glibc", version = sub("^glibc ", "", glibc[[1L]])))
   }
-  ldd <- command_lines("ldd", "--version")
-  if (length(ldd) && grepl("^musl libc", ldd[[1L]])) {
+  ldd <- command_lines("ldd", "--version", stderr = TRUE)
+  if (any(startsWith(ldd, "musl libc"))) {
     version <- grep("^Version ", ldd, value = TRUE)
     return(c(name = "musl", version = known(sub("^Version ", "", version))))
   }
@@ -131,7 +132,9 @@ resolver_backend <- function(version_line, features, libc) {
 
 curl_provenance <- function(result) {
   version <- command_lines("curl", "-V")
-  version_line <- known(version)
+  # Chosen by its prefix rather than its position, so anything printed ahead
+  # of it cannot become the Curl field and hide a c-ares build.
+  version_line <- known(grep("^curl ", version, value = TRUE))
   release <- known(grep("^Release-Date:", version, value = TRUE))
   features <- known(grep("^Features:", version, value = TRUE))
   libc <- libc_identity()

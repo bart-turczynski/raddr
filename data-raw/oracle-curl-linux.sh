@@ -63,8 +63,13 @@ run() {
         echo >>"$prov"
     fi
     cat "$work/$build.dcf" >>"$prov"
-    mv "$work/$fixture" "$OUT/$fixture"
+    fixtures="$fixtures $fixture"
 }
+
+# Every CSV stays in $work until all three runs have succeeded, and only then
+# moves into $OUT together with the provenance, so a failed run cannot leave
+# the fixtures and curl-provenance.dcf out of step.
+fixtures=
 
 run glibc ubuntu:24.04 \
     sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 \
@@ -79,5 +84,8 @@ run musl-alpine3.20 alpine:3.20 \
     none \
     'apk add --no-cache R curl'
 
+for fixture in $fixtures; do
+    mv "$work/$fixture" "$OUT/$fixture"
+done
 mv "$prov" "$OUT/curl-provenance.dcf"
 printf '%s <- provenance of the three runs\n' "$OUT/curl-provenance.dcf" >&2

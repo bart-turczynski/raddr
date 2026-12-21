@@ -148,10 +148,11 @@ name on 2026-09-05. Whether that comes from distribution patches, build options
 or the upstream history is unknown. The measurements give only what each
 packaged build does.
 
-**Not attributable to libc alone, in any row.** On the five rows where musl
-and glibc `getaddrinfo()` agree with each other, the curl builds still
-disagree. On the sixth, both libcs read the literal, and one curl build
-(Alpine 3.20) still rejects it.
+**Not attributable to libc alone, in any row.** musl and glibc
+`getaddrinfo()` agree with each other on all six rows, and the curl builds
+still disagree on every one. Both libcs reject the first five, which some curl
+builds read. Both read `0X7F000001`, which one curl build (Alpine 3.20)
+rejects.
 
 ## What this changes
 
