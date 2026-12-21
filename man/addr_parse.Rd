@@ -7,9 +7,7 @@
 addr_parse(x)
 }
 \arguments{
-\item{x}{A character vector of address literals. Invalidly encoded text
-and strings marked \code{"bytes"} raise \code{raddr_error_encoding}. Its \code{locations}
-field gives all affected positions (one-based).}
+\item{x}{A character vector of address literals.}
 }
 \value{
 A \code{raddr_parse} vector with one element per input, carrying \code{input},
@@ -78,6 +76,29 @@ a vector of ordinary addresses prints as a column of addresses, and a
 divergent row is expanded underneath to show what each dialect made of it.
 There is no mode to select and nothing to force -- see \link{dialects} for why the
 dialect is a function name rather than an argument.
+}
+
+\section{Text that is not text}{
+
+
+An element whose bytes are invalid in its declared encoding, or which is
+marked \code{"bytes"}, is not read at all: no dialect sees it. Its row keeps its
+place and its \code{input}, every dialect's reading is \code{NA} with outcome
+\code{"rejected"} and the single code \code{invalid_encoding}, and its status is
+\code{"malformed"}. The other rows are exactly what they would be without it. No
+condition is signaled, as for any other rejection. A genuine \code{NA} stays
+distinct: its outcomes and status are \code{NA} and it carries no code.
+
+Which bytes count as invalid follows R's own reading of the string, so it
+depends on the session: in a UTF-8 locale an unmarked string must be valid
+UTF-8, while in the C locale any unmarked byte is a character, and such a
+string is parsed and rejected or shrugged at like any other text. A string
+marked \code{"UTF-8"} is checked as UTF-8 in every locale.
+
+Development versions after 0.1.2 raised \code{raddr_error_encoding} instead, with
+the positions in \code{locations}. That condition is gone. A caller that caught it
+finds the same positions with
+\code{which(vapply(addr_codes(p, "strict"), function(c) "invalid_encoding" \%in\% c, logical(1)))}, and no longer needs to drop them and parse again.
 }
 
 \examples{

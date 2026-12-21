@@ -17,7 +17,10 @@ S3method(obj_print_footer,raddr_class)
 S3method(obj_print_footer,raddr_parse)
 S3method(vec_cast,raddr_address.raddr_address)
 S3method(vec_proxy_compare,raddr_address)
+S3method(vec_proxy_compare,raddr_parse)
 S3method(vec_proxy_equal,raddr_address)
+S3method(vec_proxy_equal,raddr_parse)
+S3method(vec_proxy_order,raddr_parse)
 S3method(vec_ptype2,raddr_address.raddr_address)
 S3method(vec_ptype_abbr,raddr_address)
 S3method(vec_ptype_abbr,raddr_class)
@@ -107,6 +110,7 @@ importFrom(vctrs,
   vec_match,
   vec_proxy_compare,
   vec_proxy_equal,
+  vec_proxy_order,
   vec_ptype2,
   vec_ptype_abbr,
   vec_ptype_full,

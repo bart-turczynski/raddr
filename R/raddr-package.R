@@ -18,6 +18,7 @@
 #' @importFrom vctrs vec_ptype_full
 #' @importFrom vctrs vec_proxy_compare
 #' @importFrom vctrs vec_proxy_equal
+#' @importFrom vctrs vec_proxy_order
 #' @importFrom vctrs vec_assign
 #' @importFrom vctrs vec_chop
 #' @importFrom vctrs vec_data

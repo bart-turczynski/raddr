@@ -165,6 +165,12 @@ code_corpus <- c(
   "::ffff:1.2.3.999",  # bad_embedded_ipv4
   "1.2.3.4 junk"       # whitespace        (getaddrinfo only)
 )
+# invalid_encoding: bytes that are not text, marked so in every locale.
+code_corpus <- c(code_corpus, local({
+  bytes <- rawToChar(as.raw(c(255, 254)))
+  Encoding(bytes) <- "bytes"
+  bytes
+}))
 
 observed_codes <- function(x) {
   p <- addr_parse(x)
@@ -256,7 +262,7 @@ test_that("no documented code is an orphan", {
 # Codes travel through the engines as a per-row integer mask, one bit per code,
 # so the vocabulary is capped by the width of R's signed 32-bit integer.
 # `code_bits_for()` asserts that cap, and both of its call sites run at
-# namespace load with 18 and 9 levels -- so nothing else in the suite comes
+# namespace load with 19 and 9 levels -- so nothing else in the suite comes
 # within twice the ceiling, and the assertion was guarded by nothing until this
 # section existed.
 #

@@ -183,6 +183,17 @@ raddr_codes <- local({
       "whitespace", "parse", "POSIX getaddrinfo(3)",
       "The literal contains whitespace, which this dialect rejects outright."
     ),
+    # --- Text -----------------------------------------------------------------
+    # Every dialect raises it, and on its own: `addr_parse()` hands no dialect
+    # the bytes, so there is no grammar to raise anything else.
+    raddr_codes_row(
+      "invalid_encoding", "parse", "RFC 3629 section 3; R Encoding()",
+      paste(
+        "The element is not readable text: its bytes are invalid in its",
+        "declared encoding, or it is marked \"bytes\". No dialect reads it."
+      ),
+      since = "0.2.0"
+    ),
     # --- classify, strongest first --------------------------------------------
     #
     # Ordered by descending normative force, which is both the order a consumer
