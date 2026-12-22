@@ -221,8 +221,21 @@ NULL
 # Keep unreadable bytes out of both address engines, even when a dialect
 # would otherwise ignore them after whitespace or inside a zone.
 mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
+  # vec_cast(NULL, character()) leaves NULL, which validEnc() cannot read.
+  if (is.null(x)) {
+    return(character())
+  }
   x[unreadable] <- NA_character_
   x
+}
+
+# A classed character vector accepted by aton must also reach curl's
+# getaddrinfo fallback when another element is unreadable.
+core_input <- function(x, arg = "x") {
+  if (!is.character(x)) {
+    x <- vec_cast(x, character(), x_arg = arg)
+  }
+  mask_unreadable(x)
 }
 
 #' @rdname dialects
@@ -267,7 +280,7 @@ compose_dialects <- function(first, second) {
 #' @rdname dialects
 #' @export
 addr_getaddrinfo <- function(x) {
-  x <- mask_unreadable(vec_cast(x, character()))
+  x <- core_input(x)
   compose_gai(addr_pton(x), addr_aton(x), x)
 }
 

@@ -241,11 +241,20 @@ test_that("a change of locale keeps stored readings and guards reparsing", {
   with_ctype("C", expect_unreadable_rows(fresh, 2L))
 })
 
-test_that("primitive readers still accept classed character vectors", {
-  x <- c("127.0.0.1", unreadable_corpus()[[3L]])
-  for (dialect in raddr_primitives) {
+test_that("a classed character vector reaches the curl fallback", {
+  tail <- paste0("1.2.3.4 ", rawToChar(as.raw(255)))
+  Encoding(tail) <- "bytes"
+  x <- c("127.0.0.1", tail)
+  for (dialect in core_dialects) {
     read <- dialect_fn(dialect)
     expect_identical(read(noquote(x)), read(x), info = dialect)
+  }
+})
+
+test_that("NULL still gives an empty address vector", {
+  for (dialect in all_dialects) {
+    read <- dialect_fn(dialect)
+    expect_identical(read(NULL), read(character()), info = dialect)
   }
 })
 
