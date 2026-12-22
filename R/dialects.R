@@ -220,9 +220,8 @@ NULL
 
 # Keep unreadable bytes out of both address engines, even when a dialect
 # would otherwise ignore them after whitespace or inside a zone.
-dialect_input <- function(x, arg = "x") {
-  x <- vec_cast(x, character(), x_arg = arg)
-  x[unreadable_text(x)] <- NA_character_
+mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
+  x[unreadable] <- NA_character_
   x
 }
 
@@ -268,7 +267,7 @@ compose_dialects <- function(first, second) {
 #' @rdname dialects
 #' @export
 addr_getaddrinfo <- function(x) {
-  x <- dialect_input(x)
+  x <- mask_unreadable(vec_cast(x, character()))
   compose_gai(addr_pton(x), addr_aton(x), x)
 }
 
@@ -342,7 +341,8 @@ addr_curl <- function(x) {
 # the two agree today, because the measurement is per libc. `linux_rules` in
 # R/parse.R says what each one is.
 linux_address <- function(x, dialect) {
-  linux_reading(dialect_input(x), dialect)$address
+  x <- mask_unreadable(vec_cast(x, character(), x_arg = "x"))
+  linux_reading(x, dialect)$address
 }
 
 #' @rdname dialects

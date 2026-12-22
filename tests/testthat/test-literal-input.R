@@ -241,6 +241,14 @@ test_that("a change of locale keeps stored readings and guards reparsing", {
   with_ctype("C", expect_unreadable_rows(fresh, 2L))
 })
 
+test_that("primitive readers still accept classed character vectors", {
+  x <- c("127.0.0.1", unreadable_corpus()[[3L]])
+  for (dialect in raddr_primitives) {
+    read <- dialect_fn(dialect)
+    expect_identical(read(noquote(x)), read(x), info = dialect)
+  }
+})
+
 test_that("an empty zone clears only the Apple link-local index", {
   d <- read.csv(test_path("fixtures", "apple-empty-zone.csv"))
   p <- addr_parse(d$input)

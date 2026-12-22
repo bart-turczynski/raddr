@@ -175,8 +175,7 @@ addr_parse <- function(x) {
   # sees its bytes, and is then given its own outcome below. `x` itself is what
   # the record stores as `input`.
   unreadable <- unreadable_text(x)
-  text <- x
-  text[unreadable] <- NA_character_
+  text <- mask_unreadable(x, unreadable)
 
   readings <- lapply(raddr_primitives, function(dialect) {
     rules <- primitive_rules[[dialect]]
@@ -260,9 +259,7 @@ unreadable_rows <- function(x) {
 # The stored input with the unreadable rows as NA: what every accessor that
 # parses or scans `input` again reads instead of `input` itself.
 readable_input <- function(x, unreadable = unreadable_rows(x)) {
-  input <- field(x, "input")
-  input[unreadable] <- NA_character_
-  input
+  mask_unreadable(field(x, "input"), unreadable)
 }
 
 new_raddr_parse <- function(input, strict, whatwg, pton, aton,
@@ -525,7 +522,7 @@ linux_result <- function(x, dialect) {
   input <- readable_input(x, unreadable)
   # An unmarked string accepted in the C locale may now be invalid UTF-8.
   unreadable <- unreadable | unreadable_text(input)
-  input[unreadable] <- NA_character_
+  input <- mask_unreadable(input, unreadable)
   reading <- linux_reading(input, dialect, codes = TRUE)
   accepted <- !is.na(field(reading$address, "family"))
 
