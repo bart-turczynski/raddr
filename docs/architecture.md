@@ -1036,10 +1036,13 @@ outcome `rejected` with the one code `invalid_encoding`, and the row the status
 `malformed`. `input` keeps the bytes as given. Every accessor that reads `input`
 again — the Linux dialects and the `getaddrinfo` whitespace gate — finds those
 rows from the stored `strict` codes and reads `NA` there instead, so a row
-flagged at parse time is never re-tested or re-parsed, in any session. A row the
-parse did not flag is not covered: an unmarked high byte parsed in the C locale
-is ordinary text there, and a record carrying one into a UTF-8 session can make
-an accessor that reads `input` again fail on it. The equality and order proxies
+flagged at parse time is never re-tested or re-parsed, in any session.
+The single-dialect functions likewise return `NA` for unreadable text (#7).
+An unmarked high byte readable in the C locale can become invalid in a UTF-8
+session. The Linux dialects check again before parsing and reject such a row
+with `invalid_encoding`. The stored readings stand, and Apple's compositions
+still use them because the whitespace gate scans only for ASCII bytes before
+the first `%`. The equality and order proxies
 spell a flagged row's `input` as its encoding mark and its bytes in hex, because
 vctrs refuses to hash a string marked `"bytes"`; every other row's proxy is
 unchanged. A genuine `NA` keeps its `NA` outcomes. The

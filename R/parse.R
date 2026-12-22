@@ -114,6 +114,19 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' [addr_codes()]. They play no part in the status or in printing. `pton` and
 #' `aton` here are Apple's.
 #'
+#' @section Equality and ordering:
+#'
+#' Records compare by input spelling. For example, `"::1"` and
+#' `"0:0:0:0:0:0:0:1"` are distinct even though they name the same address.
+#' To compare the addresses under one dialect, use [addr_reading()].
+#'
+#' [sort()] and [`order()`][base::order] use UTF-8 byte order. Next come
+#' inputs that cannot be converted to UTF-8, then those flagged
+#' `invalid_encoding` at parse time. Within each group, records compare by
+#' encoding mark and raw bytes. A missing input gives `NA` in comparisons.
+#' By default `sort()` keeps missing inputs last. Use `na.last = NA` to
+#' drop them.
+#'
 #' @section Printing:
 #'
 #' The print method is quiet when the dialects agree and loud when they do not:
@@ -175,8 +188,7 @@ addr_parse <- function(x) {
   # sees its bytes, and is then given its own outcome below. `x` itself is what
   # the record stores as `input`.
   unreadable <- unreadable_text(x)
-  text <- x
-  text[unreadable] <- NA_character_
+  text <- mask_unreadable(x, unreadable)
 
   readings <- lapply(raddr_primitives, function(dialect) {
     rules <- primitive_rules[[dialect]]
@@ -247,10 +259,8 @@ reject_unreadable <- function(outcome, unreadable) {
 
 # The rows `addr_parse()` refused as unreadable, recovered from the record's own
 # codes rather than by testing the stored bytes again, so a row flagged at parse
-# time is never parsed again by any session. A row the parse did NOT flag is not
-# covered: an unmarked high byte parsed in the C locale is ordinary text there,
-# and an accessor that reads it again in a UTF-8 session can fail on it. The
-# code always stands alone, so only rows with exactly one code need looking at.
+# time is never parsed again by any session. The code always stands alone,
+# so only rows with exactly one code need looking at.
 unreadable_rows <- function(x) {
   strict <- field(x, "codes")$strict
   out <- logical(length(strict))
@@ -261,10 +271,8 @@ unreadable_rows <- function(x) {
 
 # The stored input with the unreadable rows as NA: what every accessor that
 # parses or scans `input` again reads instead of `input` itself.
-readable_input <- function(x) {
-  input <- field(x, "input")
-  input[unreadable_rows(x)] <- NA_character_
-  input
+readable_input <- function(x, unreadable = unreadable_rows(x)) {
+  mask_unreadable(field(x, "input"), unreadable)
 }
 
 new_raddr_parse <- function(input, strict, whatwg, pton, aton,
@@ -446,9 +454,11 @@ check_dialect <- function(dialect) {
 # getaddrinfo() rejects an input whose *address* carries whitespace before
 # either primitive sees it (section 3.2). The gate is the one part of the
 # composition that is not resolvable from the two readings alone, so it is
-# re-derived here from the stored input.
+# re-derived here from the stored input. Only ASCII whitespace before the
+# first percent sign matters. Scan bytes so a change of locale cannot break
+# the gate or let a stored aton acceptance through it.
 gai_whitespace <- function(input) {
-  grepl("[ \t\r\n\v\f]", sub("%.*$", "", input)) & !is.na(input)
+  grepl("^[^%]*[ \t\r\n\v\f]", input, useBytes = TRUE) & !is.na(input)
 }
 
 # `a` is one of the record's OWN stored fields at every call site below, so this
@@ -469,11 +479,7 @@ blank_address <- function(a, at) {
 }
 
 composed_reading <- function(x, dialect) {
-  gated <- gai_whitespace(readable_input(x))
-  gai <- gai_extract_scope(compose_dialects(
-    blank_address(field(x, "pton"), gated),
-    blank_address(field(x, "aton"), gated)
-  ))
+  gai <- compose_gai(field(x, "pton"), field(x, "aton"), readable_input(x))
   if (dialect == "curl") {
     # curl falls back to the `getaddrinfo` entry point, not to bare `pton`
     # (section 3.2), so the scope lift rides along. `aton` runs first, so
@@ -526,7 +532,10 @@ linux_reading <- function(x, dialect, codes = FALSE) {
 # `addr_parse()` gave it under every stored dialect.
 linux_result <- function(x, dialect) {
   unreadable <- unreadable_rows(x)
-  input <- readable_input(x)
+  input <- readable_input(x, unreadable)
+  # An unmarked string accepted in the C locale may now be invalid UTF-8.
+  unreadable <- unreadable | unreadable_text(input)
+  input <- mask_unreadable(input, unreadable)
   reading <- linux_reading(input, dialect, codes = TRUE)
   accepted <- !is.na(field(reading$address, "family"))
 
@@ -554,6 +563,10 @@ linux_result <- function(x, dialect) {
 #' every dialect in [dialects], not only the four primitives the record stores:
 #' `getaddrinfo` and `curl` are resolved from those on request, and the glibc
 #' and musl readings from the stored input.
+#'
+#' Changing locale preserves the stored readings and their compositions.
+#' The Linux dialects parse the input again, so they also reject any text
+#' that has become unreadable in the new locale with `invalid_encoding`.
 #'
 #' `dialect` is a **view selector on output, not a leniency knob on input**. The
 #' parsing already happened, under every dialect, and choosing one here only
@@ -622,7 +635,7 @@ addr_reading <- function(x, dialect) {
     return(field(x, dialect))
   }
   if (dialect %in% raddr_linux_dialects) {
-    return(linux_reading(readable_input(x), dialect)$address)
+    return(linux_address(readable_input(x), dialect))
   }
   composed_reading(x, dialect)
 }
@@ -851,41 +864,50 @@ vec_ptype_full.raddr_parse <- function(x, ...) {
 
 # --- Equality and order -------------------------------------------------------
 #
-# The proxies are vctrs' own for the record, with one change: an unreadable
-# row's `input` is replaced by its encoding mark and its bytes in hex. vctrs
-# translates strings to UTF-8 to hash or order them, and refuses a string marked
-# "bytes", so without this `unique()`, `==` and `duplicated()` fail on any
-# record holding one. Two such rows are equal exactly when their bytes and marks
-# are, and every other row's proxy is what it would be without these methods.
+# A missing reading need not mean a missing input, and code lists have no
+# ordering. Use the same input key for equality, comparison and sorting.
 
 #' @export
 vec_proxy_equal.raddr_parse <- function(x, ...) {
-  vec_proxy_equal(spelled_fields(x))
+  parse_key(x)
 }
 
-#' @export
-vec_proxy_order.raddr_parse <- function(x, ...) {
-  vec_proxy_order(spelled_fields(x))
-}
-
-# Without its own method, the compare proxy would be built from the equal proxy
-# above and fail with a different message than it always has. A record has no
-# comparison: the `codes` columns are lists.
 #' @export
 vec_proxy_compare.raddr_parse <- function(x, ...) {
-  vec_proxy_compare(spelled_fields(x))
+  parse_key(x)
 }
 
-# The record's fields as a data frame, which is what vctrs proxies a record by,
-# with the unreadable inputs spelled out.
-spelled_fields <- function(x) {
-  data <- vec_data(x)
-  at <- which(unreadable_rows(x))
-  data$input[at] <- vapply(at, function(i) {
+# vec_order() delegates character columns to locale-dependent base ordering.
+# Rank first so it agrees with xtfrm() and vec_compare() in every locale.
+#' @export
+vec_proxy_order.raddr_parse <- function(x, ...) {
+  vctrs::vec_rank(parse_key(x), ties = "dense", incomplete = "na")
+}
+
+#' @export
+sort.raddr_parse <- function(x, decreasing = FALSE, na.last = TRUE, ...) {
+  sort.default(x, decreasing = decreasing, na.last = na.last, ...)
+}
+
+parse_key <- function(x) {
+  input <- field(x, "input")
+  flagged <- unreadable_rows(x)
+  spelling <- input
+  spelling[flagged] <- NA_character_
+  # enc2utf8() can turn an unmarked high byte in the C locale into literal
+  # text like "<ff>". Detect conversion failures before vctrs sees them.
+  spelling <- iconv(spelling, to = "UTF-8")
+  kind <- as.integer(is.na(spelling))
+  kind[flagged] <- 2L
+  kind[is.na(input)] <- NA_integer_
+
+  # The separate kind keeps ordinary text like "bytes:ff" distinct.
+  at <- which(kind > 0L)
+  spelling[at] <- vapply(at, function(i) {
     paste0(
-      Encoding(data$input[[i]]), ":",
-      paste(as.character(charToRaw(data$input[[i]])), collapse = "")
+      Encoding(input[[i]]), ":",
+      paste(as.character(charToRaw(input[[i]])), collapse = "")
     )
   }, character(1L))
-  data
+  new_data_frame(list(kind = kind, spelling = spelling))
 }

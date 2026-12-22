@@ -181,6 +181,8 @@
 #' @param x A character vector of address literals.
 #'
 #' @return A `raddr_address` vector, `NA` where the dialect rejects the input.
+#'   As in [addr_parse()], every dialect rejects strings marked `"bytes"` or
+#'   invalid in their declared encoding, leaving other elements unchanged.
 #'
 #' @examples
 #' # One string, one machine, three different hosts
@@ -215,6 +217,26 @@
 #'
 #' @name dialects
 NULL
+
+# Keep unreadable bytes out of both address engines, even when a dialect
+# would otherwise ignore them after whitespace or inside a zone.
+mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
+  # vec_cast(NULL, character()) leaves NULL, which validEnc() cannot read.
+  if (is.null(x)) {
+    return(character())
+  }
+  x[unreadable] <- NA_character_
+  x
+}
+
+# A classed character vector accepted by aton must also reach curl's
+# getaddrinfo fallback when another element is unreadable.
+core_input <- function(x, arg = "x") {
+  if (!is.character(x)) {
+    x <- vec_cast(x, character(), x_arg = arg)
+  }
+  mask_unreadable(x)
+}
 
 #' @rdname dialects
 #' @export
@@ -258,7 +280,11 @@ compose_dialects <- function(first, second) {
 #' @rdname dialects
 #' @export
 addr_getaddrinfo <- function(x) {
-  x <- vec_cast(x, character())
+  x <- core_input(x)
+  compose_gai(addr_pton(x), addr_aton(x), x)
+}
+
+compose_gai <- function(pton, aton, input) {
   # getaddrinfo() rejects an input containing whitespace before either
   # primitive sees it, which is where the composition stops being exactly
   # "pton then aton" [verified 2026-07-26].
@@ -266,8 +292,10 @@ addr_getaddrinfo <- function(x) {
   # The gate covers the address, not the zone ID: "fe80::1%lo0 " is accepted and
   # "fe80::1 %lo0" is not [verified 2026-07-26]. An IPv4 literal carries no "%",
   # so this is the same gate it always was for IPv4.
-  x[grepl("[ \t\r\n\v\f]", sub("%.*$", "", x))] <- NA_character_
-  gai_extract_scope(compose_dialects(addr_pton(x), addr_aton(x)))
+  gated <- gai_whitespace(input)
+  gai_extract_scope(compose_dialects(
+    blank_address(pton, gated), blank_address(aton, gated)
+  ))
 }
 
 # The second place the composition leaks, and it is IPv6-only.
@@ -326,7 +354,8 @@ addr_curl <- function(x) {
 # the two agree today, because the measurement is per libc. `linux_rules` in
 # R/parse.R says what each one is.
 linux_address <- function(x, dialect) {
-  linux_reading(vec_cast(x, character(), x_arg = "x"), dialect)$address
+  x <- mask_unreadable(vec_cast(x, character(), x_arg = "x"))
+  linux_reading(x, dialect)$address
 }
 
 #' @rdname dialects

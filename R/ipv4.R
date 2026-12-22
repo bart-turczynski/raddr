@@ -445,18 +445,15 @@ ipv4_address <- function(parsed) {
 # colon, so every other one is spared looking at the IPv6 rows at all. On a
 # vector of IPv6 literals that is most of the IPv4 engine's work removed.
 parse_dialect <- function(x, rules, rules6 = NULL, arg = "x") {
-  parse_dialect_full(x, rules, rules6, arg = arg, codes = FALSE)$address
+  x <- core_input(x, arg)
+  parse_dialect_full(x, rules, rules6, codes = FALSE)$address
 }
 
 # The same engine, returning the reason codes alongside. The single-dialect
 # parsers return a bare `raddr_address` (section 6.1) and have nowhere to put a
 # mask, so they ask for none and pay for nothing; `addr_parse()` and the
 # accessors that resolve a Linux dialect ask for both.
-parse_dialect_full <- function(x, rules, rules6 = NULL, arg = "x",
-                               codes = FALSE) {
-  if (!is.character(x)) {
-    x <- vec_cast(x, character(), x_arg = arg)
-  }
+parse_dialect_full <- function(x, rules, rules6 = NULL, codes = FALSE) {
   colon <- grepl(":", x, fixed = TRUE) & !is.na(x)
   parsed <- parse_ipv4_skipping(x, rules, skip = colon, codes = codes)
   out <- ipv4_address(parsed)

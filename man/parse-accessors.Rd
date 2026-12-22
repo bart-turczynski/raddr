@@ -47,6 +47,10 @@ every dialect in \link{dialects}, not only the four primitives the record stores
 and musl readings from the stored input.
 }
 \details{
+Changing locale preserves the stored readings and their compositions.
+The Linux dialects parse the input again, so they also reject any text
+that has become unreadable in the new locale with \code{invalid_encoding}.
+
 \code{dialect} is a \strong{view selector on output, not a leniency knob on input}. The
 parsing already happened, under every dialect, and choosing one here only
 chooses which of the finished readings to look at. That is why there is a
