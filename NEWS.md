@@ -1,5 +1,6 @@
 # raddr 0.1.2.9000
 
+* All single-dialect functions now return `NA` for invalid text and bytes-marked strings. Parse accessors handle text that becomes unreadable after a locale change (#7).
 * New `addr_curl_glibc()` and `addr_curl_musl()` model measured Linux curl builds. Parse accessors accept both dialect names (`RADD-urbcmpck`).
 * `addr_parse()` rejects invalid text and bytes-marked strings row by row, with code `invalid_encoding` in every dialect, and keeps the other rows' readings; `raddr_error_encoding` is gone (#4).
 * `addr_pton()` now clears the second hextet of `fe80::/10` literals with an empty zone, matching Apple (`RADD-zwfkastt`).

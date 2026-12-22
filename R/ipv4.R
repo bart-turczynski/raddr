@@ -445,7 +445,8 @@ ipv4_address <- function(parsed) {
 # colon, so every other one is spared looking at the IPv6 rows at all. On a
 # vector of IPv6 literals that is most of the IPv4 engine's work removed.
 parse_dialect <- function(x, rules, rules6 = NULL, arg = "x") {
-  parse_dialect_full(x, rules, rules6, arg = arg, codes = FALSE)$address
+  x <- dialect_input(x, arg)
+  parse_dialect_full(x, rules, rules6, codes = FALSE)$address
 }
 
 # The same engine, returning the reason codes alongside. The single-dialect

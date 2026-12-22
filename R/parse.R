@@ -247,10 +247,8 @@ reject_unreadable <- function(outcome, unreadable) {
 
 # The rows `addr_parse()` refused as unreadable, recovered from the record's own
 # codes rather than by testing the stored bytes again, so a row flagged at parse
-# time is never parsed again by any session. A row the parse did NOT flag is not
-# covered: an unmarked high byte parsed in the C locale is ordinary text there,
-# and an accessor that reads it again in a UTF-8 session can fail on it. The
-# code always stands alone, so only rows with exactly one code need looking at.
+# time is never parsed again by any session. The code always stands alone,
+# so only rows with exactly one code need looking at.
 unreadable_rows <- function(x) {
   strict <- field(x, "codes")$strict
   out <- logical(length(strict))
@@ -261,9 +259,9 @@ unreadable_rows <- function(x) {
 
 # The stored input with the unreadable rows as NA: what every accessor that
 # parses or scans `input` again reads instead of `input` itself.
-readable_input <- function(x) {
+readable_input <- function(x, unreadable = unreadable_rows(x)) {
   input <- field(x, "input")
-  input[unreadable_rows(x)] <- NA_character_
+  input[unreadable] <- NA_character_
   input
 }
 
@@ -446,9 +444,11 @@ check_dialect <- function(dialect) {
 # getaddrinfo() rejects an input whose *address* carries whitespace before
 # either primitive sees it (section 3.2). The gate is the one part of the
 # composition that is not resolvable from the two readings alone, so it is
-# re-derived here from the stored input.
+# re-derived here from the stored input. Only ASCII whitespace before the
+# first percent sign matters. Scan bytes so a change of locale cannot break
+# the gate or let a stored aton acceptance through it.
 gai_whitespace <- function(input) {
-  grepl("[ \t\r\n\v\f]", sub("%.*$", "", input)) & !is.na(input)
+  grepl("^[^%]*[ \t\r\n\v\f]", input, useBytes = TRUE) & !is.na(input)
 }
 
 # `a` is one of the record's OWN stored fields at every call site below, so this
@@ -469,11 +469,7 @@ blank_address <- function(a, at) {
 }
 
 composed_reading <- function(x, dialect) {
-  gated <- gai_whitespace(readable_input(x))
-  gai <- gai_extract_scope(compose_dialects(
-    blank_address(field(x, "pton"), gated),
-    blank_address(field(x, "aton"), gated)
-  ))
+  gai <- compose_gai(field(x, "pton"), field(x, "aton"), readable_input(x))
   if (dialect == "curl") {
     # curl falls back to the `getaddrinfo` entry point, not to bare `pton`
     # (section 3.2), so the scope lift rides along. `aton` runs first, so
@@ -526,7 +522,10 @@ linux_reading <- function(x, dialect, codes = FALSE) {
 # `addr_parse()` gave it under every stored dialect.
 linux_result <- function(x, dialect) {
   unreadable <- unreadable_rows(x)
-  input <- readable_input(x)
+  input <- readable_input(x, unreadable)
+  # An unmarked string accepted in the C locale may now be invalid UTF-8.
+  unreadable <- unreadable | unreadable_text(input)
+  input[unreadable] <- NA_character_
   reading <- linux_reading(input, dialect, codes = TRUE)
   accepted <- !is.na(field(reading$address, "family"))
 
@@ -554,6 +553,10 @@ linux_result <- function(x, dialect) {
 #' every dialect in [dialects], not only the four primitives the record stores:
 #' `getaddrinfo` and `curl` are resolved from those on request, and the glibc
 #' and musl readings from the stored input.
+#'
+#' Changing locale preserves the stored readings and their compositions.
+#' The Linux dialects parse the input again, so they also reject any text
+#' that has become unreadable in the new locale with `invalid_encoding`.
 #'
 #' `dialect` is a **view selector on output, not a leniency knob on input**. The
 #' parsing already happened, under every dialect, and choosing one here only
@@ -622,7 +625,7 @@ addr_reading <- function(x, dialect) {
     return(field(x, dialect))
   }
   if (dialect %in% raddr_linux_dialects) {
-    return(linux_reading(readable_input(x), dialect)$address)
+    return(linux_address(readable_input(x), dialect))
   }
   composed_reading(x, dialect)
 }

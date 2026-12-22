@@ -51,6 +51,8 @@ addr_curl_musl(x)
 }
 \value{
 A \code{raddr_address} vector, \code{NA} where the dialect rejects the input.
+As in \code{\link[=addr_parse]{addr_parse()}}, every dialect rejects strings marked \code{"bytes"} or
+invalid in their declared encoding, leaving other elements unchanged.
 }
 \description{
 Fourteen functions, one per dialect. They exist because standards and

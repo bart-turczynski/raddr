@@ -62,6 +62,16 @@ expect_unreadable_rows <- function(p, at) {
   )
 }
 
+expect_shortcuts <- function(x, p, bad) {
+  for (dialect in all_dialects) {
+    read <- dialect_fn(dialect)
+    expect_silent(a <- read(x))
+    expect_true(all(is.na(a[bad])), info = dialect)
+    expect_identical(a[-bad], read(x[-bad]), info = dialect)
+    expect_identical(a, addr_reading(p, dialect), info = dialect)
+  }
+}
+
 expect_mixed_parse <- function() {
   bad <- unreadable_corpus()
   good <- c("127.0.0.1", NA_character_, "::1", "0177.0.0.1", "1.2.3.4 junk")
@@ -90,6 +100,7 @@ expect_mixed_parse <- function() {
   }
 
   expect_unreadable_rows(p, at_bad)
+  expect_shortcuts(x, p, at_bad)
 
   # The input is kept as given, bytes and marks included.
   expect_identical(addr_input(p), x)
@@ -123,6 +134,7 @@ expect_all_unreadable <- function() {
   expect_silent(p <- addr_parse(bad))
   expect_identical(vctrs::vec_size(p), 3L)
   expect_unreadable_rows(p, 1:3)
+  expect_shortcuts(bad, p, 1:3)
   out <- capture.output(print(p))
   expect_ascii(out)
   expect_true(any(grepl("Status: malformed 3", out, fixed = TRUE)))
@@ -186,6 +198,7 @@ test_that("an unmarked high byte is unreadable only in a UTF-8 locale", {
   with_ctype(utf8_locales, {
     p <- addr_parse(x)
     expect_unreadable_rows(p, 2L)
+    expect_shortcuts(x, p, 2L)
     expect_identical(vctrs::vec_slice(p, 1L), addr_parse(x[[1L]]))
   })
   with_ctype("C", {
@@ -197,6 +210,35 @@ test_that("an unmarked high byte is unreadable only in a UTF-8 locale", {
     expect_true(any(grepl("[2] \"1.2.3.4 \\", out, fixed = TRUE)))
     expect_ascii(out)
   })
+})
+
+test_that("a change of locale keeps stored readings and guards reparsing", {
+  x <- c("::1", paste0("1.2.3.4 ", rawToChar(as.raw(255))), NA, "127.1")
+  p <- with_ctype("C", {
+    parsed <- addr_parse(x)
+    for (dialect in all_dialects) {
+      expect_identical(addr_reading(parsed, dialect), dialect_fn(dialect)(x))
+    }
+    parsed
+  })
+  with_ctype(utf8_locales, {
+    # Apple composes the stored answers. The space still gates getaddrinfo,
+    # while curl keeps the address aton read before it.
+    expect_true(is.na(addr_reading(p, "getaddrinfo")[2L]))
+    expect_true("whitespace" %in% addr_codes(p, "getaddrinfo")[[2L]])
+    expect_identical(format(addr_reading(p, "curl")[2L]), "1.2.3.4")
+    expect_identical(as.character(addr_outcome(p, "curl")[2L]), "ok")
+    expect_identical(addr_codes(p, "curl")[[2L]], character())
+    expect_identical(as.character(addr_status(p)[2L]), "divergent")
+    fresh <- addr_parse(x)
+    for (dialect in linux_dialects) {
+      expect_identical(addr_reading(p, dialect), dialect_fn(dialect)(x))
+      expect_identical(addr_outcome(p, dialect), addr_outcome(fresh, dialect))
+      expect_identical(addr_codes(p, dialect), addr_codes(fresh, dialect))
+    }
+    expect_identical(addr_input(p), x)
+  })
+  with_ctype("C", expect_unreadable_rows(fresh, 2L))
 })
 
 test_that("an empty zone clears only the Apple link-local index", {
