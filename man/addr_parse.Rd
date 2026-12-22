@@ -68,6 +68,21 @@ out when you ask for them with \code{\link[=addr_reading]{addr_reading()}}, \cod
 \code{aton} here are Apple's.
 }
 
+\section{Equality and ordering}{
+
+
+Records compare by input spelling. For example, \code{"::1"} and
+\code{"0:0:0:0:0:0:0:1"} are distinct even though they name the same address.
+To compare the addresses under one dialect, use \code{\link[=addr_reading]{addr_reading()}}.
+
+\code{\link[=sort]{sort()}} and \code{\link[base:order]{order()}} use UTF-8 byte order. Next come
+inputs that cannot be converted to UTF-8, then those flagged
+\code{invalid_encoding} at parse time. Within each group, records compare by
+encoding mark and raw bytes. A missing input gives \code{NA} in comparisons.
+By default \code{sort()} keeps missing inputs last. Use \code{na.last = NA} to
+drop them.
+}
+
 \section{Printing}{
 
 

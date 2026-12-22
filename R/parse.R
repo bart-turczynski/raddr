@@ -114,6 +114,19 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' [addr_codes()]. They play no part in the status or in printing. `pton` and
 #' `aton` here are Apple's.
 #'
+#' @section Equality and ordering:
+#'
+#' Records compare by input spelling. For example, `"::1"` and
+#' `"0:0:0:0:0:0:0:1"` are distinct even though they name the same address.
+#' To compare the addresses under one dialect, use [addr_reading()].
+#'
+#' [sort()] and [`order()`][base::order] use UTF-8 byte order. Next come
+#' inputs that cannot be converted to UTF-8, then those flagged
+#' `invalid_encoding` at parse time. Within each group, records compare by
+#' encoding mark and raw bytes. A missing input gives `NA` in comparisons.
+#' By default `sort()` keeps missing inputs last. Use `na.last = NA` to
+#' drop them.
+#'
 #' @section Printing:
 #'
 #' The print method is quiet when the dialects agree and loud when they do not:
@@ -851,41 +864,50 @@ vec_ptype_full.raddr_parse <- function(x, ...) {
 
 # --- Equality and order -------------------------------------------------------
 #
-# The proxies are vctrs' own for the record, with one change: an unreadable
-# row's `input` is replaced by its encoding mark and its bytes in hex. vctrs
-# translates strings to UTF-8 to hash or order them, and refuses a string marked
-# "bytes", so without this `unique()`, `==` and `duplicated()` fail on any
-# record holding one. Two such rows are equal exactly when their bytes and marks
-# are, and every other row's proxy is what it would be without these methods.
+# A missing reading need not mean a missing input, and code lists have no
+# ordering. Use the same input key for equality, comparison and sorting.
 
 #' @export
 vec_proxy_equal.raddr_parse <- function(x, ...) {
-  vec_proxy_equal(spelled_fields(x))
+  parse_key(x)
 }
 
-#' @export
-vec_proxy_order.raddr_parse <- function(x, ...) {
-  vec_proxy_order(spelled_fields(x))
-}
-
-# Without its own method, the compare proxy would be built from the equal proxy
-# above and fail with a different message than it always has. A record has no
-# comparison: the `codes` columns are lists.
 #' @export
 vec_proxy_compare.raddr_parse <- function(x, ...) {
-  vec_proxy_compare(spelled_fields(x))
+  parse_key(x)
 }
 
-# The record's fields as a data frame, which is what vctrs proxies a record by,
-# with the unreadable inputs spelled out.
-spelled_fields <- function(x) {
-  data <- vec_data(x)
-  at <- which(unreadable_rows(x))
-  data$input[at] <- vapply(at, function(i) {
+# vec_order() delegates character columns to locale-dependent base ordering.
+# Rank first so it agrees with xtfrm() and vec_compare() in every locale.
+#' @export
+vec_proxy_order.raddr_parse <- function(x, ...) {
+  vctrs::vec_rank(parse_key(x), ties = "dense", incomplete = "na")
+}
+
+#' @export
+sort.raddr_parse <- function(x, decreasing = FALSE, na.last = TRUE, ...) {
+  sort.default(x, decreasing = decreasing, na.last = na.last, ...)
+}
+
+parse_key <- function(x) {
+  input <- field(x, "input")
+  flagged <- unreadable_rows(x)
+  spelling <- input
+  spelling[flagged] <- NA_character_
+  # enc2utf8() can turn an unmarked high byte in the C locale into literal
+  # text like "<ff>". Detect conversion failures before vctrs sees them.
+  spelling <- iconv(spelling, to = "UTF-8")
+  kind <- as.integer(is.na(spelling))
+  kind[flagged] <- 2L
+  kind[is.na(input)] <- NA_integer_
+
+  # The separate kind keeps ordinary text like "bytes:ff" distinct.
+  at <- which(kind > 0L)
+  spelling[at] <- vapply(at, function(i) {
     paste0(
-      Encoding(data$input[[i]]), ":",
-      paste(as.character(charToRaw(data$input[[i]])), collapse = "")
+      Encoding(input[[i]]), ":",
+      paste(as.character(charToRaw(input[[i]])), collapse = "")
     )
   }, character(1L))
-  data
+  new_data_frame(list(kind = kind, spelling = spelling))
 }

@@ -185,12 +185,24 @@ test_that("unique(), duplicated() and == take a record with bytes in it", {
   ))
   expect_identical(vctrs::vec_match(vctrs::vec_slice(p, 5L), p), 1L)
 
-  # A record with no unreadable row has the proxy it always had.
-  clean <- addr_parse(c("::1", "0177.0.0.1", NA))
+  # A readable row compares the same in a clean record and a mixed one.
   expect_identical(
-    vctrs::vec_proxy_equal(clean),
-    vctrs::vec_proxy_equal(vctrs::vec_data(clean))
+    p == addr_parse("::1"), c(FALSE, FALSE, TRUE, NA, FALSE, TRUE)
   )
+})
+
+test_that("a high byte and its printable escape stay distinct", {
+  x <- c(rawToChar(as.raw(255)), "<ff>")
+  p <- with_ctype("C", addr_parse(x))
+  with_ctype("C", {
+    expect_false(p[1] == p[2])
+    expect_identical(unique(p), p)
+  })
+  with_ctype(utf8_locales, {
+    flagged <- addr_parse(x[1])
+    expect_false(p[1] == flagged)
+    expect_identical(order(vctrs::vec_c(p, flagged)), c(2L, 1L, 3L))
+  })
 })
 
 test_that("an unmarked high byte is unreadable only in a UTF-8 locale", {
