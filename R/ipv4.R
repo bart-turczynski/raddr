@@ -49,7 +49,7 @@ ends_in_a_number <- function(x) {
   # newline where TRE's anchors at the end of the string, and the end of the
   # string is what these grammars mean. That divergence is what produced the
   # wrong-address defect fixed in the hextet validator; see the note in
-  # `parse_ipv6_addr()`.
+  # `read_ipv6_hextets()`.
   #
   # `(?s)` rather than a bare `.`, because PCRE's `.` excludes newline and TRE's
   # does not. Without it a greedy run to the last separator stops at the first
