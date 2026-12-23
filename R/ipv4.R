@@ -181,33 +181,10 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
   list(value = value, status = status, empty = width == 0L)
 }
 
-#' Parse a dotted IPv4 address
-#'
-#' The shared engine. Splits on `.`, parses each part, applies the per-part
-#' bounds, and accumulates. The accumulation uses arithmetic (`256^(4 - i)`),
-#' never `bitwShiftL()`, because R integers are signed 32-bit and shifting past
-#' 2^31 returns `NA` in silence (section 11).
-#'
-#' @param x A character vector.
-#' @param rules A list from `ipv4_rules()`.
-#' @param codes Whether to collect reason codes. Off by default: the
-#'   single-dialect parsers return a bare address and have nowhere to put them,
-#'   so they should not pay for them. [addr_parse()] turns them on.
-#'
-#' @return A list with `value` (double in `[0, 2^32)`, `NA` where the dialect
-#'   rejects), `ok` (logical) and, when `codes` is `TRUE`, `mask` (integer, the
-#'   packed reason codes -- see R/codes.R).
-#'
-#' @noRd
-parse_ipv4_addr <- function(x, rules, codes = FALSE) {
-  n <- length(x)
-  value <- rep(NA_real_, n)
-  ok <- rep(FALSE, n)
-  mask <- integer(n)
-  if (n == 0L) {
-    return(list(value = value, ok = ok, mask = mask))
-  }
-
+# The text-level rules, applied before anything is split: where the literal
+# ends, whether one trailing dot is dropped, and which rows that leaves with no
+# parts to read. `live` marks the rows still worth splitting.
+prepare_ipv4_input <- function(x, rules, codes) {
   input <- x
   live <- !is.na(input)
 
@@ -231,27 +208,17 @@ parse_ipv4_addr <- function(x, rules, codes = FALSE) {
   empty <- present & !nzchar(input)
   trailing <- present & !empty & endsWith(input, ".")
   live <- present & !empty & !trailing
+  mask <- integer(length(x))
   if (codes) {
     mask[empty] <- code_bit("empty_part")
     mask[trailing] <- code_bit("trailing_dot")
   }
-  if (!any(live)) {
-    return(list(value = value, ok = ok, mask = mask))
-  }
+  list(input = input, live = live, mask = mask)
+}
 
-  # Ragged split, flattened so the parts can be parsed in one pass.
-  pieces <- strsplit(input[live], ".", fixed = TRUE)
-  k <- lengths(pieces)
-  flat <- unlist(pieces, use.names = FALSE)
-  id <- rep.int(seq_along(k), k)
-  pos <- sequence(k)
-  last <- pos == k[id]
-
-  arity_ok <- k >= 1L & k <= 4L
-  if (!is.null(rules$parts)) {
-    arity_ok <- arity_ok & k == rules$parts
-  }
-
+# Judge every part of every row in one flat pass. `pos` is a part's position in
+# its row, `count` how many parts that row has, and `last` marks the final one.
+check_ipv4_parts <- function(flat, pos, count, last, rules, codes) {
   parsed <- parse_ipv4_number(flat, hex = rules$hex, octal = rules$octal)
   blank <- !nzchar(flat)
   nan <- parsed$status == "not_a_number"
@@ -271,23 +238,22 @@ parse_ipv4_addr <- function(x, rules, codes = FALSE) {
 
   # Every part but the last is one octet; the last fills whatever is left.
   # A row with more than four parts is already rejected on arity, and its parts
-  # past the fourth never reach the accumulation below, so pinning the lookup at
-  # four only keeps an NA out of `over` -- it changes no verdict.
+  # past the fourth never reach the group sum, so pinning the lookup at four
+  # only keeps an NA out of `over` -- it changes no verdict.
   bound <- rep(255, length(pos))
-  bound[last] <- ipv4_final_bounds[pmin(k[id][last], 4L)]
+  bound[last] <- ipv4_final_bounds[pmin(count[last], 4L)]
   over <- parsed$status == "overflow" | parsed$value > bound
   if (rules$wrap) {
     # inet_aton range-checks every arity but the whole-host number, which it
     # simply truncates to 32 bits.
-    over <- over & !(last & k[id] == 1L)
+    over <- over & !(last & count == 1L)
   }
-  bad <- blank | nan | zeroed | hexless | over
 
   # One code per part, first match wins, so a part that is not a number does not
   # also report the range its garbage value happened to land outside of. A row
   # still collects every code its parts raised, which is the honest answer when
   # two parts fail for two different reasons.
-  part_mask <- if (codes) {
+  mask <- if (codes) {
     first_code(
       list(
         empty_part = blank,
@@ -302,34 +268,92 @@ parse_ipv4_addr <- function(x, rules, codes = FALSE) {
 
   weight <- ipv4_weights[pos]
   weight[last] <- 1
-  contribution <- parsed$value * weight
+  list(
+    contribution = parsed$value * weight,
+    bad = blank | nan | zeroed | hexless | over,
+    mask = mask
+  )
+}
 
-  # Group-sum by scatter-add over the four possible part positions. A general
-  # grouped sum (rowsum(), tapply()) costs several times this, and the group
-  # sizes here are bounded by four.
-  total <- numeric(length(k))
-  spoiled <- logical(length(k))
-  row_mask <- integer(length(k))
+# Fold the parts back into their rows. Group-sum by scatter-add over the four
+# possible part positions. A general grouped sum (rowsum(), tapply()) costs
+# several times this, and the group sizes here are bounded by four.
+sum_ipv4_parts <- function(parts, id, pos, n, codes) {
+  total <- numeric(n)
+  spoiled <- logical(n)
+  mask <- integer(n)
   for (i in seq_len(4L)) {
     at <- which(pos == i)
     if (!length(at)) {
       next
     }
     group <- id[at]
-    total[group] <- total[group] + contribution[at]
-    spoiled[group] <- spoiled[group] | bad[at]
+    total[group] <- total[group] + parts$contribution[at]
+    spoiled[group] <- spoiled[group] | parts$bad[at]
     if (codes) {
       # `group` is unique within one position, so this is a scatter and not a
       # reduction -- bitwOr() is what makes it accumulate across the four.
-      row_mask[group] <- bitwOr(row_mask[group], part_mask[at])
+      mask[group] <- bitwOr(mask[group], parts$mask[at])
     }
   }
-  good <- arity_ok & !spoiled
+  list(total = total, spoiled = spoiled, mask = mask)
+}
+
+#' Parse a dotted IPv4 address
+#'
+#' The shared engine. Splits on `.`, parses each part, applies the per-part
+#' bounds, and accumulates. The accumulation uses arithmetic (`256^(4 - i)`),
+#' never `bitwShiftL()`, because R integers are signed 32-bit and shifting past
+#' 2^31 returns `NA` in silence (section 11).
+#'
+#' @param x A character vector.
+#' @param rules A list from `ipv4_rules()`.
+#' @param codes Whether to collect reason codes. Off by default: the
+#'   single-dialect parsers return a bare address and have nowhere to put them,
+#'   so they should not pay for them. [addr_parse()] turns them on.
+#'
+#' @return A list with `value` (double in `[0, 2^32)`, `NA` where the dialect
+#'   rejects), `ok` (logical) and, when `codes` is `TRUE`, `mask` (integer, the
+#'   packed reason codes -- see R/codes.R).
+#'
+#' @noRd
+parse_ipv4_addr <- function(x, rules, codes = FALSE) {
+  n <- length(x)
+  value <- rep(NA_real_, n)
+  ok <- rep(FALSE, n)
+  if (n == 0L) {
+    return(list(value = value, ok = ok, mask = integer(n)))
+  }
+
+  prepared <- prepare_ipv4_input(x, rules, codes)
+  live <- prepared$live
+  mask <- prepared$mask
+  if (!any(live)) {
+    return(list(value = value, ok = ok, mask = mask))
+  }
+
+  # Ragged split, flattened so the parts can be parsed in one pass.
+  pieces <- strsplit(prepared$input[live], ".", fixed = TRUE)
+  k <- lengths(pieces)
+  flat <- unlist(pieces, use.names = FALSE)
+  id <- rep.int(seq_along(k), k)
+  pos <- sequence(k)
+  last <- pos == k[id]
+
+  arity_ok <- k >= 1L & k <= 4L
+  if (!is.null(rules$parts)) {
+    arity_ok <- arity_ok & k == rules$parts
+  }
+
+  parts <- check_ipv4_parts(flat, pos, k[id], last, rules, codes)
+  rows <- sum_ipv4_parts(parts, id, pos, length(k), codes)
+  good <- arity_ok & !rows$spoiled
   good[is.na(good)] <- FALSE
 
   if (codes) {
-    # Parts past the fourth never reach the loop above, so their codes are lost
+    # Parts past the fourth never reach the group sum, so their codes are lost
     # -- which is the right answer, because the arity is the whole objection.
+    row_mask <- rows$mask
     row_mask[!arity_ok] <- bitwOr(
       row_mask[!arity_ok],
       code_bit("wrong_part_count")
@@ -337,7 +361,7 @@ parse_ipv4_addr <- function(x, rules, codes = FALSE) {
     mask[live] <- row_mask
   }
 
-  value[live][good] <- total[good] %% 4294967296
+  value[live][good] <- rows$total[good] %% 4294967296
   ok[live] <- good
   list(value = value, ok = ok, mask = mask)
 }

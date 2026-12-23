@@ -62,19 +62,19 @@ engine_rewrites <- list(
     tre = function(x) grepl("^0[0-9]+$", x),
     pcre = function(x) grepl("^0[0-9]+\\z", x, perl = TRUE)
   ),
-  "ipv4.R parse_ipv4_addr, leading-zero rejection" = list(
+  "ipv4.R check_ipv4_parts, leading-zero rejection" = list(
     tre = function(x) grepl("^0[0-9]", x),
     pcre = function(x) grepl("^0[0-9]", x, perl = TRUE)
   ),
-  "ipv6.R parse_ipv6_addr, take the dotted tail" = list(
+  "ipv6.R take_ipv6_tail, take the dotted tail" = list(
     tre = function(x) sub("^.*:", "", x),
     pcre = function(x) sub("(?s)^.*:", "", x, perl = TRUE)
   ),
-  "ipv6.R parse_ipv6_addr, edge colon" = list(
+  "ipv6.R expand_ipv6_groups, edge colon" = list(
     tre = function(x) grepl("(^:|:$)", x),
     pcre = function(x) grepl("(^:|:\\z)", x, perl = TRUE)
   ),
-  "ipv6.R parse_ipv6_addr, stray colon" = list(
+  "ipv6.R expand_ipv6_groups, stray colon" = list(
     tre = function(x) grepl("(^:|::|:$)", x),
     pcre = function(x) grepl("(^:|::|:\\z)", x, perl = TRUE)
   ),
@@ -172,7 +172,7 @@ test_that("no pattern running under PCRE is anchored with a dollar sign", {
 # history.
 test_that("the hextet grammar is an unanchored scan", {
   body_text <- deparse1(
-    body(asNamespace("raddr")$parse_ipv6_addr),
+    body(asNamespace("raddr")$read_ipv6_hextets),
     collapse = " ",
     width.cutoff = 60L
   )
