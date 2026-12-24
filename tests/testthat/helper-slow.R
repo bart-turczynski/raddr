@@ -54,10 +54,10 @@ slow_split <- function(s, sep) {
   c(pieces, current)
 }
 
-# The value of a digit run in one base, longhand, in the 64 bits libc has for it:
-# eight bytes, most significant first, multiplied and carried by hand. `value` is
-# the low four bytes, `high` says the upper four hold something, and `over` that
-# the run passed 2^32 at any point, whatever it wrapped to since.
+# The value of a digit run in one base, longhand, in the 64 bits libc has for
+# it: eight bytes, most significant first, multiplied and carried by hand.
+# `value` is the low four bytes, `high` says the upper four hold something, and
+# `over` that the run passed 2^32 at any point, whatever it wrapped to since.
 #
 # The shipped parser truncates a long run to the trailing digits the modulus
 # preserves, carries two words, and runs a separate fast path for plain
