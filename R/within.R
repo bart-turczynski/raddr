@@ -1,27 +1,14 @@
 # Containment: is this address inside that block? See docs/architecture.md
 # section 6.3.
 #
-# The matcher is the one in R/classify.R asked a smaller question.
-# `prefix_match()` has to answer *which* block -- longest-prefix-match over the
-# IANA registry -- and a denylist only asks "any at all".
-#
-# Both group the blocks by prefix length, because every block of the same length
-# reduces its addresses to the same key, the top `len` bits, and membership in
-# the group is one hash lookup. The number of passes stops being the number of
-# blocks and becomes the number of *distinct lengths*, which for IPv4 can never
-# exceed 32 however long the list is. Section 11.1.5 measures that against
-# `ipaddress`, which walks the list; 11.1.6 measures the registry side, where
-# the same regrouping replaced a walk of raddr's own.
-#
-# The one difference is which question the group answers: `keys_in_targets()`
-# here returns a logical, and `keys_match_targets()` there returns the row that
-# matched. Groups are visited in any order for containment and longest-first for
-# the registry, which is what makes the first hit the longest one.
+# `addr_within_any()` asks R/classify.R's matcher which block holds an address
+# and keeps only whether there is one, so there is a single search over blocks,
+# measured in sections 11.1.5 and 11.1.6. `addr_within()` compares each address
+# with its own block and searches nothing. That comparison is kept apart on
+# purpose: it is what the tests hold the matcher against.
 #
 # Same constraint as R/classify.R and for the same reason: no `bitwAnd`
-# anywhere. Section 5.1.1 makes a word a raw bit pattern in which `NA_integer_`
-# is 0x80000000, so bitwise operators read that word as missing and cannot spell
-# a /1 mask at all. Keys are integer division of unsigned doubles.
+# anywhere. See R/address.R.
 
 # The one reader of block text, for a caller's blocks and for raddr's own tables
 # alike (#17). It returns a prefix table as the matcher knows one: the space
@@ -166,11 +153,6 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
   )
 }
 
-# The words of a prefix table as unsigned doubles.
-table_words <- function(table) {
-  lapply(list(table$w1, table$w2, table$w3, table$w4), widen_word)
-}
-
 # The base address with everything below the prefix cleared, as unsigned
 # doubles. Division and multiplication, never bitwShiftL: see the header.
 #
@@ -188,56 +170,6 @@ mask_words <- function(words, len, space) {
     out[[k]] <- (words[[k]] %/% divisor) * divisor
   }
   out
-}
-
-# The blocks regrouped for matching: one entry per (space, prefix length), each
-# carrying the word/divisor plan those blocks share and the target keys of every
-# block that has that length.
-within_index <- function(parsed) {
-  key <- paste(parsed$space, parsed$prefix_len)
-  words <- table_words(parsed)
-  groups <- split(seq_along(key), key)
-
-  lapply(unname(groups), function(rows) {
-    space <- parsed$space[[rows[[1L]]]]
-    len <- parsed$prefix_len[[rows[[1L]]]]
-    plan <- prefix_word_plan(len, space)
-    targets <- lapply(plan, function(step) {
-      words[[step$word]][rows] %/% step$divisor
-    })
-    list(space = space, plan = plan, targets = targets, rows = rows)
-  })
-}
-
-# Whether each key row appears among the target rows. One column is the common
-# case and the fast one -- every IPv4 plan has exactly one word, whatever the
-# prefix length -- so it skips the data frame entirely.
-keys_in_targets <- function(keys, targets) {
-  if (!length(keys)) {
-    # A /0 covers its whole space and has no words to compare.
-    return(TRUE)
-  }
-  if (length(keys) == 1L) {
-    return(match(keys[[1L]], targets[[1L]], nomatch = 0L) > 0L)
-  }
-  names(keys) <- paste0("k", seq_along(keys))
-  names(targets) <- paste0("k", seq_along(targets))
-  vec_in(new_data_frame(keys), new_data_frame(targets))
-}
-
-# The address words as unsigned doubles, plus the space each address searches.
-within_addresses <- function(x) {
-  family <- field(x, "family")
-  known <- !is.na(family)
-  list(
-    n = length(family),
-    known = known,
-    # v6 and v6_4in6 both search the IPv6 half, exactly as in `prefix_match()`:
-    # `::ffff:127.0.0.1` is an IPv6 address in `::ffff:0:0/96`, and that its
-    # embedded address is loopback is a separate fact reported by `embeddings`.
-    is_v4 = known & family == "v4",
-    words = address_words(x)
-  )
 }
 
 #' Is an address inside a block?
@@ -303,30 +235,8 @@ within_addresses <- function(x) {
 addr_within_any <- function(x, blocks) {
   check_raddr_address(x)
   parsed <- parse_within_blocks(blocks)
-  addr <- within_addresses(x)
-
-  out <- rep(NA, addr$n)
-  if (addr$n == 0L || !length(parsed$prefix_len)) {
-    out[addr$known] <- FALSE
-    return(out)
-  }
-  out[addr$known] <- FALSE
-
-  in_space <- list(v4 = addr$is_v4, v6 = addr$known & !addr$is_v4)
-  for (group in within_index(parsed)) {
-    # Only addresses in the right space, and only those not already matched:
-    # "any" is done with an address the moment one block contains it.
-    sel <- in_space[[group$space]] & (is.na(out) | !out)
-    if (!any(sel)) {
-      next
-    }
-    hit <- keys_in_targets(
-      prefix_keys(addr$words, group$plan, sel),
-      group$targets
-    )
-    out[sel] <- out[sel] | hit
-  }
-
+  out <- !is.na(prefix_match_index(x, build_prefix_index(parsed)))
+  out[is.na(field(x, "family"))] <- NA
   out
 }
 
@@ -346,32 +256,29 @@ addr_within <- function(x, blocks) {
   xi <- recycled$x
   bi <- recycled$blocks
 
-  addr <- within_addresses(x)
+  family <- field(x, "family")[xi]
   out <- rep(NA, length(xi))
   if (!length(xi)) {
     return(out)
   }
-  out[addr$known[xi]] <- FALSE
-  addr_space <- ifelse(addr$is_v4, "v4", "v6")
+  out[!is.na(family)] <- FALSE
+  # An address of the other family is FALSE, not an error: see @section.
+  in_space <- family_masks(family)
+  words <- address_words(x)
   block_words <- table_words(parsed)
 
   # One pass per distinct block, which is one pass in total for the common call
   # of many addresses against a single block.
   for (row in unique(bi)) {
-    at <- bi == row
-    # An address of the other family is FALSE, not an error: see @section.
-    sel <- at & addr$known[xi] & addr_space[xi] == parsed$space[[row]]
-    if (!any(sel)) {
-      next
+    space <- parsed$space[[row]]
+    at <- which(bi == row & in_space[[space]])
+    inside <- rep(TRUE, length(at))
+    for (step in prefix_word_plan(parsed$prefix_len[[row]], space)) {
+      base <- block_words[[step$word]][[row]] %/% step$divisor
+      inside <- inside &
+        words[[step$word]][xi[at]] %/% step$divisor == base
     }
-    plan <- prefix_word_plan(parsed$prefix_len[[row]], parsed$space[[row]])
-    targets <- lapply(plan, function(step) {
-      block_words[[step$word]][[row]] %/% step$divisor
-    })
-    out[sel] <- keys_in_targets(
-      prefix_keys(addr$words, plan, xi[sel]),
-      targets
-    )
+    out[at] <- inside
   }
 
   out

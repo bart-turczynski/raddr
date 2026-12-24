@@ -23,7 +23,6 @@
 #' @importFrom vctrs vec_assign
 #' @importFrom vctrs vec_chop
 #' @importFrom vctrs vec_data
-#' @importFrom vctrs vec_in
 #' @importFrom vctrs vec_match
 #' @importFrom vctrs vec_recycle_common
 #' @importFrom vctrs vec_slice

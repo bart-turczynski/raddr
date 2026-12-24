@@ -58,16 +58,18 @@ prefix_word_plan <- function(len, space) {
 # distinct lengths rather than the number of blocks. The 276-row address-space
 # table has nine of them, because its 256 IPv4 rows are all /8. Section 11.1.6
 # measures this against the descending-length walk it replaced, a sorted masked
-# vector and a `triebeard` trie; R/within.R is the same regrouping answering the
-# containment question.
+# vector and a `triebeard` trie, and 11.1.5 measures a caller's list of blocks
+# against `ipaddress`, which walks it.
 #
 # Longest-first is what keeps it longest-prefix-match: an address matched by one
 # group is finished, because every group after it is shorter by construction.
 # `order(decreasing = TRUE)` is stable and `split()` keeps each group's rows in
 # ascending table order, so two blocks of the same length carrying the same key
 # resolve to the earlier row -- the tie-break the walk had, unchanged.
-build_prefix_index <- function(space, prefix_len, w1, w2, w3, w4) {
-  words <- lapply(list(w1, w2, w3, w4), widen_word)
+build_prefix_index <- function(table) {
+  space <- table$space
+  prefix_len <- table$prefix_len
+  words <- table_words(table)
   groups <- split(seq_along(prefix_len), paste(space, prefix_len))
 
   lens <- vapply(groups, function(rows) prefix_len[[rows[[1L]]]], integer(1L))
@@ -87,25 +89,25 @@ build_prefix_index <- function(space, prefix_len, w1, w2, w3, w4) {
   })
 }
 
-# The key columns for every address under one group's plan. `sel` restricts the
-# work to the addresses still in play. Shared with R/within.R, which reduces its
-# blocks to keys the same way.
-prefix_keys <- function(words, plan, sel) {
-  lapply(plan, function(step) words[[step$word]][sel] %/% step$divisor)
+# The words of a prefix table as unsigned doubles.
+table_words <- function(table) {
+  lapply(list(table$w1, table$w2, table$w3, table$w4), widen_word)
 }
 
-# Which target row each key row equals, or NA where none does. This is
-# `keys_in_targets()` in R/within.R asked for a position instead of a logical,
-# and the difference is the whole reason the regrouping answers
-# longest-prefix-match at all: containment only needs to know that a block
-# matched, the registry needs to know which one.
-keys_match_targets <- function(keys, targets) {
+# The key columns under one group's plan, for the addresses `at`.
+prefix_keys <- function(words, plan, at) {
+  lapply(plan, function(step) words[[step$word]][at] %/% step$divisor)
+}
+
+# Which target row each of the `n` key rows equals, or NA where none does. The
+# position and not just whether there is one, because the registry needs to know
+# which block matched.
+keys_match_targets <- function(keys, targets, n) {
   if (!length(keys)) {
     # A /0 covers its whole space and has no words to compare, so every address
-    # in the group's space matches its first row. Scalar, and recycled by the
-    # caller, exactly as `keys_in_targets()` returns a scalar `TRUE`. No
-    # vendored table holds a /0; a hand-authored overlay could.
-    return(1L)
+    # matches the group's first row. No shipped table holds one; a caller's
+    # block list may.
+    return(rep.int(1L, n))
   }
   if (length(keys) == 1L) {
     return(match(keys[[1L]], targets[[1L]]))
@@ -166,10 +168,7 @@ prefix_index <- function(which) {
   }
 
   table <- prefix_table(which)
-  index <- build_prefix_index(
-    table$space, table$prefix_len,
-    table$w1, table$w2, table$w3, table$w4
-  )
+  index <- build_prefix_index(table)
 
   prefix_index_cache[[which]] <- index
   index
@@ -198,8 +197,9 @@ prefix_match <- function(x, which) {
   prefix_match_index(x, prefix_index(which))
 }
 
-# The matcher itself, taking the index rather than the table's name, so that a
-# test can hand it a table the package does not ship.
+# The matcher itself, and the only search over blocks there is. It takes the
+# index rather than the table's name, so `addr_within_any()` can hand it the
+# caller's blocks.
 #' @noRd
 prefix_match_index <- function(x, index) {
   family <- field(x, "family")
@@ -212,30 +212,26 @@ prefix_match_index <- function(x, index) {
   # Missingness lives in `family` (section 5.1.1); a missing address matches
   # nothing rather than matching whatever its leftover words happen to say.
   # v6 and v6_4in6 both search the IPv6 half. See @details.
-  in_space <- family_masks(family)
-
+  #
+  # `pending` is the addresses of each space without a match yet. Groups are
+  # longest prefix first, so a matched address is done: see
+  # `build_prefix_index()`.
+  pending <- lapply(family_masks(family), which)
   words <- address_words(x)
 
-  # Groups are longest prefix first, so an address already carrying a row is
-  # done: see `build_prefix_index()`.
   for (group in index) {
-    sel <- in_space[[group$space]] & is.na(out)
-    if (!any(sel)) {
+    at <- pending[[group$space]]
+    if (!length(at)) {
       next
     }
-
     row <- keys_match_targets(
-      prefix_keys(words, group$plan, sel),
-      group$targets
+      prefix_keys(words, group$plan, at), group$targets, length(at)
     )
-    found <- !is.na(row)
-    if (!any(found)) {
-      next
+    found <- which(!is.na(row))
+    if (length(found)) {
+      out[at[found]] <- group$rows[row[found]]
+      pending[[group$space]] <- at[-found]
     }
-
-    hit <- sel
-    hit[sel] <- found
-    out[hit] <- group$rows[row[found]]
   }
 
   out

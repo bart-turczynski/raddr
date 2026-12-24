@@ -2038,6 +2038,11 @@ tests every address against every block and answers whether *any* contains it.
 The second is the denylist question and the one with the performance target
 (§11.1.5).
 
+There is one search over blocks, and it is `addr_classify()`'s: it finds which
+block holds an address, and `addr_within_any()` keeps whether there is one (#19).
+`addr_within()` keeps its own comparison and searches nothing, so the tests have
+something to hold the search against.
+
 **A block is the question being asked, so a bad block errors.** This is the one
 place raddr's decoders do not return `NA` for input they cannot read, and the
 reason is that the two failures are not alike. A malformed *address* is data,

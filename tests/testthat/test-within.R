@@ -114,6 +114,17 @@ test_that("a zero-length prefix covers its own space and no other", {
   )
 })
 
+test_that("a zero-length prefix is the matcher's last resort", {
+  blocks <- c("0.0.0.0/0", "10.0.0.0/8", "::/0", "2001:db8::/32", "::/0")
+  a <- addr_pton(c("10.1.2.3", "8.8.8.8", "2001:db8::1", "::ffff:8.8.8.8", NA))
+  index <- build_prefix_index(parse_within_blocks(blocks))
+  expect_identical(prefix_match_index(a, index), c(2L, 1L, 4L, 3L, NA))
+  expect_identical(addr_within_any(a, blocks), c(TRUE, TRUE, TRUE, TRUE, NA))
+  expect_identical(
+    addr_within(a, "::/0"), c(FALSE, FALSE, TRUE, TRUE, NA)
+  )
+})
+
 test_that("a host route matches exactly one address", {
   a <- addr_pton(c("192.0.2.0", "192.0.2.1", "192.0.2.2"))
   expect_identical(addr_within_any(a, "192.0.2.1/32"), c(FALSE, TRUE, FALSE))

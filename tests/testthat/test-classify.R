@@ -192,10 +192,7 @@ test_that("the grouped matcher keeps the walk's tie-break", {
   table <- prefix_table("transition")
   doubled <- lapply(table, function(col) col[c(seq_along(col), seq_along(col))])
 
-  index <- build_prefix_index(
-    doubled$space, doubled$prefix_len,
-    doubled$w1, doubled$w2, doubled$w3, doubled$w4
-  )
+  index <- build_prefix_index(doubled)
   n <- length(table$prefix_len)
   edges <- block_edges(table)
 
