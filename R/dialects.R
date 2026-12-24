@@ -178,7 +178,9 @@
 #' image, libc, curl version and resolver backend in
 #' `tests/testthat/fixtures/curl-provenance.dcf`.
 #'
-#' @param x A character vector of address literals.
+#' @param x A character vector of address literals. A class on it is ignored, a
+#'   factor is read by its labels, and `NULL` is an empty vector. Anything else,
+#'   a number or a list included, is an error of class `raddr_error_type`.
 #'
 #' @return A `raddr_address` vector, `NA` where the dialect rejects the input.
 #'   As in [addr_parse()], every dialect rejects strings marked `"bytes"` or
@@ -218,24 +220,80 @@
 #' @name dialects
 NULL
 
-# Keep unreadable bytes out of both address engines, even when a dialect
-# would otherwise ignore them after whitespace or inside a zone.
-mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
-  # vec_cast(NULL, character()) leaves NULL, which validEnc() cannot read.
+# The one entrance for text: every reader and `addr_parse()` starts here, so
+# they cannot disagree about what counts as text. `input` is the text as given,
+# `unreadable` marks the elements R cannot read as characters, and `text` is
+# what the grammars see.
+read_text <- function(x, arg = "x") {
+  input <- as_text(x, arg)
+  unreadable <- unreadable_text(input)
+  list(
+    input = input,
+    text = mask_unreadable(input, unreadable),
+    unreadable = unreadable
+  )
+}
+
+# Whatever R stores as character is text, whichever class it carries, and the
+# class goes. Attributes are read with attr() rather than names() or dim(),
+# which a class may define for itself. Everything else is vctrs' decision: a
+# factor and an untyped `NA` convert, and a number or a list does not.
+as_text <- function(x, arg = "x") {
   if (is.null(x)) {
     return(character())
   }
-  x[unreadable] <- NA_character_
-  x
+  if (is.character(x) && is.object(x) && length(attr(x, "dim")) < 2L) {
+    labels <- attr(x, "names", exact = TRUE)
+    attributes(x) <- NULL
+    names(x) <- labels
+  }
+  tryCatch(
+    vec_cast(x, character(), x_arg = arg),
+    vctrs_error = function(cnd) abort_not_text(cnd, x, arg)
+  )
 }
 
-# A classed character vector accepted by aton must also reach curl's
-# getaddrinfo fallback when another element is unreadable.
-core_input <- function(x, arg = "x") {
-  if (!is.character(x)) {
-    x <- vec_cast(x, character(), x_arg = arg)
+# vctrs' own condition, so whoever catches its classes still does, with
+# raddr's class and what to do instead.
+abort_not_text <- function(cnd, x, arg) {
+  cnd$message <- paste0(
+    conditionMessage(cnd), "\n",
+    rlang::format_error_bullets(c(i = not_text_hint(x, arg)))
+  )
+  class(cnd) <- c("raddr_error_type", class(cnd))
+  rlang::cnd_signal(cnd)
+}
+
+not_text_hint <- function(x, arg) {
+  if (is_raddr_address(x)) {
+    return(sprintf("`%s` is an address; `addr_format()` gives its text.", arg))
   }
-  mask_unreadable(x)
+  if (is_raddr_parse(x)) {
+    return(sprintf("`%s` is already read; `addr_input()` gives its text.", arg))
+  }
+  if (is.data.frame(x)) {
+    return("Pass one of its columns.")
+  }
+  if (length(attr(x, "dim")) > 1L) {
+    return("Pass a vector, without dimensions.")
+  }
+  if (is.numeric(x)) {
+    return("Use `integer_to_addr()` to read a number as an address.")
+  }
+  "Pass a character vector of address literals."
+}
+
+# Text R itself cannot read as characters: invalid in its declared encoding, or
+# marked "bytes". A genuine NA is not unreadable; it is missing.
+unreadable_text <- function(x) {
+  !is.na(x) & (!validEnc(x) | Encoding(x) == "bytes")
+}
+
+# Keep unreadable bytes out of both address engines, even when a dialect
+# would otherwise ignore them after whitespace or inside a zone.
+mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
+  x[unreadable] <- NA_character_
+  x
 }
 
 #' @rdname dialects
@@ -280,7 +338,7 @@ compose_dialects <- function(first, second) {
 #' @rdname dialects
 #' @export
 addr_getaddrinfo <- function(x) {
-  x <- core_input(x)
+  x <- read_text(x)$text
   compose_gai(addr_pton(x), addr_aton(x), x)
 }
 
@@ -347,6 +405,7 @@ addr_curl <- function(x) {
   # through here: whitespace before the "%" is whitespace in the address text,
   # which `pton` refuses anyway, so the gate never decides a curl reading. That
   # is pinned as unobservable in test-ipv6.R rather than argued away.
+  x <- read_text(x)$text
   compose_dialects(addr_aton(x), addr_getaddrinfo(x))
 }
 
@@ -354,8 +413,7 @@ addr_curl <- function(x) {
 # the two agree today, because the measurement is per libc. `linux_rules` in
 # R/parse.R says what each one is.
 linux_address <- function(x, dialect) {
-  x <- mask_unreadable(vec_cast(x, character(), x_arg = "x"))
-  linux_reading(x, dialect)$address
+  linux_reading(read_text(x)$text, dialect)$address
 }
 
 #' @rdname dialects

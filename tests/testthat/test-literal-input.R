@@ -253,6 +253,112 @@ test_that("a change of locale keeps stored readings and guards reparsing", {
   with_ctype("C", expect_unreadable_rows(fresh, 2L))
 })
 
+# --- One entrance (#11) -------------------------------------------------------
+#
+# What each kind of input is to all 14 readers and to `addr_parse()`: text to
+# read (`want` is that text), or an error whose message holds `hint`.
+
+entrance_text <- function() {
+  literal <- c(a = "::1", b = "0177.0.0.1", c = NA)
+  plain <- unname(literal)
+  classed <- function(class) structure(plain, class = class)
+  s4 <- asS4(classed("a_class"))
+  array1 <- array(plain, 3L)
+  list(
+    character = list(x = plain, want = plain),
+    names = list(x = literal, want = literal),
+    noquote = list(x = noquote(plain), want = plain),
+    AsIs = list(x = I(plain), want = plain),
+    fs_path = list(x = classed(c("fs_path", "character")), want = plain),
+    `unknown class` = list(x = classed("no_such_class"), want = plain),
+    `unknown class, names` = list(
+      x = structure(literal, class = "no_such_class"), want = literal
+    ),
+    `unknown class, other attributes` = list(
+      x = structure(plain, class = "no_such_class", unit = "host"), want = plain
+    ),
+    `S4 object` = list(x = s4, want = plain),
+    `one dimension` = list(x = array1, want = array1),
+    factor = list(x = factor(plain), want = plain),
+    `ordered factor` = list(x = factor(plain, ordered = TRUE), want = plain),
+    `NULL` = list(x = NULL, want = character()),
+    empty = list(x = character(), want = character()),
+    `empty classed` = list(x = noquote(character()), want = character()),
+    `NA` = list(x = NA, want = NA_character_),
+    `character NA` = list(x = NA_character_, want = NA_character_)
+  )
+}
+
+entrance_errors <- function() {
+  number <- "integer_to_addr()"
+  shape <- "without dimensions"
+  other <- "Pass a character vector"
+  list(
+    double = list(x = 2130706433, hint = number),
+    integer = list(x = 1L, hint = number),
+    `integer NA` = list(x = NA_integer_, hint = number),
+    `empty integer` = list(x = integer(), hint = number),
+    logical = list(x = TRUE, hint = other),
+    raw = list(x = as.raw(1L), hint = other),
+    list = list(x = list("::1"), hint = other),
+    `empty list` = list(x = list(), hint = other),
+    `data frame` = list(x = data.frame(x = "::1"), hint = "columns"),
+    matrix = list(x = matrix("::1"), hint = shape),
+    array = list(x = array("::1", c(1L, 1L, 1L)), hint = shape),
+    `classed matrix` = list(x = noquote(matrix("::1")), hint = shape),
+    `factor matrix` = list(
+      x = structure(factor("::1"), dim = c(1L, 1L)), hint = shape
+    ),
+    raddr_address = list(x = addr_strict("::1"), hint = "addr_format()"),
+    raddr_parse = list(x = addr_parse("::1"), hint = "addr_input()"),
+    Date = list(x = as.Date("2026-12-24"), hint = other),
+    `function` = list(x = mean, hint = other)
+  )
+}
+
+test_that("text is text to all 14 readers and addr_parse(), class or not", {
+  for (kind in names(entrance_text())) {
+    case <- entrance_text()[[kind]]
+    expect_silent(p <- addr_parse(case$x))
+    expect_identical(addr_input(p), case$want, info = kind)
+    expect_identical(p, addr_parse(case$want), info = kind)
+    for (dialect in all_dialects) {
+      read <- dialect_fn(dialect)
+      info <- paste(kind, dialect)
+      expect_silent(a <- read(case$x))
+      expect_identical(a, read(unname(as.vector(case$want))), info = info)
+      expect_identical(a, addr_reading(p, dialect), info = info)
+    }
+  }
+})
+
+test_that("anything else is the same error from all 15 functions", {
+  readers <- c(lapply(all_dialects, dialect_fn), addr_parse)
+  names(readers) <- c(all_dialects, "addr_parse")
+  for (kind in names(entrance_errors())) {
+    case <- entrance_errors()[[kind]]
+    caught <- lapply(readers, function(read) {
+      tryCatch(read(case$x), error = identity)
+    })
+    for (reader in names(caught)) {
+      info <- paste(kind, reader)
+      # The vctrs classes are the ones callers could already catch.
+      expect_s3_class(caught[[reader]], "raddr_error_type")
+      expect_s3_class(caught[[reader]], "vctrs_error")
+      expect_identical(
+        class(caught[[reader]]), class(caught[[1L]]), info = info
+      )
+      expect_identical(
+        conditionMessage(caught[[reader]]), conditionMessage(caught[[1L]]),
+        info = info
+      )
+    }
+    expect_match(conditionMessage(caught[[1L]]), case$hint, fixed = TRUE)
+  }
+  expect_error(addr_parse(1), class = "vctrs_error_cast")
+  expect_error(addr_parse(mean), class = "vctrs_error_scalar_type")
+})
+
 test_that("a classed character vector reaches the curl fallback", {
   tail <- paste0("1.2.3.4 ", rawToChar(as.raw(255)))
   Encoding(tail) <- "bytes"
@@ -260,13 +366,6 @@ test_that("a classed character vector reaches the curl fallback", {
   for (dialect in core_dialects) {
     read <- dialect_fn(dialect)
     expect_identical(read(noquote(x)), read(x), info = dialect)
-  }
-})
-
-test_that("NULL still gives an empty address vector", {
-  for (dialect in all_dialects) {
-    read <- dialect_fn(dialect)
-    expect_identical(read(NULL), read(character()), info = dialect)
   }
 })
 

@@ -47,7 +47,9 @@ addr_curl_glibc(x)
 addr_curl_musl(x)
 }
 \arguments{
-\item{x}{A character vector of address literals.}
+\item{x}{A character vector of address literals. A class on it is ignored, a
+factor is read by its labels, and \code{NULL} is an empty vector. Anything else,
+a number or a list included, is an error of class \code{raddr_error_type}.}
 }
 \value{
 A \code{raddr_address} vector, \code{NA} where the dialect rejects the input.

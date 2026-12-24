@@ -157,7 +157,9 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' `which(vapply(addr_codes(p, "strict"), function(c) "invalid_encoding" %in% c,
 #' logical(1)))`, and no longer needs to drop them and parse again.
 #'
-#' @param x A character vector of address literals.
+#' @param x A character vector of address literals. A class on it is ignored, a
+#'   factor is read by its labels, and `NULL` is an empty vector. Anything else,
+#'   a number or a list included, is an error of class `raddr_error_type`.
 #'
 #' @return A `raddr_parse` vector with one element per input, carrying `input`,
 #'   the four per-dialect readings, the per-dialect `outcome` and `codes`, and
@@ -181,14 +183,12 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #'
 #' @export
 addr_parse <- function(x) {
-  x <- vec_cast(x, character(), x_arg = "x")
-  n <- length(x)
-
   # Unreadable text goes to the engines as NA, so no grammar and no regex ever
-  # sees its bytes, and is then given its own outcome below. `x` itself is what
-  # the record stores as `input`.
-  unreadable <- unreadable_text(x)
-  text <- mask_unreadable(x, unreadable)
+  # sees its bytes, and is then given its own outcome below.
+  read <- read_text(x)
+  text <- read$text
+  unreadable <- read$unreadable
+  n <- length(text)
 
   readings <- lapply(raddr_primitives, function(dialect) {
     rules <- primitive_rules[[dialect]]
@@ -233,7 +233,7 @@ addr_parse <- function(x) {
   status[unreadable] <- "malformed"
 
   new_raddr_parse(
-    input = x,
+    input = read$input,
     strict = readings$strict$address,
     whatwg = readings$whatwg$address,
     pton = readings$pton$address,
@@ -242,12 +242,6 @@ addr_parse <- function(x) {
     codes = new_data_frame(codes, n = n),
     status = status
   )
-}
-
-# Text R itself cannot read as characters: invalid in its declared encoding, or
-# marked "bytes". A genuine NA is not unreadable; it is missing.
-unreadable_text <- function(x) {
-  !is.na(x) & (!validEnc(x) | Encoding(x) == "bytes")
 }
 
 # The outcome every dialect gives an unreadable row: it refused the input, for
