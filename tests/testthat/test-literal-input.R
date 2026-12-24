@@ -278,6 +278,10 @@ entrance_text <- function() {
       x = structure(plain, class = "no_such_class", unit = "host"), want = plain
     ),
     `S4 object` = list(x = s4, want = plain),
+    # Not dimensions, though a partial match on "dim" would find it.
+    `a "dims" attribute` = list(
+      x = structure(plain, class = "no_such_class", dims = 1:2), want = plain
+    ),
     `one dimension` = list(x = array1, want = array1),
     factor = list(x = factor(plain), want = plain),
     `ordered factor` = list(x = factor(plain, ordered = TRUE), want = plain),
@@ -303,7 +307,17 @@ entrance_errors <- function() {
     list = list(x = list("::1"), hint = other),
     `empty list` = list(x = list(), hint = other),
     `data frame` = list(x = data.frame(x = "::1"), hint = "columns"),
+    # A bignum integer, which is stored as character. Built by hand, because
+    # bignum is optional.
+    bignum = list(
+      x = structure(
+        "4294967297",
+        class = c("bignum_biginteger", "bignum_vctr", "vctrs_vctr")
+      ),
+      hint = number
+    ),
     matrix = list(x = matrix("::1"), hint = shape),
+    `IPv4 matrix` = list(x = matrix(c("1.2.3.4", "::1"), 1L), hint = shape),
     array = list(x = array("::1", c(1L, 1L, 1L)), hint = shape),
     `classed matrix` = list(x = noquote(matrix("::1")), hint = shape),
     `factor matrix` = list(
@@ -345,6 +359,10 @@ test_that("anything else is the same error from all 15 functions", {
       # The vctrs classes are the ones callers could already catch.
       expect_s3_class(caught[[reader]], "raddr_error_type")
       expect_s3_class(caught[[reader]], "vctrs_error")
+      # The error names the function that was called, not an internal one.
+      expect_identical(
+        conditionCall(caught[[reader]])[[1L]], quote(read), info = info
+      )
       expect_identical(
         class(caught[[reader]]), class(caught[[1L]]), info = info
       )

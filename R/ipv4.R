@@ -484,8 +484,10 @@ ipv4_address <- function(parsed) {
 # That whitespace quirk is also the *only* way an IPv4 rule set can accept a
 # colon, so every other one is spared looking at the IPv6 rows at all. On a
 # vector of IPv6 literals that is most of the IPv4 engine's work removed.
-parse_dialect <- function(x, rules, rules6 = NULL) {
-  parse_dialect_full(read_text(x)$text, rules, rules6, codes = FALSE)$address
+parse_dialect <- function(x, rules, rules6 = NULL,
+                          call = rlang::caller_env()) {
+  text <- read_text(x, call = call)$text
+  parse_dialect_full(text, rules, rules6, codes = FALSE)$address
 }
 
 # The same engine, returning the reason codes alongside. The single-dialect

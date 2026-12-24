@@ -3,6 +3,7 @@
 * `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now reject a long number with an invalid digit anywhere; `example` plus 34 zeros was read as `0.0.0.0` (#10).
 * `addr_parse()` and the Linux readers now accept any classed character vector, as the other readers did, and drop the class; `addr_parse(NULL)` is an empty record (#11).
 * Input that is not text is now also a `raddr_error_type` error, and the message says what to do instead (#11).
+* `addr_strict()`, `addr_whatwg()`, `addr_pton()`, `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now reject a character matrix, as the other readers did (#11).
 * All single-dialect functions now return `NA` for invalid text and bytes-marked strings. Parse accessors handle text that becomes unreadable after a locale change (#7).
 * New `addr_curl_glibc()` and `addr_curl_musl()` model measured Linux curl builds. Parse accessors accept both dialect names (`RADD-urbcmpck`).
 * `addr_parse()` records now compare by input spelling. `sort()` keeps every row by default, including missing inputs (#8).

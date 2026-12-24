@@ -223,9 +223,9 @@ NULL
 # The one entrance for text: every reader and `addr_parse()` starts here, so
 # they cannot disagree about what counts as text. `input` is the text as given,
 # `unreadable` marks the elements R cannot read as characters, and `text` is
-# what the grammars see.
-read_text <- function(x, arg = "x") {
-  input <- as_text(x, arg)
+# what the grammars see. An error names `call`, the function the caller used.
+read_text <- function(x, arg = "x", call = rlang::caller_env()) {
+  input <- as_text(x, arg, call)
   unreadable <- unreadable_text(input)
   list(
     input = input,
@@ -238,28 +238,40 @@ read_text <- function(x, arg = "x") {
 # class goes. Attributes are read with attr() rather than names() or dim(),
 # which a class may define for itself. Everything else is vctrs' decision: a
 # factor and an untyped `NA` convert, and a number or a list does not.
-as_text <- function(x, arg = "x") {
+as_text <- function(x, arg, call) {
   if (is.null(x)) {
     return(character())
   }
-  if (is.character(x) && is.object(x) && length(attr(x, "dim")) < 2L) {
+  if (is.character(x) && is.object(x) && !has_shape(x) && !is_bignum(x)) {
     labels <- attr(x, "names", exact = TRUE)
     attributes(x) <- NULL
     names(x) <- labels
   }
   tryCatch(
     vec_cast(x, character(), x_arg = arg),
-    vctrs_error = function(cnd) abort_not_text(cnd, x, arg)
+    vctrs_error = function(cnd) abort_not_text(cnd, x, arg, call)
   )
+}
+
+has_shape <- function(x) {
+  length(attr(x, "dim", exact = TRUE)) > 1L
+}
+
+# bignum keeps its digits as character, and they are still a number: read as
+# text, 2^32 + 1 would be the 0.0.0.1 that `inet_aton` makes of it.
+is_bignum <- function(x) {
+  inherits(x, "bignum_vctr")
 }
 
 # vctrs' own condition, so whoever catches its classes still does, with
 # raddr's class and what to do instead.
-abort_not_text <- function(cnd, x, arg) {
+abort_not_text <- function(cnd, x, arg, call) {
   cnd$message <- paste0(
     conditionMessage(cnd), "\n",
     rlang::format_error_bullets(c(i = not_text_hint(x, arg)))
   )
+  # Set here and not in vec_cast(), because a class's own cast can drop it.
+  cnd$call <- rlang::error_call(call)
   class(cnd) <- c("raddr_error_type", class(cnd))
   rlang::cnd_signal(cnd)
 }
@@ -274,10 +286,10 @@ not_text_hint <- function(x, arg) {
   if (is.data.frame(x)) {
     return("Pass one of its columns.")
   }
-  if (length(attr(x, "dim")) > 1L) {
+  if (has_shape(x)) {
     return("Pass a vector, without dimensions.")
   }
-  if (is.numeric(x)) {
+  if (is.numeric(x) || is_bignum(x)) {
     return("Use `integer_to_addr()` to read a number as an address.")
   }
   "Pass a character vector of address literals."
@@ -412,8 +424,8 @@ addr_curl <- function(x) {
 # The Linux readings (RADD-lbuwbbqs). Each libc has its own functions even where
 # the two agree today, because the measurement is per libc. `linux_rules` in
 # R/parse.R says what each one is.
-linux_address <- function(x, dialect) {
-  linux_reading(read_text(x)$text, dialect)$address
+linux_address <- function(x, dialect, call = rlang::caller_env()) {
+  linux_reading(read_text(x, call = call)$text, dialect)$address
 }
 
 #' @rdname dialects
