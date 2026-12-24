@@ -11,7 +11,7 @@
 # same SHA, in one merge request: .fleet-ci/VERSION must equal `ref:`.
 include:
   - project: bart-turczynski/fleet-ci
-    ref: ae2c64009b46a968e2d4d8ed02cc4d36f87f9480
+    ref: 3eb3ef76b8a30ed816ad7154180437a6f43fc1c8
     file: templates/r-package.yml
 
 variables:
@@ -121,8 +121,7 @@ x-floor:
 #   run in the v* tag pipeline, where an edit at IANA would block `pages` for a
 #   version CRAN has already accepted.
 # - The report stage with no needs: it starts at once and, when red, holds
-#   nothing back. In the check stage a red run would skip coverage and both
-#   audits, which wait for that stage.
+#   nothing back. coverage and both audits need no other job either.
 # - No dependency install: the image's tooling library has what load_all()
 #   needs, rlang and vctrs among them.
 x-registry:
