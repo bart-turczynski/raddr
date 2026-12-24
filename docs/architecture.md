@@ -1201,10 +1201,11 @@ Three codes were registered ahead of the rule that emits them — the two
 MUST-drop rules and Teredo's conditional MUST each need the embedded IPv4
 extracted and classified. They were registered early because adding a code is an
 API addition, so landing the extractor must not also be a re-versioning, and it
-was not: **all eight are emitted as of Epic J [implemented 2026-07-27]**, and
+was not: **all eight of that time are emitted as of Epic J [implemented
+2026-07-27]**, `nat64_u_byte_nonzero` has since made nine, and
 `test-codes.R` names one input per code rather than carrying a pending list.
 
-Five rules need nothing but the address, and three of those are decided by
+Six rules need nothing but the address, and three of those are decided by
 prefix alone — one longest-prefix-match pass over a five-row table in
 `R/codes.R` answers all three. `fe80::/64` is in that table carrying **no code**:
 it exists only to shadow `fe80::/10`, so that longest-prefix-match lands on the

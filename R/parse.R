@@ -19,7 +19,7 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #' Read an address literal under every dialect at once
 #'
 #' `addr_parse()` is raddr's primary answer. It reads each literal under all
-#' four dialect primitives and reports every reading, the outcome of each, and
+#' four dialect primitives (`strict`, `whatwg`, `pton` and `aton`) and reports every reading, the outcome of each, and
 #' the reason codes behind each rejection -- rather than picking one reading and
 #' discarding the rest. One code, `zone_fold_host_dependent`, marks an accepted
 #' reading instead; see [addr_codes()].
@@ -41,7 +41,9 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #'   \item{`ok`}{Every primitive with a say accepts, and they yield the same
 #'     address.}
 #'   \item{`divergent`}{They are not unanimous: the input is an address to some
-#'     systems only. `"4294967296"` is `divergent`.}
+#'     systems only, and those may read different addresses in it.
+#'     `"4294967296"` is `divergent`, and so is `"0177.0.0.1"`, which is
+#'     `127.0.0.1` to `whatwg` and `177.0.0.1` to `pton`.}
 #'   \item{`not_an_address`}{No primitive treats the input as an attempt at an
 #'     address. `"example.com"` is `not_an_address`.}
 #'   \item{`malformed`}{At least one primitive treats it as an attempt, and none
@@ -73,9 +75,12 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #'
 #' A dialect that accepts a text overrides the rule. The last piece of
 #' `"1.2.3.4 junk"` is not a number, but `aton` reads `1.2.3.4` in it. The text
-#' is then an address to somebody, and the dialects that refuse it are
-#' `"rejected"`. The `getaddrinfo` and `curl` dialects also reject any text with
-#' whitespace outside a zone ID, whether or not it looks like an address.
+#' is then an address to somebody, so `strict`, `whatwg` and `pton` are
+#' `"rejected"` there and not `"not_an_address"`.
+#'
+#' The `getaddrinfo` and `curl` dialects also reject any text with whitespace
+#' outside a zone ID, whether or not it looks like an address, and Apple's
+#' `curl` rejects whitespace inside one too.
 #'
 #' Three things follow for the status:
 #'

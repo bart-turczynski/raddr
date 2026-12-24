@@ -18,7 +18,7 @@ the derived \code{status}.
 }
 \description{
 \code{addr_parse()} is raddr's primary answer. It reads each literal under all
-four dialect primitives and reports every reading, the outcome of each, and
+four dialect primitives (\code{strict}, \code{whatwg}, \code{pton} and \code{aton}) and reports every reading, the outcome of each, and
 the reason codes behind each rejection -- rather than picking one reading and
 discarding the rest. One code, \code{zone_fold_host_dependent}, marks an accepted
 reading instead; see \code{\link[=addr_codes]{addr_codes()}}.
@@ -43,7 +43,9 @@ every choice is a lie about the other two.
 \item{\code{ok}}{Every primitive with a say accepts, and they yield the same
 address.}
 \item{\code{divergent}}{They are not unanimous: the input is an address to some
-systems only. \code{"4294967296"} is \code{divergent}.}
+systems only, and those may read different addresses in it.
+\code{"4294967296"} is \code{divergent}, and so is \code{"0177.0.0.1"}, which is
+\verb{127.0.0.1} to \code{whatwg} and \verb{177.0.0.1} to \code{pton}.}
 \item{\code{not_an_address}}{No primitive treats the input as an attempt at an
 address. \code{"example.com"} is \code{not_an_address}.}
 \item{\code{malformed}}{At least one primitive treats it as an attempt, and none
@@ -78,9 +80,12 @@ close it looks.
 
 A dialect that accepts a text overrides the rule. The last piece of
 \code{"1.2.3.4 junk"} is not a number, but \code{aton} reads \verb{1.2.3.4} in it. The text
-is then an address to somebody, and the dialects that refuse it are
-\code{"rejected"}. The \code{getaddrinfo} and \code{curl} dialects also reject any text with
-whitespace outside a zone ID, whether or not it looks like an address.
+is then an address to somebody, so \code{strict}, \code{whatwg} and \code{pton} are
+\code{"rejected"} there and not \code{"not_an_address"}.
+
+The \code{getaddrinfo} and \code{curl} dialects also reject any text with whitespace
+outside a zone ID, whether or not it looks like an address, and Apple's
+\code{curl} rejects whitespace inside one too.
 
 Three things follow for the status:
 \itemize{

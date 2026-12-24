@@ -204,9 +204,10 @@ spelling, so it turns up whenever host text has been through a DNS-shaped code
 path.
 
 *Detection and precision.* `whatwg` drops a single trailing dot before parsing,
-so it has no objection, and neither has `curl_musl`, whose curl reads numbers
-through c-ares. Every other dialect raises the code. Do not read this as
-"harmless" — it is two parsers accepting a literal the others reject.
+so it never raises the code. `curl_musl`, whose curl reads numbers through
+c-ares, accepts `1.2.3.4.` too, but lists the code when it refuses a literal such
+as `999.1.1.1.`. Every other dialect objects to the dot itself. Do not read this
+as "harmless" — it is two parsers accepting a literal the others reject.
 
 ```{r}
 codes_by_dialect("1.2.3.4.")
