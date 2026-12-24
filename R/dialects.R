@@ -346,66 +346,50 @@ addr_curl <- function(x) {
   read_address(x, "curl")
 }
 
-# One reading, then another where the first has none.
-compose_dialects <- function(first, second) {
-  missing <- is.na(addr_family(first))
-  if (!any(missing)) {
-    return(first)
-  }
-  vctrs::vec_assign(first, missing, vctrs::vec_slice(second, missing))
-}
-
-# The Linux readings (RADD-lbuwbbqs). Each libc has its own functions even where
-# the two agree today, because the measurement is per libc. `linux_rules` in
-# R/parse.R says what each one is.
-linux_address <- function(x, dialect, call = rlang::caller_env()) {
-  linux_reading(read_text(x, call = call)$text, dialect)$address
-}
-
 #' @rdname dialects
 #' @export
 addr_pton_glibc <- function(x) {
-  linux_address(x, "pton_glibc")
+  read_address(x, "pton_glibc")
 }
 
 #' @rdname dialects
 #' @export
 addr_aton_glibc <- function(x) {
-  linux_address(x, "aton_glibc")
+  read_address(x, "aton_glibc")
 }
 
 #' @rdname dialects
 #' @export
 addr_getaddrinfo_glibc <- function(x) {
-  linux_address(x, "getaddrinfo_glibc")
+  read_address(x, "getaddrinfo_glibc")
 }
 
 #' @rdname dialects
 #' @export
 addr_pton_musl <- function(x) {
-  linux_address(x, "pton_musl")
+  read_address(x, "pton_musl")
 }
 
 #' @rdname dialects
 #' @export
 addr_aton_musl <- function(x) {
-  linux_address(x, "aton_musl")
+  read_address(x, "aton_musl")
 }
 
 #' @rdname dialects
 #' @export
 addr_getaddrinfo_musl <- function(x) {
-  linux_address(x, "getaddrinfo_musl")
+  read_address(x, "getaddrinfo_musl")
 }
 
 #' @rdname dialects
 #' @export
 addr_curl_glibc <- function(x) {
-  linux_address(x, "curl_glibc")
+  read_address(x, "curl_glibc")
 }
 
 #' @rdname dialects
 #' @export
 addr_curl_musl <- function(x) {
-  linux_address(x, "curl_musl")
+  read_address(x, "curl_musl")
 }

@@ -192,6 +192,10 @@ The table holds plain data. What surrounds the grammars is two more values:
 described below. Curl's row is `aton`, `pton` and `lift`: once `aton` has
 declined, that is all that is left of `addr_getaddrinfo()`. Its gate is its own.
 
+The eight Linux readings are rows of the same table. Their grammars are their
+own, so the record holds no reading of them, and the accessors read `input`
+again (§5.2.1).
+
 **The algebra is the one part of the reality side that does not vary by platform
 [verified 2026-07-29].** Across Apple, glibc and musl, `getaddrinfo` is
 `pton`-then-`aton` on all 91 IPv4 rows, behind the same whitespace pre-step —

@@ -421,7 +421,7 @@ test_that("a composition's codes are the union of its primitives'", {
 
 test_that("the Linux dialects are not part of the record", {
   p <- addr_parse(c("fe80::1%", "4294967296"))
-  expect_false(any(raddr_linux_dialects %in% vctrs::fields(p)))
+  expect_false(any(linux_dialects %in% vctrs::fields(p)))
   expect_named(vctrs::field(p, "outcome"), raddr_primitives)
   # So the default union is over the stored four, and says nothing of them.
   expect_identical(addr_codes(p)[[1L]], "zone_not_permitted")
@@ -465,7 +465,7 @@ test_that("no Linux reading could have changed the derived status", {
 test_that("a Linux dialect has codes on exactly the rows it rejected", {
   literals <- corpus_literals()
   p <- addr_parse(literals)
-  for (dialect in raddr_linux_dialects) {
+  for (dialect in linux_dialects) {
     outcome <- addr_outcome(p, dialect)
     expect_identical(is.na(outcome), is.na(literals), info = dialect)
     expect_identical(

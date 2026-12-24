@@ -302,9 +302,10 @@ test_that("only a rule set that models Apple's fold emits its code", {
   expect_identical(mask(other), 0L)
   expect_identical(mask(rules_v6_libc), code_bit("zone_fold_host_dependent"))
   # And the Linux rule sets that ship do not, nor do their dialects.
-  for (dialect in raddr_linux_dialects) {
-    v6 <- linux_rules[[dialect]]$v6
-    expect_false(isTRUE(v6$zone_fold), info = dialect)
+  for (dialect in linux_dialects) {
+    for (grammar in dialect_table[[dialect]]$order) {
+      expect_false(isTRUE(grammars[[grammar]]$v6$zone_fold), info = dialect)
+    }
     codes <- addr_codes(addr_parse("fe80:abcd::1%lo0"), dialect)[[1L]]
     expect_false("zone_fold_host_dependent" %in% codes, info = dialect)
   }

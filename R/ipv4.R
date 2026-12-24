@@ -449,6 +449,12 @@ rules_aton_musl <- ipv4_rules(
   trailing_dot = FALSE, wrap = FALSE, stop_at_space = FALSE, empty_hex = FALSE
 )
 
+# c-ares, which Alpine's curl resolves with, drops one trailing dot as well.
+rules_aton_cares <- ipv4_rules(
+  hex = TRUE, octal = TRUE, leading_zeros = TRUE, parts = NULL,
+  trailing_dot = TRUE, wrap = FALSE, stop_at_space = FALSE, empty_hex = FALSE
+)
+
 # A 32-bit value as the signed word the record stores. 2^31 lands on
 # NA_integer_, which is the 0x80000000 bit pattern and not missingness
 # (section 5.1.1) -- so `addr_aton("2147483648")` is 128.0.0.0 and equals

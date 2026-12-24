@@ -8,7 +8,21 @@ grammars <- list(
   strict = list(v4 = rules_strict, v6 = rules_v6_paper),
   whatwg = list(v4 = rules_whatwg, v6 = rules_v6_paper),
   pton = list(v4 = rules_pton, v6 = rules_v6_libc),
-  aton = list(v4 = rules_aton, v6 = NULL)
+  aton = list(v4 = rules_aton, v6 = NULL),
+
+  # glibc and musl (RADD-lbuwbbqs). Each has its own rows even where the two
+  # agree today, because the measurement is per libc.
+  pton_glibc = list(v4 = rules_strict, v6 = rules_v6_paper),
+  pton_musl = list(v4 = rules_strict, v6 = rules_v6_paper),
+  aton_glibc = list(v4 = rules_aton_glibc, v6 = NULL),
+  aton_musl = list(v4 = rules_aton_musl, v6 = NULL),
+  # What their `getaddrinfo` tries first: `inet_pton` and a zone ID.
+  zoned_pton_glibc = list(v4 = rules_strict, v6 = rules_v6_gai_glibc),
+  zoned_pton_musl = list(v4 = rules_strict, v6 = rules_v6_gai_musl),
+  # Alpine's curl reads its numbers through c-ares: as `inet_aton` does, plus
+  # one trailing dot, and then as four decimal parts.
+  cares_aton = list(v4 = rules_aton_cares, v6 = rules_v6_gai_musl),
+  cares_decimal = list(v4 = rules_pton, v6 = NULL)
 )
 
 # One row of the table below.
@@ -36,7 +50,31 @@ dialect_table <- list(
   pton = dialect_row("pton"),
   aton = dialect_row("aton"),
   getaddrinfo = dialect_row(c("pton", "aton"), gate = "address", lift = TRUE),
-  curl = dialect_row(c("aton", "pton"), gate = "literal", lift = TRUE)
+  curl = dialect_row(c("aton", "pton"), gate = "literal", lift = TRUE),
+
+  pton_glibc = dialect_row("pton_glibc"),
+  aton_glibc = dialect_row("aton_glibc"),
+  getaddrinfo_glibc = dialect_row(
+    c("zoned_pton_glibc", "aton_glibc"), gate = "address"
+  ),
+  pton_musl = dialect_row("pton_musl"),
+  aton_musl = dialect_row("aton_musl"),
+  getaddrinfo_musl = dialect_row(
+    c("zoned_pton_musl", "aton_musl"), gate = "address"
+  ),
+  # The curl builds behind these two are in the help of `addr_curl_glibc()`.
+  # The narrower gate is enough here: the zone IDs take no whitespace either.
+  curl_glibc = dialect_row(
+    c("zoned_pton_glibc", "aton_glibc"), gate = "address"
+  ),
+  curl_musl = dialect_row(c("cares_aton", "cares_decimal"), gate = "address")
+)
+
+raddr_dialects <- names(dialect_table)
+
+# Every name in an `order` is a grammar, checked rather than trusted.
+stopifnot(
+  all(unlist(lapply(dialect_table, `[[`, "order")) %in% names(grammars))
 )
 
 # --- One reading --------------------------------------------------------------
@@ -152,6 +190,31 @@ resolve_dialect <- function(x, dialect, codes = FALSE) {
   combine_readings(dialect, readable_input(x), function(grammar, at) {
     stored_grammar(x, grammar, at, codes)
   }, codes)
+}
+
+# A dialect over the text a record holds, for one that needs a grammar the
+# record has no reading of. An unreadable row is not parsed again: it gets the
+# outcome and the code `addr_parse()` gave it under every stored dialect.
+reread_dialect <- function(x, dialect, codes = FALSE) {
+  # An unmarked string accepted in the C locale may now be invalid UTF-8.
+  input <- readable_input(x)
+  text <- mask_unreadable(input)
+  out <- read_dialect(text, dialect, codes)
+  if (codes) {
+    unreadable <- is.na(text) & !is.na(field(x, "input"))
+    out$attempt[unreadable] <- TRUE
+    out$mask[unreadable] <- code_bit("invalid_encoding")
+  }
+  out
+}
+
+# Any dialect from a record. The Apple ones are made of what it stores.
+record_reading <- function(x, dialect, codes = FALSE) {
+  if (all(dialect_table[[dialect]]$order %in% raddr_primitives)) {
+    resolve_dialect(x, dialect, codes)
+  } else {
+    reread_dialect(x, dialect, codes)
+  }
 }
 
 # What the exported single-dialect functions return.
