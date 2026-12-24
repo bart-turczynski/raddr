@@ -187,10 +187,10 @@ not a rewrite. One step, `combine_readings()`, carries every row of the table
 out, over text or over the readings a record stores, and asks a later grammar
 only about the literals the earlier ones did not answer.
 
-The table holds plain data. What surrounds the grammars is two flags: `gate`,
-the whitespace test, and `lift`, the scope lift, both described below. Curl's
-row is `aton`, `pton` and `lift`: once `aton` has declined, that is all that is
-left of `addr_getaddrinfo()`.
+The table holds plain data. What surrounds the grammars is two more values:
+`gate`, where the dialect refuses whitespace, and `lift`, the scope lift, both
+described below. Curl's row is `aton`, `pton` and `lift`: once `aton` has
+declined, that is all that is left of `addr_getaddrinfo()`. Its gate is its own.
 
 **The algebra is the one part of the reality side that does not vary by platform
 [verified 2026-07-29].** Across Apple, glibc and musl, `getaddrinfo` is
@@ -205,11 +205,17 @@ not available when the decision was made.
 **The asymmetry in the second line is deliberate.** `curl` falls back to the
 resolver *entry point*, not to the bare parser under it, because curl's URL
 layer normalizes a numeric host `aton`-style and hands `getaddrinfo` whatever is
-left. `addr_getaddrinfo()`'s whitespace gate would come along with it, but could
-never be seen through `addr_curl()`: the gate tests the text before the `%`,
-which is the address text, and `pton` refuses whitespace there anyway — so
-wherever the gate would bite, `aton` has already answered. Pinned by running it
-over the whole corpus in `test-ipv6.R` rather than left as this paragraph.
+left.
+
+**curl refuses whitespace anywhere in the literal [verified 2026-12-24, curl
+8.7.1; #14].** Its URL layer calls such a URL malformed before either grammar
+runs, so `127.0.0.1 x` never reaches `aton`'s stop at the first space, and
+`fe80::1%lo0 ` never reaches `getaddrinfo`. The gate is therefore wider than
+`getaddrinfo`'s, which leaves the zone ID alone. raddr read both literals until
+0.2.0: the curl oracles leave whitespace out, because the URL layer acts on it
+first, and that is exactly what happens. `data-raw/oracle-curl-whitespace.R`
+asks the question by itself. Both Linux curl readings already refuse every such
+literal: the gate covers the address, and their zones take no whitespace.
 
 **The `curl` ordering was derived, not measured, until 2026-07-28 [§11.6].**
 "Verified 2026-07-26" above covered `getaddrinfo`; no `data-raw` script invoked
@@ -1012,7 +1018,7 @@ look alike and are not:
 | input | the silence | is it dissent? |
 |---|---|---|
 | `::1` | `aton` is `AF_INET` by signature and has no IPv6 grammar to withhold | **No.** Counting it would make every IPv6 address `divergent` |
-| `1.2.3.4 junk` | `strict` has the grammar and declines to see an address — but `aton` finds `1.2.3.4` in it | **Yes.** This is the class where curl reaches a host a browser will not dial |
+| `1.2.3.4 junk` | `strict` has the grammar and declines to see an address — but `aton` finds `1.2.3.4` in it | **Yes.** This is the class where `inet_aton` reaches a host a browser will not dial |
 
 So a dialect has a say when it accepted, or when it is *applicable* — has a
 grammar for the family the literal is spelled in — and either saw an attempt or
@@ -1053,8 +1059,7 @@ The single-dialect functions likewise return `NA` for unreadable text (#7).
 An unmarked high byte readable in the C locale can become invalid in a UTF-8
 session. The Linux dialects check again before parsing and reject such a row
 with `invalid_encoding`. The stored readings stand, and Apple's compositions
-still use them because the whitespace gate scans only for ASCII bytes before
-the first `%`. The equality and order proxies
+still use them because the whitespace gates scan only for ASCII bytes. The equality and order proxies
 spell a flagged row's `input` as its encoding mark and its bytes in hex, because
 vctrs refuses to hash a string marked `"bytes"`; every other row's proxy is
 unchanged. A genuine `NA` keeps its `NA` outcomes. The
@@ -1101,7 +1106,7 @@ vocabulary, because its own is fixed downstream.
 | `bad_elision` | `parse` | RFC 4291 §2.2 | more than one `::`, or a `:::` run |
 | `wrong_group_count` | `parse` | RFC 4291 §2.2 | the literal does not resolve to exactly eight groups |
 | `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail fails the dialect's own IPv4 rules |
-| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which `getaddrinfo` refuses outright (§3.2) |
+| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which `getaddrinfo` and curl refuse outright, curl in the zone ID too (§3.2) |
 | `invalid_encoding` | `parse` | RFC 3629 §3; R `Encoding()` | the element is invalid in its declared encoding or marked `"bytes"`, so no dialect reads it (§5.2.1) |
 | `nat64_wk_embedded_not_global` | `classify` | RFC 6052 §3.1 | the NAT64 well-known prefix carries a non-global embedded IPv4 |
 | `sixtofour_embedded_not_global` | `classify` | RFC 3056 §9 | a 6to4 `V4ADDR` is not in the format of a global unicast address |

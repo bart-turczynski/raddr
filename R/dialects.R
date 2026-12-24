@@ -138,7 +138,8 @@
 #'   \item{`addr_curl()`}{`aton`, falling back to **`addr_getaddrinfo()`** --
 #'     the opposite precedence, which is the whole reason `192.0.048.1` reaches
 #'     a host under curl that a browser refuses to dial. It is an Apple
-#'     reading.}
+#'     reading. Real curl refuses a URL with whitespace anywhere in the host,
+#'     so this rejects any literal that contains some, in a zone ID too.}
 #' }
 #'
 #' The asymmetry in that second fallback is not a slip. curl's URL layer

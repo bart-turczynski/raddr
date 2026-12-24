@@ -259,9 +259,16 @@ test_that("the other dialects' codes on those rows are theirs alone", {
       info = dialect
     )
   }
-  for (dialect in c("aton", "getaddrinfo", "curl")) {
+  for (dialect in c("aton", "getaddrinfo")) {
     expect_true(all(lengths(addr_codes(p, dialect)) == 0L), info = dialect)
   }
+  # curl refuses the zones with whitespace in them, for that reason alone.
+  spaced <- grepl("[ \t\r\n\v\f]", zone_fold_inputs)
+  expect_true(any(spaced))
+  expect_identical(
+    addr_codes(p, "curl"),
+    ifelse(spaced, list("whitespace"), list(character()))
+  )
 })
 
 test_that("an accepted pton row the fold cannot reach carries no code", {
@@ -321,23 +328,69 @@ test_that("getaddrinfo's whitespace gate is a rejection with its own code", {
   # The gate covers the address, not the zone ID, so the second row survives it.
   expect_identical(addr_zone(addr_reading(p, "getaddrinfo"))[[2L]], "lo0 ")
 
-  # curl inherits the gate along with the whole entry point (section 3.2), but
-  # never reaches it here: aton answers first and gets to the host.
-  expect_identical(addr_format(addr_reading(p, "curl"))[[1L]], "1.2.3.4")
-  expect_identical(as.character(addr_outcome(p, "curl")[[1L]]), "ok")
+  # curl's gate is its own and covers the zone ID too (#14).
+  expect_true(all(is.na(addr_reading(p, "curl"))))
+  expect_identical(
+    as.character(addr_outcome(p, "curl")), c("rejected", "rejected")
+  )
+  # `pton` accepts the second row with a code of its own, which is no reason
+  # for curl to refuse it.
+  expect_identical(addr_codes(p, "pton")[[2L]], "zone_fold_host_dependent")
+  expect_identical(addr_codes(p, "curl"), list("whitespace", "whitespace"))
+})
+
+test_that("addr_curl() refuses whitespace wherever real curl does (#14)", {
+  # Apple's curl 8.7.1, by data-raw/oracle-curl-whitespace.R.
+  d <- read.csv(
+    test_path("fixtures", "apple-curl-whitespace.csv"),
+    colClasses = "character", na.strings = NULL
+  )
+  expect_identical(unique(d$version), "8.7.1")
+  x <- unescape_control(d$input)
+  spaced <- grepl("[[:space:]]", x)
+  expect_setequal(spaced, c(TRUE, FALSE))
+  # curl calls every one of them a malformed URL, and reads all the others.
+  expect_identical(d$exit == "3", spaced)
+  expect_identical(!nzchar(d$curl), spaced)
+
+  p <- addr_parse(x)
+  reading <- addr_reading(p, "curl")
+  expect_identical(addr_curl(x), reading)
+  address <- sub("%.*$", "", addr_expand(reading))
+  address[is.na(address)] <- ""
+  expect_identical(address, d$curl)
+  expect_true(all(addr_outcome(p, "curl")[spaced] == "rejected"))
+  codes <- addr_codes(p, "curl")
+  expect_identical(
+    vapply(codes, function(code) "whitespace" %in% code, NA), spaced
+  )
+})
+
+test_that("no curl dialect reads a literal with whitespace in it", {
+  # The recorded Linux results leave such literals out ("-"), so what holds the
+  # Linux readings is the URL layer all three builds share.
+  literals <- c(
+    "1.2.3.4 junk", "127.1 ", "fe80::1%lo0 ", "fe80::1%1\t", "::1 ",
+    grep("[ \t\r\n\v\f]", corpus_literals(), value = TRUE)
+  )
+  p <- addr_parse(literals)
+  for (dialect in c("curl", "curl_glibc", "curl_musl")) {
+    expect_true(all(is.na(dialect_fn(dialect)(literals))), info = dialect)
+    expect_true(all(addr_outcome(p, dialect) == "rejected"), info = dialect)
+  }
 })
 
 test_that("moving curl's fallback left its acceptance set alone", {
   # RADD-puzhycev swapped curl's fallback from pton to the getaddrinfo entry
   # point, which changes bits on the lift rows but decides no acceptance:
   # getaddrinfo accepts what pton accepts plus what aton accepts, and aton has
-  # already run. So the outcome and code surfaces still resolve over the two
-  # primitives, and this is what says that is still true.
+  # already run. Whitespace is the exception, because curl refuses it itself.
   literals <- corpus_literals()
   p <- addr_parse(literals)
 
   ok <- function(dialect) !is.na(addr_family(addr_reading(p, dialect)))
-  expect_identical(ok("curl"), ok("aton") | ok("pton"))
+  spaced <- grepl("[ \t\r\n\v\f]", literals)
+  expect_identical(ok("curl"), (ok("aton") | ok("pton")) & !spaced)
 })
 
 test_that("curl and getaddrinfo differ by precedence alone", {

@@ -89,7 +89,7 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' is not dissent -- otherwise every IPv6 address on earth would be `divergent`.
 #' A dialect that *has* the grammar and still declines is a different matter:
 #' `"1.2.3.4 junk"` is `divergent`, because `aton` finds an address in it that
-#' the other three do not, which is the class where curl reaches a host a
+#' the other three do not, which is the class where `inet_aton` reaches a host a
 #' browser will not dial.
 #'
 #' Whenever the answer matters, read the per-dialect outcome instead.
@@ -331,7 +331,7 @@ settle_mask <- function(mask, accepted, attempt) {
 #   "1.2.3.4 junk"  `strict` has the grammar and declines to see an address --
 #                   but `aton` finds 1.2.3.4 in it, so there is a real
 #                   disagreement to report, and this is exactly the class where
-#                   curl reaches a host a browser will not dial.
+#                   inet_aton reaches a host a browser will not dial.
 #
 # So a dialect has a say when it accepted, or when it is applicable and either
 # saw an attempt or *someone else* found an address in the string. An
@@ -445,7 +445,7 @@ linux_reading <- function(x, dialect, codes = FALSE) {
     return(first)
   }
   second <- linux_part(x, rules$fallback, NULL, codes)
-  gated <- gai_whitespace(x)
+  gated <- gate_whitespace(x, "address")
   mask <- bitwOr(first$mask, second$mask)
   mask[gated] <- bitwOr(mask[gated], code_bit("whitespace"))
   list(
@@ -474,7 +474,7 @@ linux_result <- function(x, dialect) {
   if (!is.null(rules$fallback)) {
     # As for Apple's `getaddrinfo`: the whitespace gate is a rejection, not a
     # shrug.
-    attempt <- attempt | gai_whitespace(input)
+    attempt <- attempt | gate_whitespace(input, "address")
   }
   mask <- settle_mask(reading$mask, accepted, attempt)
   mask[unreadable] <- code_bit("invalid_encoding")

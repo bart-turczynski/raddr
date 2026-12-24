@@ -466,6 +466,10 @@ slow_parse_one <- function(s, dialect) {
     ))
   }
   if (dialect == "curl") {
+    # The URL layer takes no whitespace anywhere in a host, zone ID included.
+    if (grepl("[ \t\r\n\v\f]", s)) {
+      return(slow_nothing)
+    }
     # The fallback is the `getaddrinfo` entry point, not bare `pton`, so the
     # scope lift rides along (section 3.2).
     return(slow_compose(

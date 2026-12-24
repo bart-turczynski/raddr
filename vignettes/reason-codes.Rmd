@@ -397,17 +397,22 @@ outright.
 *Why it is a signal.* `inet_aton` stops at the first whitespace character and
 ignores everything after it, so `"1.2.3.4 junk"` is an address to it.
 `getaddrinfo` refuses whitespace-bearing input before either primitive sees it.
-The code marks a gate, not a grammar.
+`curl` refuses it as well, while it still reads the URL. The code marks a gate,
+not a grammar.
 
-*Detection and precision.* Look hard at the example: **`getaddrinfo` raises it
-and `curl` does not**, even though `curl` composes `getaddrinfo`. `curl` tries
-`aton` first, and `aton` answers, so the gate is never reached. A gate in a
-composition is not a gate in everything built on it. The gate also covers the
-address and not the zone ID — it tests the text before the `%`.
+*Detection and precision.* Look hard at the example: **`aton` reads an address
+and `curl` does not**, even though `curl` tries `aton` first. The gate comes
+before the grammars. The two gates also differ in width. `getaddrinfo` tests
+the address and not the zone ID, which is the text before the `%`, and `curl`
+tests the whole literal.
 
 ```{r}
 codes_by_dialect("1.2.3.4 junk")
+addr_aton("1.2.3.4 junk")
 addr_curl("1.2.3.4 junk")
+
+addr_getaddrinfo("fe80::1%lo0 ")
+addr_curl("fe80::1%lo0 ")
 ```
 
 ### `invalid_encoding`

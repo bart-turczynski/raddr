@@ -234,13 +234,14 @@ test_that("a change of locale keeps stored readings and guards reparsing", {
     parsed
   })
   with_ctype(utf8_locales, {
-    # Apple composes the stored answers. The space still gates getaddrinfo,
-    # while curl keeps the address aton read before it.
-    expect_true(is.na(addr_reading(p, "getaddrinfo")[2L]))
-    expect_true("whitespace" %in% addr_codes(p, "getaddrinfo")[[2L]])
-    expect_identical(format(addr_reading(p, "curl")[2L]), "1.2.3.4")
-    expect_identical(as.character(addr_outcome(p, "curl")[2L]), "ok")
-    expect_identical(addr_codes(p, "curl")[[2L]], character())
+    # Apple composes the stored answers, and the space still gates both, so the
+    # address aton read before it does not come through.
+    for (dialect in c("getaddrinfo", "curl")) {
+      expect_true(is.na(addr_reading(p, dialect)[2L]))
+      expect_identical(as.character(addr_outcome(p, dialect)[2L]), "rejected")
+      expect_true("whitespace" %in% addr_codes(p, dialect)[[2L]])
+    }
+    expect_identical(format(addr_reading(p, "aton")[2L]), "1.2.3.4")
     expect_identical(as.character(addr_status(p)[2L]), "divergent")
     fresh <- addr_parse(x)
     for (dialect in linux_dialects) {

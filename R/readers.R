@@ -15,10 +15,11 @@ grammars <- list(
 #
 # `order` names the grammars the dialect tries. The first one that finds an
 # address answers, so a precedence that changes upstream is a change to this one
-# value. `gate` says the dialect refuses whitespace in the address before any
-# grammar sees it, and `lift` that it moves the scope embedded in a fe80::/10
-# address into the zone.
-dialect_row <- function(order, gate = FALSE, lift = FALSE) {
+# value. `gate` says where the dialect refuses whitespace before any grammar
+# sees the literal: in the "address" but not the zone ID, in the whole
+# "literal", or in "none" of it. `lift` says that it moves the scope embedded in
+# a fe80::/10 address into the zone.
+dialect_row <- function(order, gate = "none", lift = FALSE) {
   list(order = order, gate = gate, lift = lift)
 }
 
@@ -26,15 +27,16 @@ dialect_row <- function(order, gate = FALSE, lift = FALSE) {
 #
 # curl falls back to `getaddrinfo` and not to bare `pton` [measured 2026-07-28,
 # curl 8.20.0]. Once `aton` has declined, that is `pton` and the lift, which is
-# how the row spells it. The whitespace gate is left out because it never
-# decides a curl reading: `pton` refuses whitespace in the address anyway.
+# how the row spells it. Its gate is its own and wider than getaddrinfo's: the
+# URL layer refuses whitespace anywhere in the host, zone ID included [measured
+# 2026-12-24, curl 8.7.1, tests/testthat/fixtures/apple-curl-whitespace.csv].
 dialect_table <- list(
   strict = dialect_row("strict"),
   whatwg = dialect_row("whatwg"),
   pton = dialect_row("pton"),
   aton = dialect_row("aton"),
-  getaddrinfo = dialect_row(c("pton", "aton"), gate = TRUE, lift = TRUE),
-  curl = dialect_row(c("aton", "pton"), lift = TRUE)
+  getaddrinfo = dialect_row(c("pton", "aton"), gate = "address", lift = TRUE),
+  curl = dialect_row(c("aton", "pton"), gate = "literal", lift = TRUE)
 )
 
 # --- One reading --------------------------------------------------------------
@@ -93,13 +95,15 @@ combine_readings <- function(dialect, input, read, codes = FALSE) {
   if (length(row$order) == 1L) {
     return(out)
   }
+  out <- refusals_only(out, codes)
 
-  gated <- if (row$gate) gai_whitespace(input) else logical(length(input))
+  gated <- gate_whitespace(input, row$gate)
   out$address <- blank_address(out$address, gated)
   for (grammar in row$order[-1L]) {
     at <- which(is.na(field(out$address, "family")))
     if (length(at)) {
-      out <- fill_reading(out, at, read(grammar, at), codes)
+      later <- refusals_only(read(grammar, at), codes)
+      out <- fill_reading(out, at, later, codes)
     }
   }
   out$address <- blank_address(out$address, gated)
@@ -108,12 +112,22 @@ combine_readings <- function(dialect, input, read, codes = FALSE) {
     # The gate is a rejection, not a shrug.
     out$attempt <- out$attempt | gated
     out$mask[gated] <- bitwOr(out$mask[gated], code_bit("whitespace"))
-    out$mask[!is.na(field(out$address, "family"))] <- 0L
+    out <- refusals_only(out, codes)
   }
   if (row$lift) {
     out$address <- gai_extract_scope(out$address)
   }
   out
+}
+
+# Clear the codes of the literals a reading accepts. A combined dialect reports
+# why grammars declined, and what qualifies one grammar's address need not hold
+# for the address that comes out.
+refusals_only <- function(reading, codes) {
+  if (codes) {
+    reading$mask[!is.na(field(reading$address, "family"))] <- 0L
+  }
+  reading
 }
 
 # Put a later grammar's answers on the rows `at` that had none.
@@ -154,17 +168,24 @@ reading_outcome <- function(reading, input) {
 
 # --- What surrounds the grammars ----------------------------------------------
 
+# Which literals a gate turns away.
+#
 # getaddrinfo() rejects an input whose *address* carries whitespace before any
 # grammar sees it [verified 2026-07-26], which is where it stops being exactly
-# "pton then aton". The gate covers the address and not the zone ID:
+# "pton then aton". Its gate covers the address and not the zone ID:
 # "fe80::1%lo0 " is accepted and "fe80::1 %lo0" is not. An IPv4 literal carries
 # no "%", so there it covers everything.
 #
-# Only ASCII whitespace before the first percent sign matters. Scan bytes so a
-# change of locale cannot break the gate or let a stored aton acceptance
-# through it.
-gai_whitespace <- function(input) {
-  grepl("^[^%]*[ \t\r\n\v\f]", input, useBytes = TRUE) & !is.na(input)
+# Only ASCII whitespace matters. Scan bytes so a change of locale cannot break
+# the gate or let a stored aton acceptance through it.
+gate_whitespace <- function(input, gate) {
+  if (gate == "none") {
+    return(logical(length(input)))
+  }
+  pattern <- c(
+    address = "^[^%]*[ \t\r\n\v\f]", literal = "[ \t\r\n\v\f]"
+  )[[gate]]
+  grepl(pattern, input, useBytes = TRUE) & !is.na(input)
 }
 
 # `a` can be one of the record's OWN stored fields, so this is only safe because
