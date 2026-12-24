@@ -18,10 +18,11 @@ the derived \code{status}.
 }
 \description{
 \code{addr_parse()} is raddr's primary answer. It reads each literal under all
-four dialect primitives (\code{strict}, \code{whatwg}, \code{pton} and \code{aton}) and reports every reading, the outcome of each, and
-the reason codes behind each rejection -- rather than picking one reading and
-discarding the rest. One code, \code{zone_fold_host_dependent}, marks an accepted
-reading instead; see \code{\link[=addr_codes]{addr_codes()}}.
+four dialect primitives (\code{strict}, \code{whatwg}, \code{pton} and \code{aton}) and reports
+every reading, the outcome of each, and the reason codes behind each
+rejection -- rather than picking one reading and discarding the rest. One
+code, \code{zone_fold_host_dependent}, marks an accepted reading instead; see
+\code{\link[=addr_codes]{addr_codes()}}.
 }
 \section{Why the outcome is per-dialect}{
 

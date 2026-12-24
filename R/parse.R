@@ -19,10 +19,11 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #' Read an address literal under every dialect at once
 #'
 #' `addr_parse()` is raddr's primary answer. It reads each literal under all
-#' four dialect primitives (`strict`, `whatwg`, `pton` and `aton`) and reports every reading, the outcome of each, and
-#' the reason codes behind each rejection -- rather than picking one reading and
-#' discarding the rest. One code, `zone_fold_host_dependent`, marks an accepted
-#' reading instead; see [addr_codes()].
+#' four dialect primitives (`strict`, `whatwg`, `pton` and `aton`) and reports
+#' every reading, the outcome of each, and the reason codes behind each
+#' rejection -- rather than picking one reading and discarding the rest. One
+#' code, `zone_fold_host_dependent`, marks an accepted reading instead; see
+#' [addr_codes()].
 #'
 #' @section Why the outcome is per-dialect:
 #'
