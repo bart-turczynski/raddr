@@ -299,7 +299,16 @@ not_text_hint <- function(x, arg) {
 # Text R itself cannot read as characters: invalid in its declared encoding, or
 # marked "bytes". A genuine NA is not unreadable; it is missing.
 unreadable_text <- function(x) {
-  !is.na(x) & (!validEnc(x) | Encoding(x) == "bytes")
+  mark <- Encoding(x)
+  bad <- !validEnc(x) | mark == "bytes"
+  # In a multibyte locale other than UTF-8, `validEnc()` asks the C library,
+  # and macOS calls a stray byte valid in Shift-JIS and EUC-JP where R's own
+  # regex functions then stop at it. Converting the text finds it (#25).
+  session <- l10n_info()
+  if (session$MBCS && !session$`UTF-8`) {
+    bad <- bad | (mark == "unknown" & is.na(iconv(x, "", "UTF-8")))
+  }
+  !is.na(x) & bad
 }
 
 # Keep unreadable bytes out of both address engines, even when a dialect

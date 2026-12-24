@@ -4,6 +4,7 @@
 * `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now wrap a part of a dotted literal at 64 bits, as Apple does: `1.18446744073709551617` is `1.0.0.1`, not `NA` (#24).
 * `addr_curl()` now rejects whitespace anywhere in an address, with code `whitespace`, as real curl does; `127.0.0.1 x` was read as `127.0.0.1` (#14).
 * When `addr_parse()` finds an address before whitespace, as in `1.2.3.4 junk`, dialects that refuse it are now `rejected` with code `whitespace`, not `not_an_address` (#16).
+* One unmarked non-ASCII byte no longer stops a whole call, in the C locale beside text marked UTF-8 or on macOS in Shift-JIS and EUC-JP; each element gets the answer it gets alone (#25).
 * `addr_parse()` and the Linux readers now accept any classed character vector, as the other readers did, and drop the class; `addr_parse(NULL)` is an empty record (#11).
 * Input that is not text is now also a `raddr_error_type` error, and the message says what to do instead (#11).
 * `addr_strict()`, `addr_whatwg()`, `addr_pton()`, `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now reject a character matrix, as the other readers did (#11).

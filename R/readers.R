@@ -180,10 +180,34 @@ fill_reading <- function(out, at, later, codes) {
 }
 
 # A dialect over text.
+#
+# One element marked UTF-8 makes R's regex functions read the whole vector as
+# UTF-8. That breaks on an unmarked high byte where the session cannot
+# translate it, as in the C locale, so those elements are read by themselves
+# and each literal answers as it would alone (#25).
 read_dialect <- function(text, dialect, codes = FALSE) {
+  apart <- unmarked_beside_marked(text)
+  if (!length(apart)) {
+    return(read_uniform(text, dialect, codes))
+  }
+  out <- read_uniform(replace(text, apart, NA_character_), dialect, codes)
+  fill_reading(out, apart, read_uniform(text[apart], dialect, codes), codes)
+}
+
+read_uniform <- function(text, dialect, codes) {
   combine_readings(dialect, text, function(grammar, at) {
     read_grammar(if (is.null(at)) text else text[at], grammar, codes)
   }, codes)
+}
+
+# Which elements hold a non-ASCII byte and no encoding mark, when some other
+# element carries a mark. None in the usual case of no mark at all.
+unmarked_beside_marked <- function(text) {
+  marked <- Encoding(text) != "unknown"
+  if (!any(marked)) {
+    return(integer())
+  }
+  which(!marked & grepl("[\\x80-\\xff]", text, perl = TRUE, useBytes = TRUE))
 }
 
 # A dialect over the readings a record already holds, so nothing is parsed.
@@ -232,12 +256,14 @@ stops_at_space <- function(dialect) {
 }
 
 # Does the dialect have a grammar for the family each literal is spelled in? An
-# AF_INET-only one has none for a literal with a colon.
+# AF_INET-only one has none for a literal with a colon. By bytes, because the
+# text may mix encodings.
 dialect_applies <- function(dialect, text) {
   has_v6 <- vapply(dialect_table[[dialect]]$order, function(grammar) {
     !is.null(grammars[[grammar]]$v6)
   }, NA)
-  any(has_v6) | is.na(text) | !grepl(":", text, fixed = TRUE)
+  any(has_v6) | is.na(text) |
+    !grepl(":", text, fixed = TRUE, useBytes = TRUE)
 }
 
 # `inet_aton` stops at the first whitespace character, so it finds an address in
