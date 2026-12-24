@@ -319,6 +319,20 @@ mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
   x
 }
 
+# Text for the decoders in R/encoding.R and R/integer.R: NA where it cannot be
+# read, and the rest all in UTF-8, so that no element changes how R's regex
+# functions read another (#26). In the C locale an unmarked high byte becomes
+# its escape, "<ff>", which no decoder accepts. The readers above cannot use
+# this, because a zone ID keeps its own bytes.
+decoder_text <- function(x) {
+  # ASCII is almost all real input and needs none of this.
+  at <- grep("[\\x80-\\xff]", x, perl = TRUE, useBytes = TRUE)
+  if (length(at)) {
+    x[at] <- enc2utf8(mask_unreadable(x[at]))
+  }
+  x
+}
+
 # What each dialect is, and how two readings combine, is in R/readers.R.
 #' @rdname dialects
 #' @export

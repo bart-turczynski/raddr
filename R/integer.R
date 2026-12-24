@@ -160,7 +160,7 @@ integer_digits <- function(x) {
     s <- as.character(x)
   }
 
-  s <- trimws(s)
+  s <- trimws(decoder_text(s))
   # Digits only: no sign, no decimal point, no exponent. An address integer is
   # unsigned, and a negative one is the signed-32-bit bug of research 08
   # section 2 rather than an address.

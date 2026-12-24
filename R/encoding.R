@@ -114,9 +114,11 @@ decode_string <- function(x, digits, base, bad) {
   }
 
   s <- x
-  dirty <- !is.na(s) & grepl(bad, s, perl = TRUE)
+  # By bytes, so that no element's encoding matters to another. It finds every
+  # non-ASCII character as well, so the clean rows are ASCII (#26).
+  dirty <- !is.na(s) & grepl(bad, s, perl = TRUE, useBytes = TRUE)
   if (any(dirty)) {
-    s[dirty] <- gsub("[[:space:]]+", "", s[dirty])
+    s[dirty] <- gsub("[[:space:]]+", "", decoder_text(s[dirty]))
     dirty[dirty] <- grepl(bad, s[dirty], perl = TRUE)
   }
 
@@ -381,7 +383,7 @@ bytes_to_addr <- function(x) {
 #' @rdname addr_to_bytes
 #' @export
 hex_to_addr <- function(x) {
-  x <- vec_cast(x, character())
+  x <- decoder_text(vec_cast(x, character()))
   # `strtoi()` reads uppercase, so the case is left alone rather than lowered:
   # the scan admits both and the round trip still emits only lowercase.
   decode_string(sub("^0[xX]", "", x), 8L, 16L, "[^0-9a-fA-F]")

@@ -350,6 +350,54 @@ for (locale in c("ja_JP.SJIS", "ja_JP.eucJP", "zh_CN.GBK")) {
   })
 }
 
+# --- The decoders (#26) -------------------------------------------------------
+
+expect_decoders_ignore_neighbors <- function() {
+  decoders <- list(
+    list(read = hex_to_addr, good = c("7f000001", "0xC000 0201", "7f0")),
+    list(read = binary_to_addr, good = c(strrep("01", 16L), strrep("0", 31L))),
+    list(
+      read = function(x) integer_to_addr(x, "v6"), good = c("1", " 12 ", "-1")
+    )
+  )
+  for (decoder in decoders) {
+    # The corpus' prefixes are no digits, so take its bare suffixes and put
+    # them after a readable value as well.
+    x <- c(mixed_encodings(), decoder$good, paste0(decoder$good, "\u2003"))
+    expect_silent(alone <- lapply(x, decoder$read))
+    for (at in list(seq_along(x), rev(seq_along(x)))) {
+      expect_silent(a <- decoder$read(x[at]))
+      expect_identical(a, do.call(c, alone[at]))
+    }
+    expect_true(is.na(decoder$read(rawToChar(as.raw(255)))))
+    expect_false(is.na(decoder$read(decoder$good[[1L]])))
+  }
+}
+
+for (locale in list("C", utf8_locales, "ja_JP.SJIS")) {
+  test_that(sprintf("a decoder answers each element alone, %s", locale[[1L]]), {
+    with_ctype(locale, expect_decoders_ignore_neighbors())
+  })
+}
+
+test_that("non-digits stay NA beside an unreadable element", {
+  # The failed scan used to pass every element, and this one had the width.
+  with_ctype("C", {
+    x <- c(strrep("2", 32L), rawToChar(as.raw(255)), "\u00e9")
+    expect_silent(a <- binary_to_addr(x))
+    expect_true(all(is.na(a)))
+  })
+})
+
+test_that("a Unicode space still groups digits in a UTF-8 locale", {
+  with_ctype(utf8_locales, {
+    # Which characters are spaces is the platform's business, so ask it.
+    skip_if_not(grepl("[[:space:]]", "\u3000"))
+    x <- c("7f00\u30000001", "c0000201", rawToChar(as.raw(255)))
+    expect_identical(format(hex_to_addr(x)), c("127.0.0.1", "192.0.2.1", NA))
+  })
+})
+
 # --- One entrance (#11) -------------------------------------------------------
 #
 # What each kind of input is to all 14 readers and to `addr_parse()`: text to
