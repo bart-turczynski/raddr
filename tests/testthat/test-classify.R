@@ -204,6 +204,51 @@ test_that("the grouped matcher keeps the walk's tie-break", {
   expect_identical(hit, slow_prefix_match(edges, doubled))
 })
 
+# --- raddr's own block tables are read strictly (#17) -------------------------
+
+test_that("a bad row in a built-in table is an error that names the row", {
+  good <- raddr_transition_prefixes$block
+  bad <- c(
+    "bad address" = "garbage/16",
+    "short IPv4 form" = "10.0/8",
+    "bad length" = "2002::/x",
+    "length past the space" = "10.0.0.0/33",
+    "negative length" = "10.0.0.0/-1",
+    "empty length" = "2002::/",
+    "no length" = "2002::",
+    "host bits, IPv4" = "10.0.0.1/8",
+    "host bits, IPv6" = "2002::1/16",
+    "missing" = NA
+  )
+  for (case in names(bad)) {
+    blocks <- append(good, bad[[case]], after = 2L)
+    err <- expect_error(
+      builtin_blocks("transition", blocks),
+      class = "raddr_error_block", info = case
+    )
+    expect_match(
+      conditionMessage(err),
+      sprintf("Row 3 of raddr's own `transition` table is not a block: \"%s\"",
+        bad[[case]]),
+      fixed = TRUE, info = case
+    )
+  }
+})
+
+test_that("every shipped table holds the words of its own block text", {
+  blocks <- list(
+    special = raddr_registry_data$blocks$block,
+    space = raddr_registry_data$space$block,
+    transition = raddr_transition_prefixes$block,
+    codes = classify_code_blocks$block
+  )
+  for (which in names(blocks)) {
+    read <- builtin_blocks(which, blocks[[which]])
+    shipped <- prefix_table(which)
+    expect_identical(as.list(shipped)[names(read)], read, info = which)
+  }
+})
+
 # --- the address-space fallback and the record (sections 5.3 and 7.3) --------
 
 test_that("classification is total across both address spaces", {

@@ -23,16 +23,18 @@
 # is 0x80000000, so bitwise operators read that word as missing and cannot spell
 # a /1 mask at all. Keys are integer division of unsigned doubles.
 
-# One parsed block list: the space it lives in, its prefix length, and the four
-# words of its base address. `blocks` is text, because raddr has no prefix type
-# -- section 6.6 is about the function-name prefix, and a `raddr_prefix` is not
-# in v0.1.
+# The one reader of block text, for a caller's blocks and for raddr's own tables
+# alike (#17). It returns a prefix table as the matcher knows one: the space
+# each block lives in, its prefix length, and the four words of its base
+# address. `blocks` is text, because raddr has no prefix type -- section 6.6 is
+# about the function-name prefix, and a `raddr_prefix` is not in v0.1.
 #
 # Everything here errors rather than returning NA, which is the opposite of what
 # the decoders in R/encoding.R do, and deliberately. A block is not data being
 # read, it is the *question being asked*: a denylist entry that silently matches
 # nothing is a hole in the denylist, and the caller has no way to notice. A
-# missing address is still a missing answer -- that part is unchanged.
+# missing address is still a missing answer -- that part is unchanged. The
+# condition carries the number of the first bad row as `row`.
 parse_within_blocks <- function(blocks, arg = "blocks") {
   if (is.factor(blocks)) {
     blocks <- as.character(blocks)
@@ -54,20 +56,22 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
         sprintf("`%s` must not contain missing values.", arg),
         i = "A block is the question being asked, so it cannot be unknown."
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = which(is.na(blocks))[[1L]]
     )
   }
 
   at <- regexpr("/", blocks, fixed = TRUE)
   if (any(at == -1L)) {
-    bad <- blocks[[which(at == -1L)[[1L]]]]
+    i <- which(at == -1L)[[1L]]
     abort(
       c(
         sprintf("`%s` needs a prefix length on every block.", arg),
-        x = sprintf('"%s" has none.', bad),
+        x = sprintf('"%s" has none.', blocks[[i]]),
         i = "A single address is a host route: write `/32` or `/128`."
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
@@ -82,17 +86,18 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
   # is written in the first place.
   base <- addr_strict(text)
   if (anyNA(base)) {
-    bad <- blocks[[which(is.na(base))[[1L]]]]
+    i <- which(is.na(base))[[1L]]
     abort(
       c(
         sprintf("`%s` contains a block whose address does not parse.", arg),
-        x = sprintf('"%s".', bad),
+        x = sprintf('"%s".', blocks[[i]]),
         i = paste(
           "Blocks are read by the RFC grammar, as `addr_strict()` reads an",
           "address: no leading zeros, no octal, no short form."
         )
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
@@ -115,7 +120,8 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
           if (space[[i]] == "v4") "IPv4" else "IPv6", width[[i]]
         )
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
@@ -148,11 +154,24 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
           'Did you mean "%s/%d"?', addr_format(suggestion), len[[i]]
         )
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
-  list(space = space, len = len, words = words)
+  list(
+    space = space,
+    prefix_len = len,
+    w1 = field(base, "w1"),
+    w2 = field(base, "w2"),
+    w3 = field(base, "w3"),
+    w4 = field(base, "w4")
+  )
+}
+
+# The words of a prefix table as unsigned doubles.
+table_words <- function(table) {
+  lapply(list(table$w1, table$w2, table$w3, table$w4), widen_word)
 }
 
 # The base address with everything below the prefix cleared, as unsigned
@@ -178,15 +197,16 @@ mask_words <- function(words, len, space) {
 # carrying the word/divisor plan those blocks share and the target keys of every
 # block that has that length.
 within_index <- function(parsed) {
-  key <- paste(parsed$space, parsed$len)
+  key <- paste(parsed$space, parsed$prefix_len)
+  words <- table_words(parsed)
   groups <- split(seq_along(key), key)
 
   lapply(unname(groups), function(rows) {
     space <- parsed$space[[rows[[1L]]]]
-    len <- parsed$len[[rows[[1L]]]]
+    len <- parsed$prefix_len[[rows[[1L]]]]
     plan <- prefix_word_plan(len, space)
     targets <- lapply(plan, function(step) {
-      parsed$words[[step$word]][rows] %/% step$divisor
+      words[[step$word]][rows] %/% step$divisor
     })
     list(space = space, plan = plan, targets = targets, rows = rows)
   })
@@ -292,7 +312,7 @@ addr_within_any <- function(x, blocks) {
   addr <- within_addresses(x)
 
   out <- rep(NA, addr$n)
-  if (addr$n == 0L || !length(parsed$len)) {
+  if (addr$n == 0L || !length(parsed$prefix_len)) {
     out[addr$known] <- FALSE
     return(out)
   }
@@ -327,7 +347,7 @@ addr_within <- function(x, blocks) {
   # indices are recycled rather than the values, so neither side is copied.
   recycled <- vec_recycle_common(
     x = seq_along(x),
-    blocks = seq_along(parsed$len)
+    blocks = seq_along(parsed$prefix_len)
   )
   xi <- recycled$x
   bi <- recycled$blocks
@@ -339,6 +359,7 @@ addr_within <- function(x, blocks) {
   }
   out[addr$known[xi]] <- FALSE
   addr_space <- ifelse(addr$is_v4, "v4", "v6")
+  block_words <- table_words(parsed)
 
   # One pass per distinct block, which is one pass in total for the common call
   # of many addresses against a single block.
@@ -349,9 +370,9 @@ addr_within <- function(x, blocks) {
     if (!any(sel)) {
       next
     }
-    plan <- prefix_word_plan(parsed$len[[row]], parsed$space[[row]])
+    plan <- prefix_word_plan(parsed$prefix_len[[row]], parsed$space[[row]])
     targets <- lapply(plan, function(step) {
-      parsed$words[[step$word]][[row]] %/% step$divisor
+      block_words[[step$word]][[row]] %/% step$divisor
     })
     out[sel] <- keys_in_targets(
       prefix_keys(addr$words, plan, xi[sel]),

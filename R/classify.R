@@ -121,20 +121,22 @@ keys_match_targets <- function(keys, targets) {
 # of `2002::/16` are a mechanical consequence of the block, and P9 forbids
 # hand-transcribing what can be derived.
 #
-# `addr_pton()` gives `::ffff:0:0` the `v6_4in6` family, which is right for an
-# address and irrelevant here -- only the bits are read, and the space a block
-# is matched in follows its notation.
-parse_blocks <- function(block) {
-  at <- regexpr("/", block, fixed = TRUE)
-  address <- substr(block, 1L, at - 1L)
-  parsed <- addr_pton(address)
-  list(
-    space = ifelse(grepl(":", address, fixed = TRUE), "v6", "v4"),
-    prefix_len = as.integer(substring(block, at + 1L)),
-    w1 = field(parsed, "w1"),
-    w2 = field(parsed, "w2"),
-    w3 = field(parsed, "w3"),
-    w4 = field(parsed, "w4")
+# The reader is the one a caller's blocks go through, so a slip in a table is an
+# error and never a block that quietly means something else. Only the wording
+# differs: here the row is at fault, not the caller.
+builtin_blocks <- function(which, block) {
+  tryCatch(
+    parse_within_blocks(block),
+    raddr_error_block = function(cnd) {
+      abort(
+        sprintf(
+          "Row %d of raddr's own `%s` table is not a block: \"%s\".",
+          cnd$row, which, block[[cnd$row]]
+        ),
+        class = "raddr_error_block",
+        parent = cnd
+      )
+    }
   )
 }
 
@@ -147,8 +149,8 @@ prefix_table <- function(which) {
     which,
     special = raddr_registry_data$blocks,
     space = raddr_registry_data$space,
-    transition = parse_blocks(raddr_transition_prefixes$block),
-    codes = parse_blocks(classify_code_blocks$block)
+    transition = builtin_blocks(which, raddr_transition_prefixes$block),
+    codes = builtin_blocks(which, classify_code_blocks$block)
   )
 }
 

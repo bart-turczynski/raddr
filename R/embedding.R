@@ -467,7 +467,7 @@ nat64_prefix <- function(prefix, arg = "prefix") {
     )
   }
 
-  len <- parsed$len
+  len <- parsed$prefix_len
   if (!len %in% nat64_prefix_lengths) {
     abort(
       c(
@@ -490,7 +490,8 @@ nat64_prefix <- function(prefix, arg = "prefix") {
   # rather than grades.
   if (len == 96L) {
     u_byte <- read_bits(
-      parsed$words, nat64_u_byte[["offset"]], nat64_u_byte[["length"]], 1L
+      table_words(parsed),
+      nat64_u_byte[["offset"]], nat64_u_byte[["length"]], 1L
     )
     if (u_byte != 0) {
       abort(
