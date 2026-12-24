@@ -466,6 +466,13 @@ incoming_cases <- function() {
     list("a file that ends inside quotes", function(path) {
       cat("\"300.0.0.0/8\r\n", file = path, append = TRUE)
     }, "quoted string"),
+    list("a repeated block", function(path) {
+      rows <- readLines(path, warn = FALSE)
+      writeLines(c(rows, rows[length(rows)]), path)
+    }, c(
+      v4 = "repeated in the new file", v6 = "repeated in the new file",
+      v4_space = "expected 256", v6_space = "a gap or an overlap"
+    )),
     list("a renamed column", function(path) {
       edit(path, ",", " code,")
     }, "unexpected columns")
@@ -507,22 +514,38 @@ run_removal_case <- function(case) {
 
 removal_cases <- function() {
   list(
-    list("a removed block, accepted", function(path, damaged) {
-      check_incoming("v6", path, sources$v6$path, accept_removed = TRUE)
+    list("a removed block, accepted by name", function(path, damaged) {
+      check_incoming("v6", path, sources$v6$path, accept_removed = "2002::/16")
+    }),
+    list("a removed block, another one accepted", function(path, damaged) {
+      said <- tryCatch(
+        check_incoming("v6", path, sources$v6$path, accept_removed = "::/128"),
+        error = conditionMessage
+      )
+      grepl("new file: 2002::/16\n", said, fixed = TRUE)
     }),
     list("over a damaged file", function(path, damaged) {
       check_incoming("v6", path, damaged)
     }),
     list("replace_files() writes both or neither", function(path, damaged) {
       before <- file_sha256(damaged)
+      attempt <- function(second) {
+        said <- suppressWarnings(tryCatch(
+          replace_files(c(path, path), c(damaged, second)),
+          error = conditionMessage
+        ))
+        grepl("nothing was replaced", said[1L], fixed = TRUE) &&
+          identical(file_sha256(damaged), before)
+      }
+      # No directory to copy into; then a target a file cannot be renamed over.
       nowhere <- file.path(tempfile(), "x.csv")
-      failed <- suppressWarnings(tryCatch(
-        replace_files(c(path, path), c(damaged, nowhere)),
-        error = function(e) "failed"
-      ))
-      untouched <- identical(file_sha256(damaged), before)
+      folder <- tempfile()
+      dir.create(folder)
+      file.create(file.path(folder, "x"))
+      on.exit(unlink(folder, recursive = TRUE))
+      refused <- attempt(nowhere) && attempt(folder)
       replace_files(path, damaged)
-      failed == "failed" && untouched &&
+      refused &&
         identical(file_sha256(damaged), file_sha256(path)) &&
         !file.exists(paste0(damaged, ".new"))
     })

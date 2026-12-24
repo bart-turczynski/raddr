@@ -32,12 +32,12 @@ bundled registries' CSV and XML files from iana.org and compares them with
 
 | Reason | Meaning | What to do |
 | --- | --- | --- |
-| `CHANGED` | The parsed table or the editorial date differs. `[registry]` lines can change a classification or a policy value; `[text]` lines are citations, notes and footnote markers; a `[date]` line is the editorial date | Review the lines, then run `data-raw/build-registry.R`, with `--accept-removed` if IANA dropped a block |
+| `CHANGED` | The parsed table or the editorial date differs. `[registry]` lines can change a classification or a policy value; `[text]` lines are citations, notes and footnote markers; a `[date]` line is the editorial date | Review the lines, then run `data-raw/build-registry.R`, naming any block IANA dropped in `--accept-removed` |
 | `DATE UNREADABLE` | The XML arrived without a date `xml_last_updated()` can read | Fix the lookup in `data-raw/registry-tools.R` |
 | `FETCH FAILED` | A file did not arrive after three tries. It says nothing about the registry | Run the script by hand; if it fails again, check the URL |
 
 `build-registry.R` checks its new files the same way before it replaces a
-bundled one, and also refuses a file that lost a block. The self-test covers
+bundled one, and also refuses a file that lost a block it was not told about. The self-test covers
 both scripts' checks.
 
 It runs on the weekly schedule only, never in a `RELEASE=1` or `v*` tag

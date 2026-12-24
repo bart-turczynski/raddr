@@ -37,7 +37,8 @@
 #   Rscript data-raw/build-registry.R              # fetch from IANA
 #   Rscript data-raw/build-registry.R --input DIR  # build from local bytes
 #   Rscript data-raw/build-registry.R --check      # CI staleness guard
-#   Rscript data-raw/build-registry.R --accept-removed  # IANA dropped a block
+#   Rscript data-raw/build-registry.R --accept-removed BLOCK[,BLOCK...]
+#                                                  # IANA dropped these blocks
 #
 # A new file is checked before it replaces a vendored one, wherever it came
 # from: the four go to a temporary directory, all have to pass
@@ -65,9 +66,10 @@
 # `iana-ipv4-address-space.csv` beside `ipv4-address-space.xml` would not.
 #
 # The three date sources are alternatives, and the first one present WINS: the
-# XML, then the page, then the `.last-updated` sidecar. Saved markup is
-# evidence: it re-derives the date, and its sha256 can be checked against the
-# one the fetching build recorded. The sidecar is the weaker fallback for a
+# XML, then the page, then the `.last-updated` sidecar. Markup without a
+# readable date stops the build, as it turns the weekly check red. Saved markup
+# is evidence: it re-derives the date, and its sha256 can be checked against
+# the one the fetching build recorded. The sidecar is the weaker fallback for a
 # maintainer who kept the date but not the bytes. With none of them, the
 # snapshot is honestly undated and `addr_registry_outdated()` reports TRUE.
 #
@@ -120,7 +122,14 @@ wpt_license_path <- "data-raw/wpt-LICENSE.txt"
 
 cli_args <- commandArgs(trailingOnly = TRUE)
 check_only <- "--check" %in% cli_args
-accept_removed <- "--accept-removed" %in% cli_args
+accept_removed <- character()
+if ("--accept-removed" %in% cli_args) {
+  at <- which(cli_args == "--accept-removed")[1]
+  if (at == length(cli_args) || startsWith(cli_args[at + 1L], "--")) {
+    stop("--accept-removed needs the blocks, comma-separated", call. = FALSE)
+  }
+  accept_removed <- strsplit(cli_args[at + 1L], ",", fixed = TRUE)[[1L]]
+}
 input_dir <- NULL
 if ("--input" %in% cli_args) {
   at <- which(cli_args == "--input")[1]
@@ -325,6 +334,14 @@ for (key in all_keys) {
     }
   }
 
+  # Markup without a readable date is damaged, or has changed shape.
+  # Having no markup at all is allowed, and leaves the snapshot undated.
+  if (!is.na(p$date_sha256) && is.na(p$last_updated)) {
+    stop(
+      src$name, ": no readable date in its markup\nnothing was replaced",
+      call. = FALSE
+    )
+  }
   check_incoming(key, staged[[key]], src$path, accept_removed)
   prov[[key]] <- p
 }

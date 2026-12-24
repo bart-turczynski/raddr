@@ -618,9 +618,9 @@ show_value <- function(x) {
 #
 # The weekly check only reports, so it can leave a shorter table to its reader.
 # The builder cannot: a file cut off between two rows is a valid table with
-# fewer blocks. So a block that disappears stops the build until the maintainer
-# has looked at it and passes `accept_removed`.
-check_incoming <- function(key, path, current, accept_removed = FALSE) {
+# fewer blocks. So a block that disappears stops the build unless the maintainer
+# has named it in `accept_removed`.
+check_incoming <- function(key, path, current, accept_removed = character()) {
   refuse <- function(...) {
     stop(
       sources[[key]]$name, ": ", ..., "\nnothing was replaced", call. = FALSE
@@ -639,11 +639,17 @@ check_incoming <- function(key, path, current, accept_removed = FALSE) {
   if (inherits(incoming, "condition")) {
     refuse(conditionMessage(incoming))
   }
+  repeated <- unique(incoming$block[duplicated(incoming$block)])
+  if (length(repeated)) {
+    refuse("block(s) repeated in the new file: ", toString(repeated))
+  }
   gone <- setdiff(vendored_blocks(key, current), incoming$block)
-  if (length(gone) && !accept_removed) {
+  gone <- setdiff(gone, accept_removed)
+  if (length(gone)) {
     refuse(
       "block(s) missing from the new file: ", toString(gone),
-      "\nif IANA removed them, run again with --accept-removed"
+      "\nif IANA removed them, add --accept-removed ",
+      paste(gone, collapse = ",")
     )
   }
   invisible(TRUE)
@@ -664,18 +670,37 @@ vendored_blocks <- function(key, path) {
   tryCatch(parse_source(key, path)$block, error = function(e) character())
 }
 
-# Put every file in place, or none. The copies are made beside their targets
-# first, so a full disk is found before the first target is touched.
+# Put every file in place, or put back what was there. The copies are made
+# beside their targets first, so a full disk is found before the first target is
+# touched.
 replace_files <- function(from, to) {
   beside <- paste0(to, ".new")
-  on.exit(unlink(beside))
+  kept <- tempfile(rep("kept-", length(to)))
+  on.exit(unlink(c(beside, kept)))
+  had <- file.exists(to)
+  if (!all(file.copy(to[had], kept[had]))) {
+    stop("cannot back up ", toString(to), "\nnothing was replaced",
+      call. = FALSE
+    )
+  }
   if (!all(file.copy(from, beside, overwrite = TRUE))) {
     stop("cannot write beside ", toString(to), "\nnothing was replaced",
       call. = FALSE
     )
   }
-  if (!all(file.rename(beside, to))) {
-    stop("cannot replace all of ", toString(to), call. = FALSE)
+  moved <- file.rename(beside, to)
+  if (!all(moved)) {
+    back <- file.copy(kept[moved & had], to[moved & had], overwrite = TRUE)
+    unlink(to[moved & !had])
+    stop(
+      "cannot replace ", toString(to[!moved]),
+      if (all(back)) {
+        "\nnothing was replaced"
+      } else {
+        "\nand cannot restore the others: check them with git"
+      },
+      call. = FALSE
+    )
   }
   invisible(to)
 }
