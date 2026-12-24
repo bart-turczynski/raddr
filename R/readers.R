@@ -61,17 +61,19 @@ read_grammar <- function(text, grammar, codes = FALSE) {
   )
 }
 
-# The same grammar's reading as a `raddr_parse` stored it.
-stored_grammar <- function(x, grammar, codes = FALSE) {
-  address <- field(x, grammar)
+# The same grammar's reading as a `raddr_parse` stored it, for the rows `at` or
+# for all of them. Only the fields that are needed are sliced.
+stored_grammar <- function(x, grammar, at = NULL, codes = FALSE) {
+  rows <- function(column) if (is.null(at)) column else vec_slice(column, at)
+  address <- rows(field(x, grammar))
   if (!codes) {
     return(list(address = address))
   }
-  outcome <- field(x, "outcome")[[grammar]]
+  outcome <- rows(field(x, "outcome")[[grammar]])
   list(
     address = address,
     attempt = !is.na(outcome) & outcome != "not_an_address",
-    mask = mask_from_codes(field(x, "codes")[[grammar]])
+    mask = mask_from_codes(rows(field(x, "codes")[[grammar]]))
   )
 }
 
@@ -134,7 +136,7 @@ read_dialect <- function(text, dialect, codes = FALSE) {
 # A dialect over the readings a record already holds, so nothing is parsed.
 resolve_dialect <- function(x, dialect, codes = FALSE) {
   combine_readings(dialect, readable_input(x), function(grammar, at) {
-    stored_grammar(if (is.null(at)) x else vec_slice(x, at), grammar, codes)
+    stored_grammar(x, grammar, at, codes)
   }, codes)
 }
 

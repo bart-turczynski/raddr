@@ -392,16 +392,16 @@ codes_from_mask <- function(mask, levels = parse_code_levels,
   decoded[match(mask, keys)]
 }
 
-# And back, for the accessors that combine stored readings. A row's codes are
-# distinct, so summing their bits is OR-ing them.
+# And back, for the accessors that combine stored readings: one pass per
+# position in the code vectors, of which the longest holds a handful.
 mask_from_codes <- function(codes) {
   k <- lengths(codes)
   out <- integer(length(codes))
-  at <- which(k > 0L)
-  if (length(at)) {
-    bits <- parse_code_bits[unlist(codes[at], use.names = FALSE)]
-    sums <- rowsum(unname(bits), rep.int(at, k[at]), reorder = FALSE)
-    out[at] <- as.integer(sums)
+  bits <- unname(parse_code_bits[unlist(codes, use.names = FALSE)])
+  before <- cumsum(k) - k
+  for (i in seq_len(max(k, 0L))) {
+    at <- which(k >= i)
+    out[at] <- bitwOr(out[at], bits[before[at] + i])
   }
   out
 }
