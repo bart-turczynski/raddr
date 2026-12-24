@@ -180,7 +180,7 @@ raddr_codes <- local({
     # See ip_attempt() in R/parse.R.
     # --- Whitespace -----------------------------------------------------------
     # `getaddrinfo` and `curl` raise it for any literal; the other dialects only
-    # where a stored one read an address. See refuse_whitespace() in R/readers.R.
+    # where a stored one read an address: refuse_whitespace() in R/readers.R.
     raddr_codes_row(
       "whitespace", "parse", "POSIX getaddrinfo(3)",
       paste(
