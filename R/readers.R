@@ -251,8 +251,12 @@ refuse_whitespace <- function(reading, dialect, text, accepted) {
   if (stops_at_space(dialect)) {
     return(reading)
   }
-  at <- accepted & gate_whitespace(text, "address") &
-    is.na(field(reading$address, "family")) & dialect_applies(dialect, text)
+  # Few rows are left to look at once another dialect has to have accepted them.
+  at <- which(accepted & is.na(field(reading$address, "family")))
+  spelled <- text[at]
+  at <- at[
+    gate_whitespace(spelled, "address") & dialect_applies(dialect, spelled)
+  ]
   reading$attempt[at] <- TRUE
   reading$mask[at] <- bitwOr(reading$mask[at], code_bit("whitespace"))
   reading

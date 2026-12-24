@@ -401,6 +401,7 @@ codes_from_mask <- function(mask, levels = parse_code_levels,
 # And back, for the accessors that combine stored readings: one pass per
 # position in the code vectors, of which the longest holds a handful.
 mask_from_codes <- function(codes) {
+  codes <- unclass(codes) # `lengths()` is slow on a classed list
   k <- lengths(codes)
   out <- integer(length(codes))
   bits <- unname(parse_code_bits[unlist(codes, use.names = FALSE)])

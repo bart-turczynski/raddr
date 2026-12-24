@@ -196,7 +196,8 @@ reject_unreadable <- function(outcome, unreadable) {
 # time is never parsed again by any session. The code always stands alone,
 # so only rows with exactly one code need looking at.
 unreadable_rows <- function(x) {
-  strict <- field(x, "codes")$strict
+  # Unclassed, because `lengths()` is slow on a classed list.
+  strict <- unclass(field(x, "codes")$strict)
   out <- logical(length(strict))
   at <- which(lengths(strict) == 1L)
   out[at] <- unlist(strict[at], use.names = FALSE) == "invalid_encoding"
