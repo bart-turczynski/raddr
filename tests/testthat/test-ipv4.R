@@ -52,6 +52,64 @@ test_that("the wrapped value is exact for digit runs far past 2^32", {
   expect_identical(parsed$value, 3825205247)
 })
 
+test_that("a long run is checked whole, at every length around the cut", {
+  # Only the last 11 octal, 32 decimal or 8 hex digits are converted, so an
+  # invalid digit in front of them has to be found before they are dropped.
+  runs <- list(
+    list(prefix = "0", digit = "7", bad = c("8", "9", "a", " "), cut = 11L),
+    list(prefix = "", digit = "9", bad = c("a", "z", "-", " "), cut = 32L),
+    list(prefix = "0x", digit = "f", bad = c("g", "x", "-", " "), cut = 8L)
+  )
+  for (run in runs) {
+    for (len in run$cut + (-1:2)) {
+      valid <- strrep(run$digit, len)
+      parsed <- parse_ipv4_number(paste0(run$prefix, valid))
+      expect_false(parsed$status == "not_a_number", info = paste(valid))
+      # The bad digit first, just before the kept tail, and last. A leading "0"
+      # with an "8" later is still octal; with an "a" it is a decimal run.
+      for (bad in run$bad) {
+        for (at in unique(c(1L, max(1L, len - run$cut), len))) {
+          spoiled <- valid
+          substr(spoiled, at, at) <- bad
+          text <- paste0(run$prefix, spoiled)
+          expect_identical(
+            parse_ipv4_number(text)$status, "not_a_number", info = text
+          )
+        }
+      }
+    }
+  }
+})
+
+test_that("no reader finds an address in a long run with a bad digit", {
+  # Apple's inet_aton() rejects all four [verified 2026-12-24].
+  x <- c(
+    paste0("09", strrep("0", 11L)),
+    paste0("example", strrep("0", 34L)),
+    paste0("z", strrep("0", 24L), "2130706433"),
+    paste0("1.2.3.0xg", strrep("0", 8L))
+  )
+  for (dialect in all_dialects) {
+    expect_true(all(is.na(dialect_fn(dialect)(x))), info = dialect)
+  }
+  # Only the octal row ends in a number, so only it is an attempt at an
+  # address, and its reason is the digit, not the size.
+  p <- addr_parse(x[[1L]])
+  for (dialect in c("whatwg", "aton", "aton_glibc", "aton_musl")) {
+    expect_identical(
+      addr_codes(p, dialect)[[1L]], "not_a_number", info = dialect
+    )
+  }
+  # In a longer literal the other parts keep their own reasons.
+  mixed <- addr_parse(paste0("0x1g", strrep("0", 8L), ".1.2.256"))
+  for (dialect in c("whatwg", "aton", "aton_glibc", "aton_musl")) {
+    expect_identical(
+      addr_codes(mixed, dialect)[[1L]], c("not_a_number", "out_of_range"),
+      info = dialect
+    )
+  }
+})
+
 test_that("leading zeros do not change the value at any width", {
   parsed <- parse_ipv4_number(
     c("1", "0000000000000000001"),

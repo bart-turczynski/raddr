@@ -50,93 +50,12 @@ problem <- function(reason, source, detail) {
   list(reason = reason, source = source, detail = detail)
 }
 
-# --- fetching ---------------------------------------------------------------
-
-# What the first lines of each kind of file must hold. Loose on purpose: a
-# renamed column or root element has to get past this and be reported as what it
-# is, and only a body that is not the file at all is stopped here.
-file_shape <- c(csv = ",", xml = "<[?]xml|<registry")
-
-# Returns NULL when the file arrived, else why it did not. Any warning counts
-# as a failure: download.file() reports a short read with a warning alone.
-#
-# An error page in place of the file counts too, HTML or plain text. IANA has
-# served one under a .csv name (see `sources`), and read as a registry it would
-# be reported as a changed table.
-fetch_once <- function(url, dest) {
-  tryCatch(
-    {
-      status <- utils::download.file(url, dest, mode = "wb", quiet = TRUE)
-      if (status != 0L) {
-        paste("download.file() returned", status)
-      } else {
-        not_the_file(dest)
-      }
-    },
-    warning = conditionMessage,
-    error = conditionMessage
-  )
-}
-
-not_the_file <- function(path) {
-  if (!file.exists(path) || file.size(path) == 0) {
-    return("the server sent an empty file")
-  }
-  start <- readLines(path, n = 5L, warn = FALSE)
-  html <- "<!doctype html|<html"
-  if (any(grepl(html, start, ignore.case = TRUE, useBytes = TRUE))) {
-    return("the server sent a web page, not the file")
-  }
-  kind <- tools::file_ext(path)
-  if (!any(grepl(file_shape[[kind]], start, useBytes = TRUE))) {
-    return(paste(
-      "the server sent something other than the file, starting",
-      show_value(substr(iconv(start[1L], "UTF-8", "ASCII", "?"), 1L, 60L))
-    ))
-  }
-  NULL
-}
-
-# `waits` is the pause before each retry, in seconds: a weekly job should not go
-# red for one dropped connection.
-fetch <- function(url, dest, waits) {
-  failure <- fetch_once(url, dest)
-  for (wait in waits) {
-    if (is.null(failure)) break
-    Sys.sleep(wait)
-    failure <- fetch_once(url, dest)
-  }
-  failure
-}
-
 # --- comparing --------------------------------------------------------------
-
-# One source's table, parsed and validated as the builder does it.
-parse_source <- function(key, path) {
-  switch(key,
-    v4 = parse_blocks(read_registry(path, "v4")),
-    v6 = parse_blocks(read_registry(path, "v6")),
-    v4_space = {
-      tbl <- parse_blocks(read_address_space_v4(path))
-      check_v4_partition(tbl)
-      tbl
-    },
-    v6_space = {
-      tbl <- parse_blocks(read_address_space_v6(path))
-      check_v6_partition(tbl)
-      tbl
-    }
-  )
-}
 
 # The same source's rows out of the bundled data.
 bundled_table <- function(key, data) {
   tbl <- if (key %in% special_keys) data$blocks else data$space
   tbl[tbl$space == substr(key, 1L, 2L), ]
-}
-
-show_value <- function(x) {
-  if (is.na(x)) "NA" else encodeString(as.character(x), quote = "\"")
 }
 
 # One line per difference, each naming its block and column. character() when
@@ -517,6 +436,122 @@ run_upstream_case <- function(case, data) {
     (!length(case[[3L]]) || any(grepl(case[[4L]], details, fixed = TRUE)))
 }
 
+# The builder's own check, which lives here because this self-test is the gate:
+# each case spoils a copy of one bundled file. The third item is the text the
+# refusal must hold, or NULL for a file that has to be let through.
+incoming_cases <- function() {
+  cut_at <- function(path, bytes) {
+    writeBin(readBin(path, "raw", bytes), path)
+  }
+  cut_mid_row <- function(path) cut_at(path, file.size(path) - 8)
+  cut_rows <- function(path) {
+    bytes <- readBin(path, "raw", file.size(path))
+    rows <- which(bytes == as.raw(0x0a))
+    cut_at(path, rows[length(rows) - 1L])
+  }
+  list(
+    list("the bundled files", identity, NULL),
+    list("a web page", function(path) {
+      writeLines(c("<!DOCTYPE html>", "<html>"), path)
+    }, "a web page"),
+    list("a text error", function(path) {
+      writeLines("Access denied", path)
+    }, "Access denied"),
+    list("an empty file", function(path) cut_at(path, 0L), "an empty file"),
+    list("a file cut in a row", cut_mid_row, "in the middle of a line"),
+    list("a file cut between rows", cut_rows, c(
+      v4 = "missing from the new file", v6 = "missing from the new file",
+      v4_space = "expected 256", v6_space = "does not reach ffff::"
+    )),
+    list("a file that ends inside quotes", function(path) {
+      cat("\"300.0.0.0/8\r\n", file = path, append = TRUE)
+    }, "quoted string"),
+    list("a repeated block", function(path) {
+      rows <- readLines(path, warn = FALSE)
+      writeLines(c(rows, rows[length(rows)]), path)
+    }, c(
+      v4 = "repeated in the new file", v6 = "repeated in the new file",
+      v4_space = "expected 256", v6_space = "a gap or an overlap"
+    )),
+    list("a renamed column", function(path) {
+      edit(path, ",", " code,")
+    }, "unexpected columns")
+  )
+}
+
+run_incoming_case <- function(case) {
+  all(vapply(all_keys, function(key) {
+    path <- tempfile(fileext = ".csv")
+    on.exit(unlink(path))
+    file.copy(sources[[key]]$path, path)
+    case[[2L]](path)
+    said <- tryCatch(
+      {
+        check_incoming(key, path, sources[[key]]$path)
+        NULL
+      },
+      error = conditionMessage
+    )
+    want <- case[[3L]]
+    if (length(want) > 1L) {
+      want <- want[[key]]
+    }
+    if (is.null(want)) is.null(said) else any(grepl(want, said, fixed = TRUE))
+  }, NA))
+}
+
+# A block IANA really removed passes once the maintainer says so, and a damaged
+# vendored file does not block the build that repairs it.
+run_removal_case <- function(case) {
+  path <- tempfile(fileext = ".csv")
+  damaged <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(path, damaged)))
+  file.copy(sources$v6$path, path)
+  drop_row(path, "2002::/16")
+  writeLines("damaged", damaged)
+  isTRUE(case[[2L]](path, damaged))
+}
+
+removal_cases <- function() {
+  list(
+    list("a removed block, accepted by name", function(path, damaged) {
+      check_incoming("v6", path, sources$v6$path, accept_removed = "2002::/16")
+    }),
+    list("a removed block, another one accepted", function(path, damaged) {
+      said <- tryCatch(
+        check_incoming("v6", path, sources$v6$path, accept_removed = "::/128"),
+        error = conditionMessage
+      )
+      grepl("new file: 2002::/16\n", said, fixed = TRUE)
+    }),
+    list("over a damaged file", function(path, damaged) {
+      check_incoming("v6", path, damaged)
+    }),
+    list("replace_files() writes both or neither", function(path, damaged) {
+      before <- file_sha256(damaged)
+      attempt <- function(second) {
+        said <- suppressWarnings(tryCatch(
+          replace_files(c(path, path), c(damaged, second)),
+          error = conditionMessage
+        ))
+        grepl("nothing was replaced", said[1L], fixed = TRUE) &&
+          identical(file_sha256(damaged), before)
+      }
+      # No directory to copy into; then a target a file cannot be renamed over.
+      nowhere <- file.path(tempfile(), "x.csv")
+      folder <- tempfile()
+      dir.create(folder)
+      file.create(file.path(folder, "x"))
+      on.exit(unlink(folder, recursive = TRUE))
+      refused <- attempt(nowhere) && attempt(folder)
+      replace_files(path, damaged)
+      refused &&
+        identical(file_sha256(damaged), file_sha256(path)) &&
+        !file.exists(paste0(damaged, ".new"))
+    })
+  )
+}
+
 run_cases <- function(group, cases, runner) {
   vapply(cases, function(case) {
     hit <- isTRUE(runner(case))
@@ -532,7 +567,9 @@ self_test <- function(data) {
   checks <- run_cases("check", upstream_cases(), function(case) {
     run_upstream_case(case, data)
   })
-  all(dates, checks)
+  incoming <- run_cases("before replacing", incoming_cases(), run_incoming_case)
+  removals <- run_cases("before replacing", removal_cases(), run_removal_case)
+  all(dates, checks, incoming, removals)
 }
 
 # --- main -------------------------------------------------------------------

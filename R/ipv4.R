@@ -17,6 +17,9 @@ ipv4_mod_digits <- c("8" = 11L, "10" = 32L, "16" = 8L)
 # overflow, whatever the digits are.
 ipv4_max_digits <- c("8" = 11L, "10" = 10L, "16" = 8L)
 
+# Anything that is not a digit of the base.
+ipv4_non_digits <- c("8" = "[^0-7]", "10" = "[^0-9]", "16" = "[^0-9a-fA-F]")
+
 # Positional weights, and the bound on the final part at each arity. Looked up
 # rather than computed, because `256^(4 - pos)` over millions of parts is not
 # free.
@@ -114,6 +117,17 @@ parse_ipv4_number <- function(parts, hex = TRUE, octal = TRUE) {
   list(value = value, status = status, empty = empty)
 }
 
+# Does a digit run hold a character its base has no digit for? `key` is the base
+# as text, one per run.
+has_non_digit <- function(digits, key) {
+  out <- logical(length(digits))
+  for (base in unique(key)) {
+    at <- key == base
+    out[at] <- grepl(ipv4_non_digits[[base]], digits[at], perl = TRUE)
+  }
+  out
+}
+
 # The general case: radix prefixes, alphabet validation, and digit runs of any
 # width. Correct for everything, and only reached by parts the fast path above
 # declined.
@@ -144,11 +158,14 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
   # A digit run too long to fit below 2^32 has overflowed whatever its digits
   # are. Truncating those to the last few digits bounds the loop without
   # changing the wrapped result, and it only ever happens to runs this check has
-  # already flagged.
+  # already flagged. The loop never sees the dropped digits, so a long run is
+  # checked against its alphabet here, whole, before any of it goes.
   overflow <- width > ipv4_max_digits[key]
   keep <- pmin(width, ipv4_mod_digits[key])
   long <- width > keep
+  invalid <- logical(n)
   if (any(long)) {
+    invalid[long] <- has_non_digit(digits[long], key[long])
     digits[long] <- substring(digits[long], width[long] - keep[long] + 1L)
     width[long] <- keep[long]
   }
@@ -161,7 +178,6 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
   maxwidth <- if (n == 0L) 0L else max(width)
   if (maxwidth > 0L) {
     padded <- paste0(strrep("0", maxwidth - width), digits)
-    invalid <- logical(n)
     for (i in seq_len(maxwidth)) {
       digit <- ipv4_digit_values[match(substr(padded, i, i), ipv4_digit_chars)]
       bad <- is.na(digit) | digit >= base
@@ -468,9 +484,10 @@ ipv4_address <- function(parsed) {
 # That whitespace quirk is also the *only* way an IPv4 rule set can accept a
 # colon, so every other one is spared looking at the IPv6 rows at all. On a
 # vector of IPv6 literals that is most of the IPv4 engine's work removed.
-parse_dialect <- function(x, rules, rules6 = NULL, arg = "x") {
-  x <- core_input(x, arg)
-  parse_dialect_full(x, rules, rules6, codes = FALSE)$address
+parse_dialect <- function(x, rules, rules6 = NULL,
+                          call = rlang::caller_env()) {
+  text <- read_text(x, call = call)$text
+  parse_dialect_full(text, rules, rules6, codes = FALSE)$address
 }
 
 # The same engine, returning the reason codes alongside. The single-dialect
@@ -484,13 +501,8 @@ parse_dialect_full <- function(x, rules, rules6 = NULL, codes = FALSE) {
   mask <- parsed$mask
 
   if (is.null(rules6)) {
-    if (codes) {
-      # An AF_INET-only dialect has no reading of a colon literal to object to,
-      # so whatever its IPv4 rules made of one is noise. `inet_aton` reaches
-      # here with real codes for "1.2.3.4 :5", which it accepts, so the erasure
-      # is scoped to the colon rows it rejected.
-      mask[colon & is.na(field(out, "family"))] <- 0L
-    }
+    # An AF_INET-only dialect has no reading of a colon literal to object to, so
+    # its codes for one are noise. `settle_mask()` clears them.
     return(list(address = out, mask = mask))
   }
 

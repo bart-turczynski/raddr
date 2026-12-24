@@ -37,6 +37,13 @@
 #   Rscript data-raw/build-registry.R              # fetch from IANA
 #   Rscript data-raw/build-registry.R --input DIR  # build from local bytes
 #   Rscript data-raw/build-registry.R --check      # CI staleness guard
+#   Rscript data-raw/build-registry.R --accept-removed BLOCK[,BLOCK...]
+#                                                  # IANA dropped these blocks
+#
+# A new file is checked before it replaces a vendored one, wherever it came
+# from: the four go to a temporary directory, all have to pass
+# check_incoming(), and only a complete build is written. On any failure the
+# generated files are as they were and the exit status is not zero.
 #
 # raddr itself never touches the network -- that is the point of vendoring
 # (section 7). This script is not part of the package: it is maintainer tooling,
@@ -59,9 +66,10 @@
 # `iana-ipv4-address-space.csv` beside `ipv4-address-space.xml` would not.
 #
 # The three date sources are alternatives, and the first one present WINS: the
-# XML, then the page, then the `.last-updated` sidecar. Saved markup is
-# evidence: it re-derives the date, and its sha256 can be checked against the
-# one the fetching build recorded. The sidecar is the weaker fallback for a
+# XML, then the page, then the `.last-updated` sidecar. Markup without a
+# readable date stops the build, as it turns the weekly check red. Saved markup
+# is evidence: it re-derives the date, and its sha256 can be checked against
+# the one the fetching build recorded. The sidecar is the weaker fallback for a
 # maintainer who kept the date but not the bytes. With none of them, the
 # snapshot is honestly undated and `addr_registry_outdated()` reports TRUE.
 #
@@ -114,6 +122,14 @@ wpt_license_path <- "data-raw/wpt-LICENSE.txt"
 
 cli_args <- commandArgs(trailingOnly = TRUE)
 check_only <- "--check" %in% cli_args
+accept_removed <- character()
+if ("--accept-removed" %in% cli_args) {
+  at <- which(cli_args == "--accept-removed")[1]
+  if (at == length(cli_args) || startsWith(cli_args[at + 1L], "--")) {
+    stop("--accept-removed needs the blocks, comma-separated", call. = FALSE)
+  }
+  accept_removed <- strsplit(cli_args[at + 1L], ",", fixed = TRUE)[[1L]]
+}
 input_dir <- NULL
 if ("--input" %in% cli_args) {
   at <- which(cli_args == "--input")[1]
@@ -219,6 +235,19 @@ dir.create("inst/extdata", recursive = TRUE, showWarnings = FALSE)
 # way to get them out of step.
 prov <- stats::setNames(vector("list", length(all_keys)), all_keys)
 
+# Where the new files wait until all four have passed.
+staging <- tempfile("registry-")
+dir.create(staging)
+staged <- lapply(sources, function(s) file.path(staging, basename(s$path)))
+
+# Fetch, or stop with the reason.
+fetch_or_stop <- function(url, dest) {
+  failure <- fetch(url, dest, waits = c(5, 20))
+  if (!is.null(failure)) {
+    stop(url, ": ", failure, "\nnothing was replaced", call. = FALSE)
+  }
+}
+
 for (key in all_keys) {
   src <- sources[[key]]
   p <- list(
@@ -237,7 +266,7 @@ for (key in all_keys) {
   )
 
   if (is.null(input_dir)) {
-    utils::download.file(src$url, src$path, mode = "wb", quiet = TRUE)
+    fetch_or_stop(src$url, staged[[key]])
     p$last_modified <- http_last_modified(src$url)
 
     # The XML is fetched for one field and then DISCARDED: 110 KB of markup is
@@ -245,7 +274,7 @@ for (key in all_keys) {
     # ARE recorded, so a maintainer who archived the file can prove which bytes
     # the stamp was read from, and rebuild the same stamp with --input.
     xml_file <- tempfile(fileext = ".xml")
-    utils::download.file(src$xml, xml_file, mode = "wb", quiet = TRUE)
+    fetch_or_stop(src$xml, xml_file)
     p$date_last_modified <- http_last_modified(src$xml)
     p$date_sha256 <- file_sha256(xml_file)
     p$date_bytes <- as.integer(file.size(xml_file))
@@ -259,7 +288,9 @@ for (key in all_keys) {
     if (!file.exists(from)) {
       stop("no such file: ", from, call. = FALSE)
     }
-    file.copy(from, src$path, overwrite = TRUE)
+    if (!file.copy(from, staged[[key]])) {
+      stop("cannot copy ", from, "\nnothing was replaced", call. = FALSE)
+    }
     p$last_modified <- read_sidecar(paste0(from, ".last-modified"))
 
     # Saved markup beats a date sidecar, and the preference is not arbitrary:
@@ -273,6 +304,10 @@ for (key in all_keys) {
     if (file.exists(xml_from) || file.exists(page_from)) {
       use_xml <- file.exists(xml_from)
       markup <- if (use_xml) xml_from else page_from
+      failure <- if (use_xml) not_the_file(markup)
+      if (!is.null(failure)) {
+        stop(markup, ": ", failure, "\nnothing was replaced", call. = FALSE)
+      }
       p$date_last_modified <- read_sidecar(paste0(markup, ".last-modified"))
       p$date_sha256 <- file_sha256(markup)
       p$date_bytes <- as.integer(file.size(markup))
@@ -299,14 +334,22 @@ for (key in all_keys) {
     }
   }
 
+  # Markup without a readable date is damaged, or has changed shape.
+  # Having no markup at all is allowed, and leaves the snapshot undated.
+  if (!is.na(p$date_sha256) && is.na(p$last_updated)) {
+    stop(
+      src$name, ": no readable date in its markup\nnothing was replaced",
+      call. = FALSE
+    )
+  }
+  check_incoming(key, staged[[key]], src$path, accept_removed)
   prov[[key]] <- p
 }
 
 # --- build ------------------------------------------------------------------
 
-paths <- lapply(sources, function(s) s$path)
-blocks <- build_blocks(paths)
-space <- build_space_blocks(paths)
+blocks <- build_blocks(staged)
+space <- build_space_blocks(staged)
 check_category_coverage(blocks, space)
 
 row_counts <- c(
@@ -323,8 +366,8 @@ meta <- lapply(all_keys, function(key) {
     name = src$name,
     url = src$url,
     path = src$path,
-    sha256 = file_sha256(src$path),
-    bytes = as.integer(file.size(src$path)),
+    sha256 = file_sha256(staged[[key]]),
+    bytes = as.integer(file.size(staged[[key]])),
     # The served dates are kept even though nothing is stamped from them any
     # more. They are facts about the fetch, and one of them is the evidence for
     # why the stamp moved: `last_updated` and `last_modified_date` disagreeing
@@ -392,13 +435,6 @@ meta$version <- stamp(special_keys)
 meta$space_version <- stamp(space_keys)
 
 raddr_registry_data <- list(blocks = blocks, space = space, meta = meta)
-
-save(
-  raddr_registry_data,
-  file = sysdata_path,
-  version = 3,
-  compress = "xz"
-)
 
 # --- inst/COPYRIGHTS --------------------------------------------------------
 
@@ -522,7 +558,25 @@ copyrights <- paste(
   ),
   collapse = "\n"
 )
-writeLines(copyrights, copyrights_path)
+
+# --- write ------------------------------------------------------------------
+
+# The first line of this script that touches a generated file.
+built_sysdata <- file.path(staging, basename(sysdata_path))
+built_copyrights <- file.path(staging, basename(copyrights_path))
+save(
+  raddr_registry_data,
+  file = built_sysdata,
+  version = 3,
+  compress = "xz"
+)
+writeLines(copyrights, built_copyrights)
+replace_files(
+  from = c(unlist(staged), built_sysdata, built_copyrights),
+  to = c(
+    vapply(sources, function(s) s$path, ""), sysdata_path, copyrights_path
+  )
+)
 
 # --- report -----------------------------------------------------------------
 
