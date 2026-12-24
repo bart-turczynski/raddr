@@ -380,13 +380,17 @@ for (locale in list("C", utf8_locales, "ja_JP.SJIS")) {
   })
 }
 
-test_that("non-digits stay NA beside an unreadable element", {
-  # The failed scan used to pass every element, and this one had the width.
-  with_ctype("C", {
-    x <- c(strrep("2", 32L), rawToChar(as.raw(255)), "\u00e9")
-    expect_silent(a <- binary_to_addr(x))
-    expect_true(all(is.na(a)))
-  })
+test_that("an unreadable element as wide as an address is not one", {
+  # The scan failed on this element and so found nothing wrong with it, and its
+  # 32 bytes read as 128.0.0.0.
+  wide <- paste0(rawToChar(as.raw(255)), strrep("0", 31L))
+  for (locale in c("C", "ja_JP.SJIS")) {
+    with_ctype(locale, {
+      expect_silent(a <- binary_to_addr(c(wide, "\u00e9", strrep("0", 32L))))
+      expect_identical(format(a), c(NA, NA, "0.0.0.0"))
+      expect_true(is.na(binary_to_addr(wide)))
+    })
+  }
 })
 
 test_that("a Unicode space still groups digits in a UTF-8 locale", {

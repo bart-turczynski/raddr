@@ -5,7 +5,8 @@
 # and keeps only whether there is one, so there is a single search over blocks,
 # measured in sections 11.1.5 and 11.1.6. `addr_within()` compares each address
 # with its own block and searches nothing. That comparison is kept apart on
-# purpose: it is what the tests hold the matcher against.
+# purpose, to hold the search against. The two share the arithmetic on a prefix,
+# which the tests check against bit strings instead (`slow_prefix_match()`).
 #
 # Same constraint as R/classify.R and for the same reason: no `bitwAnd`
 # anywhere. See R/address.R.

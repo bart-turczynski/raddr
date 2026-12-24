@@ -2040,8 +2040,9 @@ The second is the denylist question and the one with the performance target
 
 There is one search over blocks, and it is `addr_classify()`'s: it finds which
 block holds an address, and `addr_within_any()` keeps whether there is one (#19).
-`addr_within()` keeps its own comparison and searches nothing, so the tests have
-something to hold the search against.
+`addr_within()` keeps its own comparison and searches nothing, so there is
+something to hold the search against. The two share the prefix arithmetic, which
+the tests check against bit strings instead.
 
 **A block is the question being asked, so a bad block errors.** This is the one
 place raddr's decoders do not return `NA` for input they cannot read, and the
@@ -3364,9 +3365,9 @@ early return, and asks `vctrs` only for the groups that have rows.
 Two details in the shipped version are not in the sketch above. The positions
 are `sort(unique(at))` rather than `names(split())`, so the scatter does not
 round-trip integer positions through the character names of a factor level; and
-it does not depend on `at` being ascending even though `order_in_element` makes
-it so, because an invariant that decides *which address gets which embedding*
-should not be held implicitly by a neighboring sort.
+it does not depend on `at` being ascending even though the builder's own sort
+makes it so, because an invariant that decides *which address gets which
+embedding* should not be held implicitly by a neighboring sort.
 
 **What is left is real work.** `extract_embeddings()` is now 0.028 s on the
 random corpus and 2.215 s on the inside-blocks one, and that spread is the

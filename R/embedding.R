@@ -250,9 +250,10 @@ build_embeddings <- function(n, blocks) {
   # so no wall clock could show it and only the decomposition in §11.1.7 did.
   #
   # `split()` on an integer vector groups by `as.factor()`, whose levels are
-  # `sort(unique())`, and `at` is ascending, so `unique(at)` names the groups.
+  # `sort(unique())`, so the groups arrive in ascending position order. `at` is
+  # ascending already; spelling the sort keeps the scatter correct by itself.
   groups <- unname(split(seq_along(at), at))
-  slots[unique(at)] <- vec_chop(rows, indices = groups)
+  slots[sort(unique(at))] <- vec_chop(rows, indices = groups)
   list(
     embeddings = new_list_of(slots, ptype = empty),
     at = at, role = role, class = class
