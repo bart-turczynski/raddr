@@ -51,6 +51,41 @@ classification. Reported in the \code{codes} field of \code{\link[=addr_classify
 }
 }
 
+\section{The codes}{
+
+
+\itemize{
+\item \code{not_a_number} (parse): A dot-separated part is not a number in any radix this dialect reads.
+\item \code{leading_zero} (parse): A part carries a leading zero and this dialect forbids one.
+\item \code{empty_part} (parse): Two consecutive dots, or a leading dot, leave a part empty.
+\item \code{empty_hex} (parse): A part is a digitless "0x" where this dialect requires digits.
+\item \code{out_of_range} (parse): A part exceeds the largest value its position can hold.
+\item \code{wrong_part_count} (parse): The number of dot-separated parts is not one this dialect accepts.
+\item \code{trailing_dot} (parse): The literal ends in a dot that this dialect does not drop.
+\item \code{zone_not_permitted} (parse): The literal carries a zone ID and this dialect has no zone ID at all.
+\item \code{multiple_zones} (parse): More than one "\%", so the zone ID has no single delimiter.
+\item \code{bad_zone} (parse): The zone ID is empty, contains whitespace, or is a number over 4294967295, and this dialect reads none of those.
+\item \code{zone_scope_not_permitted} (parse): The zone ID is a name and this dialect takes a name only on a link-local address or a multicast address of link scope or, under glibc, interface scope. It takes a number on any address.
+\item \code{zone_fold_host_dependent} (parse): The literal is a zoned fe80::/10 address. Apple's inet_pton() clears the second hextet and, where the zone names an interface on the host, writes that interface's index there, so the address bits it returns depend on the host. raddr accepts the literal, keeps the hextet as written and stores the zone beside the bits.
+\item \code{bad_hextet} (parse): A group is not one to four hexadecimal digits.
+\item \code{empty_group} (parse): A stray colon leaves a group empty.
+\item \code{bad_elision} (parse): More than one "::", or a ":::" run.
+\item \code{wrong_group_count} (parse): The literal does not resolve to exactly eight groups.
+\item \code{bad_embedded_ipv4} (parse): The dotted-quad tail is not an address under this dialect's IPv4 rules.
+\item \code{whitespace} (parse): The literal contains whitespace, which this dialect rejects. A dialect other than the getaddrinfo and curl ones reports it only where inet_aton found an address in front of the whitespace.
+\item \code{invalid_encoding} (parse): The element is not readable text: its bytes are invalid in its declared encoding, or it is marked "bytes". No dialect reads it.
+\item \code{nat64_wk_embedded_not_global} (classify): The NAT64 well-known prefix carries a non-global embedded IPv4 address. Translators MUST NOT translate such packets and MUST drop them. The rule binds 64:ff9b::/96 alone -- never a network-specific prefix, and RFC 8215 section 5 says it does not reach 64:ff9b:1::/48.
+\item \code{sixtofour_embedded_not_global} (classify): The 6to4 V4ADDR is not in the format of a global unicast address, so the traffic MUST be silently discarded by both encapsulators and decapsulators. Spelled \code{sixtofour} because a code may not begin with a digit; CPython's \code{ipaddress} names the same property the same way.
+\item \code{teredo_client_not_global} (classify): A global Teredo address MUST embed a global-scope unicast IPv4 as its client address. Only a link-local Teredo identifier MAY embed a private one, so the rule is conditional on the outer address.
+\item \code{nat64_u_byte_nonzero} (classify): Bits 64-71 of an IPv4-embedded IPv6 address are reserved for compatibility with the RFC 4291 host identifier format and MUST be set to zero. They are not. The extracted address is unaffected -- section 2.3's algorithm removes the u octet before reading, and so does raddr -- so this reports a malformed container, not a wrong reading. It can only fire under 64:ff9b:1::/48: at the well-known /96 those bits are inside the prefix and are zero by construction.
+\item \code{link_local_outside_fe80_64} (classify): The address is inside the fe80::/10 reservation but outside fe80::/64: the link-local format fixes the 54 bits after the prefix to zero, so febf::1 matches the registry row without being a link-local address. RFC 4291 states this as a format definition and invokes no RFC 2119 keywords anywhere.
+\item \code{link_local_reserved_range} (classify): The address is in 169.254.0.0/24 or 169.254.255.0/24. Those 512 addresses are reserved for future use and MUST NOT be selected by a host configuring an IPv4 link-local address. The rule binds the host that picks an address, not a packet carrying one.
+\item \code{ipv4_compatible_low_tail} (classify): The deprecated IPv4-compatible tail is below 1.0.0.0, so it lands in 0.0.0.0/8 and is not a host address. Reported rather than suppressed: the exclusion raddr applies is the registry fact that :: and ::1 are separate rows, and implementations are in any case 'not required to support this address type', so a consumer may discount the reading.
+\item \code{nat64_local_layout_unspecified} (classify): raddr read RFC 6052 /48 geometry under 64:ff9b:1::/48, whose syntax RFC 8215 leaves deliberately unspecified -- nodes 'must not make any assumptions regarding the syntax or properties of those addresses (e.g., the existence and location of embedded IPv4 addresses)', lowercase, in a document that invokes no RFC 2119. The extraction is kept because deployments use that geometry, but it is contested rather than implied by the prefix.
+\item \code{ula_l_bit_unset} (classify): The ULA L bit is 0, so the address is in fc00::/8 rather than the locally assigned fd00::/8. RFC 4193 defines only L = 1 and says L = 0 'may be defined in the future'; no allocation mechanism ever was. Such an address is unspecified, not merely unusual.
+}
+}
+
 \section{Why every rule is reported, not only the MUSTs}{
 
 

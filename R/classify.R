@@ -309,7 +309,7 @@ embedded_kind_of <- function(x) {
 # The classify codes for each address, as the `list_of<character>` the record
 # stores.
 #
-# `kind` and `embedded` are passed in rather than recomputed: five of the eight
+# `kind` and `embedded` are passed in rather than recomputed: six of the nine
 # rules are conditional on the mechanism or on the extracted address, and
 # `addr_classify()` has already paid for both lookups.
 classify_codes_of <- function(x, kind, embedded) {
@@ -581,6 +581,11 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #'   \item{`teredo_client_not_global` (`must`)}{a global Teredo address embeds a
 #'     non-global client IPv4 (RFC 4380 section 4). The **server** is not
 #'     graded: the RFC states no equivalent requirement on it.}
+#'   \item{`nat64_u_byte_nonzero` (`must`)}{bits 64-71 of an address with an
+#'     embedded IPv4 address are reserved and MUST be zero (RFC 6052 section
+#'     2.2), and here they are not. The extracted address is unaffected, because
+#'     those bits are skipped. Only `64:ff9b:1::/48` can carry it: under
+#'     `64:ff9b::/96` the bits are part of the prefix.}
 #'   \item{`link_local_outside_fe80_64` (`must`)}{`febf::1` matches the
 #'     `fe80::/10` registry row but is not a link-local address -- RFC 4291
 #'     section 2.5.6 fixes the next 54 bits to zero. Both CPython's

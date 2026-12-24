@@ -30,9 +30,11 @@
 #'     allowed and ignored, so `0177.0.0.1` is **177.0.0.1** and not
 #'     `127.0.0.1`.}
 #'   \item{`addr_aton()`}{Apple `inet_aton()`. Hex, octal and short forms, and
-#'     three quirks worth knowing: a whole-host number is truncated to 32 bits
-#'     rather than rejected, so `4294967296` is `0.0.0.0`; parsing stops at the
-#'     first whitespace character and ignores the rest, so `1.2.3.4 junk` is an
+#'     four quirks worth knowing: a whole-host number is truncated to 32 bits
+#'     rather than rejected, so `4294967296` is `0.0.0.0`; a part of a dotted
+#'     literal wraps at 64 bits before its range is checked, so
+#'     `1.18446744073709551617` is `1.0.0.1`; parsing stops at the first
+#'     whitespace character and ignores the rest, so `1.2.3.4 junk` is an
 #'     address; and a digitless `0x` is tolerated in any part but the last.
 #'     `inet_aton()` is `AF_INET` by signature, so it rejects **every** IPv6
 #'     literal.}
@@ -154,10 +156,17 @@
 #' @section What these do not give you:
 #'
 #' These are shortcuts for a caller who has already chosen a dialect. They
-#' return a bare address, so a rejected input comes back as `NA` with no reason
-#' attached. The total, outcome-bearing form -- every reading at once, with the
-#' reason codes -- is [addr_parse()], and its result is what [addr_reading()]
-#' reads a single dialect back out of.
+#' return a bare address, and that leaves two things out:
+#'
+#' * **Why there is no address.** `999.1.1.1` is an address that failed, and
+#'   `example.com` never looked like one. Both come back as `NA`.
+#' * **That the spelling was unusual.** `addr_whatwg("2024")` returns
+#'   `0.0.7.232` with no note that other systems read no address there.
+#'
+#' [addr_parse()] says both. It holds the four stored readings at once with
+#' their outcomes and reason codes, and [addr_reading()] and [addr_outcome()]
+#' answer for any dialect on this page. Its help also says what counts as an
+#' attempt at an address.
 #'
 #' @section Provenance:
 #'
@@ -213,6 +222,10 @@
 #' addr_aton_musl("127.0.0.1 ")
 #' addr_getaddrinfo("0177.0.0.1")
 #' addr_getaddrinfo_glibc("0177.0.0.1")
+#'
+#' # NA for a failed address and for a name alike; addr_parse() tells them apart
+#' addr_strict(c("999.1.1.1", "example.com"))
+#' addr_outcome(addr_parse(c("999.1.1.1", "example.com")), "strict")
 #'
 #' # The zone travels beside the bits, so it does not affect equality
 #' addr_pton("fe80::1%lo0") == addr_pton("fe80::1%en0")

@@ -139,6 +139,11 @@ and decapsulators to discard the traffic silently.}
 \item{\code{teredo_client_not_global} (\code{must})}{a global Teredo address embeds a
 non-global client IPv4 (RFC 4380 section 4). The \strong{server} is not
 graded: the RFC states no equivalent requirement on it.}
+\item{\code{nat64_u_byte_nonzero} (\code{must})}{bits 64-71 of an address with an
+embedded IPv4 address are reserved and MUST be zero (RFC 6052 section
+2.2), and here they are not. The extracted address is unaffected, because
+those bits are skipped. Only \verb{64:ff9b:1::/48} can carry it: under
+\verb{64:ff9b::/96} the bits are part of the prefix.}
 \item{\code{link_local_outside_fe80_64} (\code{must})}{\verb{febf::1} matches the
 \verb{fe80::/10} registry row but is not a link-local address -- RFC 4291
 section 2.5.6 fixes the next 54 bits to zero. Both CPython's

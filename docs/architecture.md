@@ -615,9 +615,10 @@ The committed zoned rows inside the block all start at `fe80`. The upper bound
 was run by hand on macOS 26.7.1 **[verified 2026-12-13]**: `febf::1%lo0` gives
 `febf:1::1` and `febf:abcd::1%1` gives `febf::1`, while `fe7f:abcd::1%lo0` and
 `fec0:abcd::1%lo0` are unchanged. The same run showed that an **empty** zone
-clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. raddr keeps `abcd` there
-and marks nothing, so that difference goes unreported. No fixture holds these
-rows.
+clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. raddr does the same: an
+empty zone needs no interface lookup, so `addr_pton("fe80:abcd::1%")` is `fe80::1`
+with an empty zone and no code. `apple-empty-zone.csv` holds the empty-zone rows;
+no fixture holds the others.
 
 **On glibc and musl the fold cannot arise, because `inet_pton` takes no zone ID
 at all [verified 2026-07-29].** Any literal containing a `%` is a rejection
@@ -1164,7 +1165,7 @@ to ship only the MUST rules:
 
 Shipping only the MUSTs would collapse a spectrum into a binary — the move raddr
 exists to refuse. So a weaker rule is still reported, and the *grade* is what
-says not to act on it as though it were a MUST. It is `NA` for all 16 parse
+says not to act on it as though it were a MUST. It is `NA` for all 19 parse
 codes, and that is the honest value rather than a filler: those describe what a
 parser **did** with a literal, not what a specification mandates about an
 address. A `stopifnot` in `R/codes.R` makes the two layers divide exactly on it.
@@ -1889,7 +1890,7 @@ dialect out of an existing `raddr_parse`, use `addr_reading(p, dialect)`.
 `addr_reading()`'s `dialect` argument is a view selector on output, not a
 leniency knob on input, so P3 is unaffected. It admits **every** dialect name;
 `raddr_parse` stores only the four primitives. The two compositions are resolved
-from those on request (§3.2), and the six Linux dialects from `input` (§5.2.1).
+from those on request (§3.2), and the eight Linux dialects from `input` (§5.2.1).
 
 **P2 is scoped to `addr_parse()`, deliberately.** The single-dialect parsers
 return a bare `raddr_address`, so a rejected input comes back as `NA` — which is
