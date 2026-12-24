@@ -1,0 +1,649 @@
+input,dialect,address,outcome,codes
+127.0.0.1,getaddrinfo,127.0.0.1,ok,
+127.0.0.1,curl,127.0.0.1,ok,
+127.0.0.1,getaddrinfo_glibc,127.0.0.1,ok,
+127.0.0.1,curl_glibc,127.0.0.1,ok,
+127.0.0.1,getaddrinfo_musl,127.0.0.1,ok,
+127.0.0.1,curl_musl,127.0.0.1,ok,
+255.255.255.255,getaddrinfo,255.255.255.255,ok,
+255.255.255.255,curl,255.255.255.255,ok,
+255.255.255.255,getaddrinfo_glibc,255.255.255.255,ok,
+255.255.255.255,curl_glibc,255.255.255.255,ok,
+255.255.255.255,getaddrinfo_musl,255.255.255.255,ok,
+255.255.255.255,curl_musl,255.255.255.255,ok,
+0.0.0.0,getaddrinfo,0.0.0.0,ok,
+0.0.0.0,curl,0.0.0.0,ok,
+0.0.0.0,getaddrinfo_glibc,0.0.0.0,ok,
+0.0.0.0,curl_glibc,0.0.0.0,ok,
+0.0.0.0,getaddrinfo_musl,0.0.0.0,ok,
+0.0.0.0,curl_musl,0.0.0.0,ok,
+1.2.3.256,getaddrinfo,,rejected,out_of_range
+1.2.3.256,curl,,rejected,out_of_range
+1.2.3.256,getaddrinfo_glibc,,rejected,out_of_range
+1.2.3.256,curl_glibc,,rejected,out_of_range
+1.2.3.256,getaddrinfo_musl,,rejected,out_of_range
+1.2.3.256,curl_musl,,rejected,out_of_range
+1.2.3.4.5,getaddrinfo,,rejected,wrong_part_count
+1.2.3.4.5,curl,,rejected,wrong_part_count
+1.2.3.4.5,getaddrinfo_glibc,,rejected,wrong_part_count
+1.2.3.4.5,curl_glibc,,rejected,wrong_part_count
+1.2.3.4.5,getaddrinfo_musl,,rejected,wrong_part_count
+1.2.3.4.5,curl_musl,,rejected,wrong_part_count
+1..2.3,getaddrinfo,,rejected,empty_part
+1..2.3,curl,,rejected,empty_part
+1..2.3,getaddrinfo_glibc,,rejected,empty_part
+1..2.3,curl_glibc,,rejected,empty_part
+1..2.3,getaddrinfo_musl,,rejected,empty_part
+1..2.3,curl_musl,,rejected,empty_part
+1.2.3.4x,getaddrinfo,,not_an_address,
+1.2.3.4x,curl,,not_an_address,
+1.2.3.4x,getaddrinfo_glibc,,not_an_address,
+1.2.3.4x,curl_glibc,,not_an_address,
+1.2.3.4x,getaddrinfo_musl,,not_an_address,
+1.2.3.4x,curl_musl,,not_an_address,
+0177.0.0.1,getaddrinfo,177.0.0.1,ok,
+0177.0.0.1,curl,127.0.0.1,ok,
+0177.0.0.1,getaddrinfo_glibc,127.0.0.1,ok,
+0177.0.0.1,curl_glibc,127.0.0.1,ok,
+0177.0.0.1,getaddrinfo_musl,127.0.0.1,ok,
+0177.0.0.1,curl_musl,127.0.0.1,ok,
+010.0.0.1,getaddrinfo,10.0.0.1,ok,
+010.0.0.1,curl,8.0.0.1,ok,
+010.0.0.1,getaddrinfo_glibc,8.0.0.1,ok,
+010.0.0.1,curl_glibc,8.0.0.1,ok,
+010.0.0.1,getaddrinfo_musl,8.0.0.1,ok,
+010.0.0.1,curl_musl,8.0.0.1,ok,
+192.0.048.1,getaddrinfo,192.0.48.1,ok,
+192.0.048.1,curl,192.0.48.1,ok,
+192.0.048.1,getaddrinfo_glibc,,rejected,not_a_number leading_zero
+192.0.048.1,curl_glibc,,rejected,not_a_number leading_zero
+192.0.048.1,getaddrinfo_musl,,rejected,not_a_number leading_zero
+192.0.048.1,curl_musl,192.0.48.1,ok,
+09.0.0.1,getaddrinfo,9.0.0.1,ok,
+09.0.0.1,curl,9.0.0.1,ok,
+09.0.0.1,getaddrinfo_glibc,,rejected,not_a_number leading_zero
+09.0.0.1,curl_glibc,,rejected,not_a_number leading_zero
+09.0.0.1,getaddrinfo_musl,,rejected,not_a_number leading_zero
+09.0.0.1,curl_musl,9.0.0.1,ok,
+0x7f.0.0.1,getaddrinfo,127.0.0.1,ok,
+0x7f.0.0.1,curl,127.0.0.1,ok,
+0x7f.0.0.1,getaddrinfo_glibc,127.0.0.1,ok,
+0x7f.0.0.1,curl_glibc,127.0.0.1,ok,
+0x7f.0.0.1,getaddrinfo_musl,127.0.0.1,ok,
+0x7f.0.0.1,curl_musl,127.0.0.1,ok,
+0x7f000001,getaddrinfo,127.0.0.1,ok,
+0x7f000001,curl,127.0.0.1,ok,
+0x7f000001,getaddrinfo_glibc,127.0.0.1,ok,
+0x7f000001,curl_glibc,127.0.0.1,ok,
+0x7f000001,getaddrinfo_musl,127.0.0.1,ok,
+0x7f000001,curl_musl,127.0.0.1,ok,
+2130706433,getaddrinfo,127.0.0.1,ok,
+2130706433,curl,127.0.0.1,ok,
+2130706433,getaddrinfo_glibc,127.0.0.1,ok,
+2130706433,curl_glibc,127.0.0.1,ok,
+2130706433,getaddrinfo_musl,127.0.0.1,ok,
+2130706433,curl_musl,127.0.0.1,ok,
+017700000001,getaddrinfo,127.0.0.1,ok,
+017700000001,curl,127.0.0.1,ok,
+017700000001,getaddrinfo_glibc,127.0.0.1,ok,
+017700000001,curl_glibc,127.0.0.1,ok,
+017700000001,getaddrinfo_musl,127.0.0.1,ok,
+017700000001,curl_musl,127.0.0.1,ok,
+127.1,getaddrinfo,127.0.0.1,ok,
+127.1,curl,127.0.0.1,ok,
+127.1,getaddrinfo_glibc,127.0.0.1,ok,
+127.1,curl_glibc,127.0.0.1,ok,
+127.1,getaddrinfo_musl,127.0.0.1,ok,
+127.1,curl_musl,127.0.0.1,ok,
+1.2.65535,getaddrinfo,1.2.255.255,ok,
+1.2.65535,curl,1.2.255.255,ok,
+1.2.65535,getaddrinfo_glibc,1.2.255.255,ok,
+1.2.65535,curl_glibc,1.2.255.255,ok,
+1.2.65535,getaddrinfo_musl,1.2.255.255,ok,
+1.2.65535,curl_musl,1.2.255.255,ok,
+1.2.65536,getaddrinfo,,rejected,out_of_range wrong_part_count
+1.2.65536,curl,,rejected,out_of_range wrong_part_count
+1.2.65536,getaddrinfo_glibc,,rejected,out_of_range wrong_part_count
+1.2.65536,curl_glibc,,rejected,out_of_range wrong_part_count
+1.2.65536,getaddrinfo_musl,,rejected,out_of_range wrong_part_count
+1.2.65536,curl_musl,,rejected,out_of_range wrong_part_count
+4294967295,getaddrinfo,255.255.255.255,ok,
+4294967295,curl,255.255.255.255,ok,
+4294967295,getaddrinfo_glibc,255.255.255.255,ok,
+4294967295,curl_glibc,255.255.255.255,ok,
+4294967295,getaddrinfo_musl,255.255.255.255,ok,
+4294967295,curl_musl,255.255.255.255,ok,
+4294967296,getaddrinfo,0.0.0.0,ok,
+4294967296,curl,0.0.0.0,ok,
+4294967296,getaddrinfo_glibc,,rejected,out_of_range wrong_part_count
+4294967296,curl_glibc,,rejected,out_of_range wrong_part_count
+4294967296,getaddrinfo_musl,,rejected,out_of_range wrong_part_count
+4294967296,curl_musl,,rejected,out_of_range wrong_part_count
+4294967297,getaddrinfo,0.0.0.1,ok,
+4294967297,curl,0.0.0.1,ok,
+4294967297,getaddrinfo_glibc,,rejected,out_of_range wrong_part_count
+4294967297,curl_glibc,,rejected,out_of_range wrong_part_count
+4294967297,getaddrinfo_musl,,rejected,out_of_range wrong_part_count
+4294967297,curl_musl,,rejected,out_of_range wrong_part_count
+1.4294967296,getaddrinfo,,rejected,out_of_range wrong_part_count
+1.4294967296,curl,,rejected,out_of_range wrong_part_count
+1.4294967296,getaddrinfo_glibc,,rejected,out_of_range wrong_part_count
+1.4294967296,curl_glibc,,rejected,out_of_range wrong_part_count
+1.4294967296,getaddrinfo_musl,,rejected,out_of_range wrong_part_count
+1.4294967296,curl_musl,,rejected,out_of_range wrong_part_count
+0x.1,getaddrinfo,0.0.0.1,ok,
+0x.1,curl,0.0.0.1,ok,
+0x.1,getaddrinfo_glibc,,rejected,not_a_number empty_hex wrong_part_count
+0x.1,curl_glibc,,rejected,not_a_number empty_hex wrong_part_count
+0x.1,getaddrinfo_musl,,rejected,not_a_number empty_hex wrong_part_count
+0x.1,curl_musl,,rejected,not_a_number empty_hex wrong_part_count
+0x,getaddrinfo,,rejected,not_a_number empty_hex wrong_part_count
+0x,curl,,rejected,not_a_number empty_hex wrong_part_count
+0x,getaddrinfo_glibc,,rejected,not_a_number empty_hex wrong_part_count
+0x,curl_glibc,,rejected,not_a_number empty_hex wrong_part_count
+0x,getaddrinfo_musl,,rejected,not_a_number empty_hex wrong_part_count
+0x,curl_musl,,rejected,not_a_number empty_hex wrong_part_count
+1.0x,getaddrinfo,,rejected,not_a_number empty_hex wrong_part_count
+1.0x,curl,,rejected,not_a_number empty_hex wrong_part_count
+1.0x,getaddrinfo_glibc,,rejected,not_a_number empty_hex wrong_part_count
+1.0x,curl_glibc,,rejected,not_a_number empty_hex wrong_part_count
+1.0x,getaddrinfo_musl,,rejected,not_a_number empty_hex wrong_part_count
+1.0x,curl_musl,,rejected,not_a_number empty_hex wrong_part_count
+0900000000000,getaddrinfo,,rejected,not_a_number out_of_range wrong_part_count
+0900000000000,curl,,rejected,not_a_number out_of_range wrong_part_count
+0900000000000,getaddrinfo_glibc,,rejected,not_a_number leading_zero wrong_part_count
+0900000000000,curl_glibc,,rejected,not_a_number leading_zero wrong_part_count
+0900000000000,getaddrinfo_musl,,rejected,not_a_number leading_zero wrong_part_count
+0900000000000,curl_musl,,rejected,not_a_number out_of_range wrong_part_count
+0x1g00000000.1,getaddrinfo,,rejected,not_a_number wrong_part_count
+0x1g00000000.1,curl,,rejected,not_a_number wrong_part_count
+0x1g00000000.1,getaddrinfo_glibc,,rejected,not_a_number wrong_part_count
+0x1g00000000.1,curl_glibc,,rejected,not_a_number wrong_part_count
+0x1g00000000.1,getaddrinfo_musl,,rejected,not_a_number wrong_part_count
+0x1g00000000.1,curl_musl,,rejected,not_a_number wrong_part_count
+1.2.3.4.,getaddrinfo,,rejected,trailing_dot
+1.2.3.4.,curl,,rejected,trailing_dot
+1.2.3.4.,getaddrinfo_glibc,,rejected,trailing_dot
+1.2.3.4.,curl_glibc,,rejected,trailing_dot
+1.2.3.4.,getaddrinfo_musl,,rejected,trailing_dot
+1.2.3.4.,curl_musl,1.2.3.4,ok,
+1.2.3.,getaddrinfo,,rejected,trailing_dot
+1.2.3.,curl,,rejected,trailing_dot
+1.2.3.,getaddrinfo_glibc,,rejected,trailing_dot
+1.2.3.,curl_glibc,,rejected,trailing_dot
+1.2.3.,getaddrinfo_musl,,rejected,trailing_dot
+1.2.3.,curl_musl,1.2.0.3,ok,
+1.2.3..,getaddrinfo,,not_an_address,
+1.2.3..,curl,,not_an_address,
+1.2.3..,getaddrinfo_glibc,,not_an_address,
+1.2.3..,curl_glibc,,not_an_address,
+1.2.3..,getaddrinfo_musl,,not_an_address,
+1.2.3..,curl_musl,,not_an_address,
+127.1.,getaddrinfo,,rejected,trailing_dot
+127.1.,curl,,rejected,trailing_dot
+127.1.,getaddrinfo_glibc,,rejected,trailing_dot
+127.1.,curl_glibc,,rejected,trailing_dot
+127.1.,getaddrinfo_musl,,rejected,trailing_dot
+127.1.,curl_musl,127.0.0.1,ok,
+.,getaddrinfo,,not_an_address,
+.,curl,,not_an_address,
+.,getaddrinfo_glibc,,not_an_address,
+.,curl_glibc,,not_an_address,
+.,getaddrinfo_musl,,not_an_address,
+.,curl_musl,,not_an_address,
+,getaddrinfo,,not_an_address,
+,curl,,not_an_address,
+,getaddrinfo_glibc,,not_an_address,
+,curl_glibc,,not_an_address,
+,getaddrinfo_musl,,not_an_address,
+,curl_musl,,not_an_address,
+1.2.3.4\s,getaddrinfo,,rejected,whitespace
+1.2.3.4\s,curl,1.2.3.4,ok,
+1.2.3.4\s,getaddrinfo_glibc,,rejected,whitespace
+1.2.3.4\s,curl_glibc,,rejected,whitespace
+1.2.3.4\s,getaddrinfo_musl,,rejected,whitespace
+1.2.3.4\s,curl_musl,,rejected,whitespace
+1.2.3.4\t,getaddrinfo,,rejected,whitespace
+1.2.3.4\t,curl,1.2.3.4,ok,
+1.2.3.4\t,getaddrinfo_glibc,,rejected,whitespace
+1.2.3.4\t,curl_glibc,,rejected,whitespace
+1.2.3.4\t,getaddrinfo_musl,,rejected,whitespace
+1.2.3.4\t,curl_musl,,rejected,whitespace
+1.2.3.4\n,getaddrinfo,,rejected,whitespace
+1.2.3.4\n,curl,1.2.3.4,ok,
+1.2.3.4\n,getaddrinfo_glibc,,rejected,whitespace
+1.2.3.4\n,curl_glibc,,rejected,whitespace
+1.2.3.4\n,getaddrinfo_musl,,rejected,whitespace
+1.2.3.4\n,curl_musl,,rejected,whitespace
+1.2.3.4\sjunk,getaddrinfo,,rejected,whitespace
+1.2.3.4\sjunk,curl,1.2.3.4,ok,
+1.2.3.4\sjunk,getaddrinfo_glibc,,rejected,whitespace
+1.2.3.4\sjunk,curl_glibc,,rejected,whitespace
+1.2.3.4\sjunk,getaddrinfo_musl,,rejected,whitespace
+1.2.3.4\sjunk,curl_musl,,rejected,whitespace
+1.2.3.4\s:5,getaddrinfo,,rejected,bad_embedded_ipv4 whitespace
+1.2.3.4\s:5,curl,1.2.3.4,ok,
+1.2.3.4\s:5,getaddrinfo_glibc,,rejected,bad_embedded_ipv4 whitespace
+1.2.3.4\s:5,curl_glibc,,rejected,bad_embedded_ipv4 whitespace
+1.2.3.4\s:5,getaddrinfo_musl,,rejected,bad_embedded_ipv4 whitespace
+1.2.3.4\s:5,curl_musl,,rejected,bad_embedded_ipv4 whitespace
+0177.1\sx,getaddrinfo,,rejected,whitespace
+0177.1\sx,curl,127.0.0.1,ok,
+0177.1\sx,getaddrinfo_glibc,,rejected,whitespace
+0177.1\sx,curl_glibc,,rejected,whitespace
+0177.1\sx,getaddrinfo_musl,,rejected,whitespace
+0177.1\sx,curl_musl,,rejected,whitespace
+1.2\s.3.4,getaddrinfo,,rejected,not_a_number whitespace
+1.2\s.3.4,curl,1.0.0.2,ok,
+1.2\s.3.4,getaddrinfo_glibc,,rejected,not_a_number whitespace
+1.2\s.3.4,curl_glibc,,rejected,not_a_number whitespace
+1.2\s.3.4,getaddrinfo_musl,,rejected,not_a_number whitespace
+1.2\s.3.4,curl_musl,,rejected,not_a_number whitespace
+\s1.2.3.4,getaddrinfo,,rejected,not_a_number empty_part whitespace
+\s1.2.3.4,curl,,rejected,not_a_number empty_part
+\s1.2.3.4,getaddrinfo_glibc,,rejected,not_a_number empty_part whitespace
+\s1.2.3.4,curl_glibc,,rejected,not_a_number empty_part whitespace
+\s1.2.3.4,getaddrinfo_musl,,rejected,not_a_number whitespace
+\s1.2.3.4,curl_musl,,rejected,not_a_number whitespace
+\t1.2.3.4,getaddrinfo,,rejected,not_a_number empty_part whitespace
+\t1.2.3.4,curl,,rejected,not_a_number empty_part
+\t1.2.3.4,getaddrinfo_glibc,,rejected,not_a_number empty_part whitespace
+\t1.2.3.4,curl_glibc,,rejected,not_a_number empty_part whitespace
+\t1.2.3.4,getaddrinfo_musl,,rejected,not_a_number whitespace
+\t1.2.3.4,curl_musl,,rejected,not_a_number whitespace
+1.2.3.256\sx,getaddrinfo,,rejected,whitespace
+1.2.3.256\sx,curl,,not_an_address,
+1.2.3.256\sx,getaddrinfo_glibc,,rejected,whitespace
+1.2.3.256\sx,curl_glibc,,rejected,whitespace
+1.2.3.256\sx,getaddrinfo_musl,,rejected,whitespace
+1.2.3.256\sx,curl_musl,,rejected,whitespace
+0xg\sx,getaddrinfo,,rejected,whitespace
+0xg\sx,curl,,not_an_address,
+0xg\sx,getaddrinfo_glibc,,rejected,whitespace
+0xg\sx,curl_glibc,,rejected,whitespace
+0xg\sx,getaddrinfo_musl,,rejected,whitespace
+0xg\sx,curl_musl,,rejected,whitespace
+\s,getaddrinfo,,rejected,whitespace
+\s,curl,,not_an_address,
+\s,getaddrinfo_glibc,,rejected,whitespace
+\s,curl_glibc,,rejected,whitespace
+\s,getaddrinfo_musl,,rejected,whitespace
+\s,curl_musl,,rejected,whitespace
+x\s1.2.3.4,getaddrinfo,,rejected,not_a_number whitespace
+x\s1.2.3.4,curl,,rejected,not_a_number
+x\s1.2.3.4,getaddrinfo_glibc,,rejected,not_a_number whitespace
+x\s1.2.3.4,curl_glibc,,rejected,not_a_number whitespace
+x\s1.2.3.4,getaddrinfo_musl,,rejected,not_a_number whitespace
+x\s1.2.3.4,curl_musl,,rejected,not_a_number whitespace
+example.com,getaddrinfo,,not_an_address,
+example.com,curl,,not_an_address,
+example.com,getaddrinfo_glibc,,not_an_address,
+example.com,curl_glibc,,not_an_address,
+example.com,getaddrinfo_musl,,not_an_address,
+example.com,curl_musl,,not_an_address,
+example\scom,getaddrinfo,,rejected,whitespace
+example\scom,curl,,not_an_address,
+example\scom,getaddrinfo_glibc,,rejected,whitespace
+example\scom,curl_glibc,,rejected,whitespace
+example\scom,getaddrinfo_musl,,rejected,whitespace
+example\scom,curl_musl,,rejected,whitespace
+foo.09,getaddrinfo,,rejected,not_a_number wrong_part_count
+foo.09,curl,,rejected,not_a_number wrong_part_count
+foo.09,getaddrinfo_glibc,,rejected,not_a_number leading_zero wrong_part_count
+foo.09,curl_glibc,,rejected,not_a_number leading_zero wrong_part_count
+foo.09,getaddrinfo_musl,,rejected,not_a_number leading_zero wrong_part_count
+foo.09,curl_musl,,rejected,not_a_number wrong_part_count
+1.2.3.4%eth0,getaddrinfo,,not_an_address,
+1.2.3.4%eth0,curl,,not_an_address,
+1.2.3.4%eth0,getaddrinfo_glibc,,not_an_address,
+1.2.3.4%eth0,curl_glibc,,not_an_address,
+1.2.3.4%eth0,getaddrinfo_musl,,not_an_address,
+1.2.3.4%eth0,curl_musl,,not_an_address,
+1.2.3.4%et\sh,getaddrinfo,,not_an_address,
+1.2.3.4%et\sh,curl,,not_an_address,
+1.2.3.4%et\sh,getaddrinfo_glibc,,not_an_address,
+1.2.3.4%et\sh,curl_glibc,,not_an_address,
+1.2.3.4%et\sh,getaddrinfo_musl,,not_an_address,
+1.2.3.4%et\sh,curl_musl,,not_an_address,
+::,getaddrinfo,0000:0000:0000:0000:0000:0000:0000:0000,ok,
+::,curl,0000:0000:0000:0000:0000:0000:0000:0000,ok,
+::,getaddrinfo_glibc,0000:0000:0000:0000:0000:0000:0000:0000,ok,
+::,curl_glibc,0000:0000:0000:0000:0000:0000:0000:0000,ok,
+::,getaddrinfo_musl,0000:0000:0000:0000:0000:0000:0000:0000,ok,
+::,curl_musl,0000:0000:0000:0000:0000:0000:0000:0000,ok,
+::1,getaddrinfo,0000:0000:0000:0000:0000:0000:0000:0001,ok,
+::1,curl,0000:0000:0000:0000:0000:0000:0000:0001,ok,
+::1,getaddrinfo_glibc,0000:0000:0000:0000:0000:0000:0000:0001,ok,
+::1,curl_glibc,0000:0000:0000:0000:0000:0000:0000:0001,ok,
+::1,getaddrinfo_musl,0000:0000:0000:0000:0000:0000:0000:0001,ok,
+::1,curl_musl,0000:0000:0000:0000:0000:0000:0000:0001,ok,
+2001:db8::1,getaddrinfo,2001:0db8:0000:0000:0000:0000:0000:0001,ok,
+2001:db8::1,curl,2001:0db8:0000:0000:0000:0000:0000:0001,ok,
+2001:db8::1,getaddrinfo_glibc,2001:0db8:0000:0000:0000:0000:0000:0001,ok,
+2001:db8::1,curl_glibc,2001:0db8:0000:0000:0000:0000:0000:0001,ok,
+2001:db8::1,getaddrinfo_musl,2001:0db8:0000:0000:0000:0000:0000:0001,ok,
+2001:db8::1,curl_musl,2001:0db8:0000:0000:0000:0000:0000:0001,ok,
+1:2:3:4:5:6:7:8,getaddrinfo,0001:0002:0003:0004:0005:0006:0007:0008,ok,
+1:2:3:4:5:6:7:8,curl,0001:0002:0003:0004:0005:0006:0007:0008,ok,
+1:2:3:4:5:6:7:8,getaddrinfo_glibc,0001:0002:0003:0004:0005:0006:0007:0008,ok,
+1:2:3:4:5:6:7:8,curl_glibc,0001:0002:0003:0004:0005:0006:0007:0008,ok,
+1:2:3:4:5:6:7:8,getaddrinfo_musl,0001:0002:0003:0004:0005:0006:0007:0008,ok,
+1:2:3:4:5:6:7:8,curl_musl,0001:0002:0003:0004:0005:0006:0007:0008,ok,
+1:2:3:4:5:6:7,getaddrinfo,,rejected,wrong_group_count
+1:2:3:4:5:6:7,curl,,rejected,wrong_group_count
+1:2:3:4:5:6:7,getaddrinfo_glibc,,rejected,wrong_group_count
+1:2:3:4:5:6:7,curl_glibc,,rejected,wrong_group_count
+1:2:3:4:5:6:7,getaddrinfo_musl,,rejected,wrong_group_count
+1:2:3:4:5:6:7,curl_musl,,rejected,wrong_group_count
+1::2::3,getaddrinfo,,rejected,bad_elision
+1::2::3,curl,,rejected,bad_elision
+1::2::3,getaddrinfo_glibc,,rejected,bad_elision
+1::2::3,curl_glibc,,rejected,bad_elision
+1::2::3,getaddrinfo_musl,,rejected,bad_elision
+1::2::3,curl_musl,,rejected,bad_elision
+12345::,getaddrinfo,,rejected,bad_hextet
+12345::,curl,,rejected,bad_hextet
+12345::,getaddrinfo_glibc,,rejected,bad_hextet
+12345::,curl_glibc,,rejected,bad_hextet
+12345::,getaddrinfo_musl,,rejected,bad_hextet
+12345::,curl_musl,,rejected,bad_hextet
+00001::,getaddrinfo,0001:0000:0000:0000:0000:0000:0000:0000,ok,
+00001::,curl,0001:0000:0000:0000:0000:0000:0000:0000,ok,
+00001::,getaddrinfo_glibc,,rejected,bad_hextet
+00001::,curl_glibc,,rejected,bad_hextet
+00001::,getaddrinfo_musl,,rejected,bad_hextet
+00001::,curl_musl,,rejected,bad_hextet
+g::,getaddrinfo,,rejected,bad_hextet
+g::,curl,,rejected,bad_hextet
+g::,getaddrinfo_glibc,,rejected,bad_hextet
+g::,curl_glibc,,rejected,bad_hextet
+g::,getaddrinfo_musl,,rejected,bad_hextet
+g::,curl_musl,,rejected,bad_hextet
+::1:,getaddrinfo,,rejected,empty_group
+::1:,curl,,rejected,empty_group
+::1:,getaddrinfo_glibc,,rejected,empty_group
+::1:,curl_glibc,,rejected,empty_group
+::1:,getaddrinfo_musl,,rejected,empty_group
+::1:,curl_musl,,rejected,empty_group
+1.2.3.4:80,getaddrinfo,,rejected,bad_embedded_ipv4
+1.2.3.4:80,curl,,rejected,bad_embedded_ipv4
+1.2.3.4:80,getaddrinfo_glibc,,rejected,bad_embedded_ipv4
+1.2.3.4:80,curl_glibc,,rejected,bad_embedded_ipv4
+1.2.3.4:80,getaddrinfo_musl,,rejected,bad_embedded_ipv4
+1.2.3.4:80,curl_musl,,rejected,bad_embedded_ipv4
+[::1],getaddrinfo,,rejected,bad_hextet
+[::1],curl,,rejected,bad_hextet
+[::1],getaddrinfo_glibc,,rejected,bad_hextet
+[::1],curl_glibc,,rejected,bad_hextet
+[::1],getaddrinfo_musl,,rejected,bad_hextet
+[::1],curl_musl,,rejected,bad_hextet
+::ffff:1.2.3.4,getaddrinfo,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.4,curl,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.4,getaddrinfo_glibc,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.4,curl_glibc,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.4,getaddrinfo_musl,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.4,curl_musl,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.04,getaddrinfo,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.04,curl,0000:0000:0000:0000:0000:ffff:0102:0304,ok,
+::ffff:1.2.3.04,getaddrinfo_glibc,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.04,curl_glibc,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.04,getaddrinfo_musl,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.04,curl_musl,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.256,getaddrinfo,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.256,curl,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.256,getaddrinfo_glibc,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.256,curl_glibc,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.256,getaddrinfo_musl,,rejected,bad_embedded_ipv4
+::ffff:1.2.3.256,curl_musl,,rejected,bad_embedded_ipv4
+::ffff:0x7f.1,getaddrinfo,,rejected,bad_embedded_ipv4
+::ffff:0x7f.1,curl,,rejected,bad_embedded_ipv4
+::ffff:0x7f.1,getaddrinfo_glibc,,rejected,bad_embedded_ipv4
+::ffff:0x7f.1,curl_glibc,,rejected,bad_embedded_ipv4
+::ffff:0x7f.1,getaddrinfo_musl,,rejected,bad_embedded_ipv4
+::ffff:0x7f.1,curl_musl,,rejected,bad_embedded_ipv4
+64:ff9b::192.0.2.33,getaddrinfo,0064:ff9b:0000:0000:0000:0000:c000:0221,ok,
+64:ff9b::192.0.2.33,curl,0064:ff9b:0000:0000:0000:0000:c000:0221,ok,
+64:ff9b::192.0.2.33,getaddrinfo_glibc,0064:ff9b:0000:0000:0000:0000:c000:0221,ok,
+64:ff9b::192.0.2.33,curl_glibc,0064:ff9b:0000:0000:0000:0000:c000:0221,ok,
+64:ff9b::192.0.2.33,getaddrinfo_musl,0064:ff9b:0000:0000:0000:0000:c000:0221,ok,
+64:ff9b::192.0.2.33,curl_musl,0064:ff9b:0000:0000:0000:0000:c000:0221,ok,
+::1\s,getaddrinfo,,rejected,bad_hextet whitespace
+::1\s,curl,,rejected,bad_hextet
+::1\s,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+::1\s,curl_glibc,,rejected,bad_hextet whitespace
+::1\s,getaddrinfo_musl,,rejected,bad_hextet whitespace
+::1\s,curl_musl,,rejected,bad_hextet whitespace
+\s::1,getaddrinfo,,rejected,bad_hextet whitespace
+\s::1,curl,,rejected,bad_hextet
+\s::1,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+\s::1,curl_glibc,,rejected,bad_hextet whitespace
+\s::1,getaddrinfo_musl,,rejected,bad_hextet whitespace
+\s::1,curl_musl,,rejected,bad_hextet whitespace
+::1\t,getaddrinfo,,rejected,bad_hextet whitespace
+::1\t,curl,,rejected,bad_hextet
+::1\t,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+::1\t,curl_glibc,,rejected,bad_hextet whitespace
+::1\t,getaddrinfo_musl,,rejected,bad_hextet whitespace
+::1\t,curl_musl,,rejected,bad_hextet whitespace
+::1\sjunk,getaddrinfo,,rejected,bad_hextet whitespace
+::1\sjunk,curl,,rejected,bad_hextet
+::1\sjunk,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+::1\sjunk,curl_glibc,,rejected,bad_hextet whitespace
+::1\sjunk,getaddrinfo_musl,,rejected,bad_hextet whitespace
+::1\sjunk,curl_musl,,rejected,bad_hextet whitespace
+::\s1,getaddrinfo,,rejected,bad_hextet whitespace
+::\s1,curl,,rejected,bad_hextet
+::\s1,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+::\s1,curl_glibc,,rejected,bad_hextet whitespace
+::\s1,getaddrinfo_musl,,rejected,bad_hextet whitespace
+::\s1,curl_musl,,rejected,bad_hextet whitespace
+::1\n,getaddrinfo,,rejected,bad_hextet whitespace
+::1\n,curl,,rejected,bad_hextet
+::1\n,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+::1\n,curl_glibc,,rejected,bad_hextet whitespace
+::1\n,getaddrinfo_musl,,rejected,bad_hextet whitespace
+::1\n,curl_musl,,rejected,bad_hextet whitespace
+fe80::1,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001,ok,
+fe80::1,curl,fe80:0000:0000:0000:0000:0000:0000:0001,ok,
+fe80::1,getaddrinfo_glibc,fe80:0000:0000:0000:0000:0000:0000:0001,ok,
+fe80::1,curl_glibc,fe80:0000:0000:0000:0000:0000:0000:0001,ok,
+fe80::1,getaddrinfo_musl,fe80:0000:0000:0000:0000:0000:0000:0001,ok,
+fe80::1,curl_musl,fe80:0000:0000:0000:0000:0000:0000:0001,ok,
+fe80::1%lo0,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80::1%lo0,curl,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80::1%lo0,getaddrinfo_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80::1%lo0,curl_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80::1%lo0,getaddrinfo_musl,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80::1%lo0,curl_musl,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80::1%1,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%1,ok,
+fe80::1%1,curl,fe80:0000:0000:0000:0000:0000:0000:0001%1,ok,
+fe80::1%1,getaddrinfo_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%1,ok,
+fe80::1%1,curl_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%1,ok,
+fe80::1%1,getaddrinfo_musl,fe80:0000:0000:0000:0000:0000:0000:0001%1,ok,
+fe80::1%1,curl_musl,fe80:0000:0000:0000:0000:0000:0000:0001%1,ok,
+fe80::1%01,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%01,ok,
+fe80::1%01,curl,fe80:0000:0000:0000:0000:0000:0000:0001%01,ok,
+fe80::1%01,getaddrinfo_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%01,ok,
+fe80::1%01,curl_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%01,ok,
+fe80::1%01,getaddrinfo_musl,fe80:0000:0000:0000:0000:0000:0000:0001%01,ok,
+fe80::1%01,curl_musl,fe80:0000:0000:0000:0000:0000:0000:0001%01,ok,
+fe80::1%0,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%0,ok,
+fe80::1%0,curl,fe80:0000:0000:0000:0000:0000:0000:0001%0,ok,
+fe80::1%0,getaddrinfo_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%0,ok,
+fe80::1%0,curl_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%0,ok,
+fe80::1%0,getaddrinfo_musl,fe80:0000:0000:0000:0000:0000:0000:0001%0,ok,
+fe80::1%0,curl_musl,fe80:0000:0000:0000:0000:0000:0000:0001%0,ok,
+fe80::1%,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%,ok,
+fe80::1%,curl,fe80:0000:0000:0000:0000:0000:0000:0001%,ok,
+fe80::1%,getaddrinfo_glibc,,rejected,bad_zone
+fe80::1%,curl_glibc,,rejected,bad_zone
+fe80::1%,getaddrinfo_musl,,rejected,bad_zone
+fe80::1%,curl_musl,,rejected,bad_zone
+fe80::1%4294967295,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%4294967295,ok,
+fe80::1%4294967295,curl,fe80:0000:0000:0000:0000:0000:0000:0001%4294967295,ok,
+fe80::1%4294967295,getaddrinfo_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%4294967295,ok,
+fe80::1%4294967295,curl_glibc,fe80:0000:0000:0000:0000:0000:0000:0001%4294967295,ok,
+fe80::1%4294967295,getaddrinfo_musl,fe80:0000:0000:0000:0000:0000:0000:0001%4294967295,ok,
+fe80::1%4294967295,curl_musl,fe80:0000:0000:0000:0000:0000:0000:0001%4294967295,ok,
+fe80::1%4294967296,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%4294967296,ok,
+fe80::1%4294967296,curl,fe80:0000:0000:0000:0000:0000:0000:0001%4294967296,ok,
+fe80::1%4294967296,getaddrinfo_glibc,,rejected,bad_zone
+fe80::1%4294967296,curl_glibc,,rejected,bad_zone
+fe80::1%4294967296,getaddrinfo_musl,,rejected,bad_zone
+fe80::1%4294967296,curl_musl,,rejected,bad_zone
+fe80::1%lo0%x,getaddrinfo,,rejected,multiple_zones
+fe80::1%lo0%x,curl,,rejected,multiple_zones
+fe80::1%lo0%x,getaddrinfo_glibc,,rejected,multiple_zones
+fe80::1%lo0%x,curl_glibc,,rejected,multiple_zones
+fe80::1%lo0%x,getaddrinfo_musl,,rejected,multiple_zones
+fe80::1%lo0%x,curl_musl,,rejected,multiple_zones
+fe80::1%lo0\s,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%lo0 ,ok,
+fe80::1%lo0\s,curl,fe80:0000:0000:0000:0000:0000:0000:0001%lo0 ,ok,
+fe80::1%lo0\s,getaddrinfo_glibc,,rejected,bad_zone
+fe80::1%lo0\s,curl_glibc,,rejected,bad_zone
+fe80::1%lo0\s,getaddrinfo_musl,,rejected,bad_zone
+fe80::1%lo0\s,curl_musl,,rejected,bad_zone
+fe80::1\s%lo0,getaddrinfo,,rejected,bad_hextet whitespace
+fe80::1\s%lo0,curl,,rejected,bad_hextet
+fe80::1\s%lo0,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+fe80::1\s%lo0,curl_glibc,,rejected,bad_hextet whitespace
+fe80::1\s%lo0,getaddrinfo_musl,,rejected,bad_hextet whitespace
+fe80::1\s%lo0,curl_musl,,rejected,bad_hextet whitespace
+fe80::1%l\so,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%l o,ok,
+fe80::1%l\so,curl,fe80:0000:0000:0000:0000:0000:0000:0001%l o,ok,
+fe80::1%l\so,getaddrinfo_glibc,,rejected,bad_zone
+fe80::1%l\so,curl_glibc,,rejected,bad_zone
+fe80::1%l\so,getaddrinfo_musl,,rejected,bad_zone
+fe80::1%l\so,curl_musl,,rejected,bad_zone
+fe80::1%1\s,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%1 ,ok,
+fe80::1%1\s,curl,fe80:0000:0000:0000:0000:0000:0000:0001%1 ,ok,
+fe80::1%1\s,getaddrinfo_glibc,,rejected,bad_zone
+fe80::1%1\s,curl_glibc,,rejected,bad_zone
+fe80::1%1\s,getaddrinfo_musl,,rejected,bad_zone
+fe80::1%1\s,curl_musl,,rejected,bad_zone
+fe80\s::1,getaddrinfo,,rejected,bad_hextet whitespace
+fe80\s::1,curl,,rejected,bad_hextet
+fe80\s::1,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+fe80\s::1,curl_glibc,,rejected,bad_hextet whitespace
+fe80\s::1,getaddrinfo_musl,,rejected,bad_hextet whitespace
+fe80\s::1,curl_musl,,rejected,bad_hextet whitespace
+fe80:abcd::1,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%43981,ok,
+fe80:abcd::1,curl,fe80:0000:0000:0000:0000:0000:0000:0001%43981,ok,
+fe80:abcd::1,getaddrinfo_glibc,fe80:abcd:0000:0000:0000:0000:0000:0001,ok,
+fe80:abcd::1,curl_glibc,fe80:abcd:0000:0000:0000:0000:0000:0001,ok,
+fe80:abcd::1,getaddrinfo_musl,fe80:abcd:0000:0000:0000:0000:0000:0001,ok,
+fe80:abcd::1,curl_musl,fe80:abcd:0000:0000:0000:0000:0000:0001,ok,
+fe80:abcd::1%7,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%7,ok,
+fe80:abcd::1%7,curl,fe80:0000:0000:0000:0000:0000:0000:0001%7,ok,
+fe80:abcd::1%7,getaddrinfo_glibc,fe80:abcd:0000:0000:0000:0000:0000:0001%7,ok,
+fe80:abcd::1%7,curl_glibc,fe80:abcd:0000:0000:0000:0000:0000:0001%7,ok,
+fe80:abcd::1%7,getaddrinfo_musl,fe80:abcd:0000:0000:0000:0000:0000:0001%7,ok,
+fe80:abcd::1%7,curl_musl,fe80:abcd:0000:0000:0000:0000:0000:0001%7,ok,
+fe80:abcd::1%lo0,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80:abcd::1%lo0,curl,fe80:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80:abcd::1%lo0,getaddrinfo_glibc,fe80:abcd:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80:abcd::1%lo0,curl_glibc,fe80:abcd:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80:abcd::1%lo0,getaddrinfo_musl,fe80:abcd:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80:abcd::1%lo0,curl_musl,fe80:abcd:0000:0000:0000:0000:0000:0001%lo0,ok,
+fe80:abcd::1%,getaddrinfo,fe80:0000:0000:0000:0000:0000:0000:0001%,ok,
+fe80:abcd::1%,curl,fe80:0000:0000:0000:0000:0000:0000:0001%,ok,
+fe80:abcd::1%,getaddrinfo_glibc,,rejected,bad_zone
+fe80:abcd::1%,curl_glibc,,rejected,bad_zone
+fe80:abcd::1%,getaddrinfo_musl,,rejected,bad_zone
+fe80:abcd::1%,curl_musl,,rejected,bad_zone
+fe80:abcd::1\s,getaddrinfo,,rejected,bad_hextet whitespace
+fe80:abcd::1\s,curl,,rejected,bad_hextet
+fe80:abcd::1\s,getaddrinfo_glibc,,rejected,bad_hextet whitespace
+fe80:abcd::1\s,curl_glibc,,rejected,bad_hextet whitespace
+fe80:abcd::1\s,getaddrinfo_musl,,rejected,bad_hextet whitespace
+fe80:abcd::1\s,curl_musl,,rejected,bad_hextet whitespace
+febf:1::1,getaddrinfo,febf:0000:0000:0000:0000:0000:0000:0001%1,ok,
+febf:1::1,curl,febf:0000:0000:0000:0000:0000:0000:0001%1,ok,
+febf:1::1,getaddrinfo_glibc,febf:0001:0000:0000:0000:0000:0000:0001,ok,
+febf:1::1,curl_glibc,febf:0001:0000:0000:0000:0000:0000:0001,ok,
+febf:1::1,getaddrinfo_musl,febf:0001:0000:0000:0000:0000:0000:0001,ok,
+febf:1::1,curl_musl,febf:0001:0000:0000:0000:0000:0000:0001,ok,
+fec0:abcd::1,getaddrinfo,fec0:abcd:0000:0000:0000:0000:0000:0001,ok,
+fec0:abcd::1,curl,fec0:abcd:0000:0000:0000:0000:0000:0001,ok,
+fec0:abcd::1,getaddrinfo_glibc,fec0:abcd:0000:0000:0000:0000:0000:0001,ok,
+fec0:abcd::1,curl_glibc,fec0:abcd:0000:0000:0000:0000:0000:0001,ok,
+fec0:abcd::1,getaddrinfo_musl,fec0:abcd:0000:0000:0000:0000:0000:0001,ok,
+fec0:abcd::1,curl_musl,fec0:abcd:0000:0000:0000:0000:0000:0001,ok,
+fe7f:1::1%1,getaddrinfo,fe7f:0001:0000:0000:0000:0000:0000:0001%1,ok,
+fe7f:1::1%1,curl,fe7f:0001:0000:0000:0000:0000:0000:0001%1,ok,
+fe7f:1::1%1,getaddrinfo_glibc,fe7f:0001:0000:0000:0000:0000:0000:0001%1,ok,
+fe7f:1::1%1,curl_glibc,fe7f:0001:0000:0000:0000:0000:0000:0001%1,ok,
+fe7f:1::1%1,getaddrinfo_musl,fe7f:0001:0000:0000:0000:0000:0000:0001%1,ok,
+fe7f:1::1%1,curl_musl,fe7f:0001:0000:0000:0000:0000:0000:0001%1,ok,
+::1%lo0,getaddrinfo,0000:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+::1%lo0,curl,0000:0000:0000:0000:0000:0000:0000:0001%lo0,ok,
+::1%lo0,getaddrinfo_glibc,,rejected,zone_scope_not_permitted
+::1%lo0,curl_glibc,,rejected,zone_scope_not_permitted
+::1%lo0,getaddrinfo_musl,,rejected,zone_scope_not_permitted
+::1%lo0,curl_musl,,rejected,zone_scope_not_permitted
+::1%1,getaddrinfo,0000:0000:0000:0000:0000:0000:0000:0001%1,ok,
+::1%1,curl,0000:0000:0000:0000:0000:0000:0000:0001%1,ok,
+::1%1,getaddrinfo_glibc,0000:0000:0000:0000:0000:0000:0000:0001%1,ok,
+::1%1,curl_glibc,0000:0000:0000:0000:0000:0000:0000:0001%1,ok,
+::1%1,getaddrinfo_musl,0000:0000:0000:0000:0000:0000:0000:0001%1,ok,
+::1%1,curl_musl,0000:0000:0000:0000:0000:0000:0000:0001%1,ok,
+::1%,getaddrinfo,0000:0000:0000:0000:0000:0000:0000:0001%,ok,
+::1%,curl,0000:0000:0000:0000:0000:0000:0000:0001%,ok,
+::1%,getaddrinfo_glibc,,rejected,bad_zone
+::1%,curl_glibc,,rejected,bad_zone
+::1%,getaddrinfo_musl,,rejected,bad_zone
+::1%,curl_musl,,rejected,bad_zone
+2001:db8::1%eth0,getaddrinfo,2001:0db8:0000:0000:0000:0000:0000:0001%eth0,ok,
+2001:db8::1%eth0,curl,2001:0db8:0000:0000:0000:0000:0000:0001%eth0,ok,
+2001:db8::1%eth0,getaddrinfo_glibc,,rejected,zone_scope_not_permitted
+2001:db8::1%eth0,curl_glibc,,rejected,zone_scope_not_permitted
+2001:db8::1%eth0,getaddrinfo_musl,,rejected,zone_scope_not_permitted
+2001:db8::1%eth0,curl_musl,,rejected,zone_scope_not_permitted
+2001:db8::1%3,getaddrinfo,2001:0db8:0000:0000:0000:0000:0000:0001%3,ok,
+2001:db8::1%3,curl,2001:0db8:0000:0000:0000:0000:0000:0001%3,ok,
+2001:db8::1%3,getaddrinfo_glibc,2001:0db8:0000:0000:0000:0000:0000:0001%3,ok,
+2001:db8::1%3,curl_glibc,2001:0db8:0000:0000:0000:0000:0000:0001%3,ok,
+2001:db8::1%3,getaddrinfo_musl,2001:0db8:0000:0000:0000:0000:0000:0001%3,ok,
+2001:db8::1%3,curl_musl,2001:0db8:0000:0000:0000:0000:0000:0001%3,ok,
+::ffff:1.2.3.4%1,getaddrinfo,0000:0000:0000:0000:0000:ffff:0102:0304%1,ok,
+::ffff:1.2.3.4%1,curl,0000:0000:0000:0000:0000:ffff:0102:0304%1,ok,
+::ffff:1.2.3.4%1,getaddrinfo_glibc,0000:0000:0000:0000:0000:ffff:0102:0304%1,ok,
+::ffff:1.2.3.4%1,curl_glibc,0000:0000:0000:0000:0000:ffff:0102:0304%1,ok,
+::ffff:1.2.3.4%1,getaddrinfo_musl,0000:0000:0000:0000:0000:ffff:0102:0304%1,ok,
+::ffff:1.2.3.4%1,curl_musl,0000:0000:0000:0000:0000:ffff:0102:0304%1,ok,
+ff01::1%eth0,getaddrinfo,ff01:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff01::1%eth0,curl,ff01:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff01::1%eth0,getaddrinfo_glibc,ff01:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff01::1%eth0,curl_glibc,ff01:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff01::1%eth0,getaddrinfo_musl,,rejected,zone_scope_not_permitted
+ff01::1%eth0,curl_musl,,rejected,zone_scope_not_permitted
+ff02::1%eth0,getaddrinfo,ff02:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff02::1%eth0,curl,ff02:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff02::1%eth0,getaddrinfo_glibc,ff02:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff02::1%eth0,curl_glibc,ff02:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff02::1%eth0,getaddrinfo_musl,ff02:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff02::1%eth0,curl_musl,ff02:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff05::1%eth0,getaddrinfo,ff05:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff05::1%eth0,curl,ff05:0000:0000:0000:0000:0000:0000:0001%eth0,ok,
+ff05::1%eth0,getaddrinfo_glibc,,rejected,zone_scope_not_permitted
+ff05::1%eth0,curl_glibc,,rejected,zone_scope_not_permitted
+ff05::1%eth0,getaddrinfo_musl,,rejected,zone_scope_not_permitted
+ff05::1%eth0,curl_musl,,rejected,zone_scope_not_permitted
+ff05::1%2,getaddrinfo,ff05:0000:0000:0000:0000:0000:0000:0001%2,ok,
+ff05::1%2,curl,ff05:0000:0000:0000:0000:0000:0000:0001%2,ok,
+ff05::1%2,getaddrinfo_glibc,ff05:0000:0000:0000:0000:0000:0000:0001%2,ok,
+ff05::1%2,curl_glibc,ff05:0000:0000:0000:0000:0000:0000:0001%2,ok,
+ff05::1%2,getaddrinfo_musl,ff05:0000:0000:0000:0000:0000:0000:0001%2,ok,
+ff05::1%2,curl_musl,ff05:0000:0000:0000:0000:0000:0000:0001%2,ok,
+%eth0,getaddrinfo,,not_an_address,
+%eth0,curl,,not_an_address,
+%eth0,getaddrinfo_glibc,,not_an_address,
+%eth0,curl_glibc,,not_an_address,
+%eth0,getaddrinfo_musl,,not_an_address,
+%eth0,curl_musl,,not_an_address,
+%,getaddrinfo,,not_an_address,
+%,curl,,not_an_address,
+%,getaddrinfo_glibc,,not_an_address,
+%,curl_glibc,,not_an_address,
+%,getaddrinfo_musl,,not_an_address,
+%,curl_musl,,not_an_address,
