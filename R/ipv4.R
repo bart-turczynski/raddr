@@ -501,13 +501,8 @@ parse_dialect_full <- function(x, rules, rules6 = NULL, codes = FALSE) {
   mask <- parsed$mask
 
   if (is.null(rules6)) {
-    if (codes) {
-      # An AF_INET-only dialect has no reading of a colon literal to object to,
-      # so whatever its IPv4 rules made of one is noise. `inet_aton` reaches
-      # here with real codes for "1.2.3.4 :5", which it accepts, so the erasure
-      # is scoped to the colon rows it rejected.
-      mask[colon & is.na(field(out, "family"))] <- 0L
-    }
+    # An AF_INET-only dialect has no reading of a colon literal to object to, so
+    # its codes for one are noise. `settle_mask()` clears them.
     return(list(address = out, mask = mask))
   }
 
