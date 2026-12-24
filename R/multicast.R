@@ -113,8 +113,8 @@ addr_multicast <- function(x) {
   # `addr_within()` is NA for a missing address, and `which()` drops it.
   at <- which(addr_within(x, "ff00::/8"))
 
-  # Widened and then divided, never bitwAnd(): see the header of R/embedding.R.
-  words <- list(widen_word(field(x, "w1")))
+  # Widened and then divided, never bitwAnd(): see R/address.R.
+  words <- list(address_word(x, 1L))
   read <- function(name) {
     geometry <- multicast_fields[[name]]
     out <- rep(NA_integer_, n)

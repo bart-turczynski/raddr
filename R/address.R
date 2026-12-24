@@ -192,6 +192,125 @@ check_raddr_address <- function(x, arg = "x") {
   invisible(x)
 }
 
+# --- How an address is stored (section 5.1) -----------------------------------
+#
+# This is the only place that knows it. An address is four integer words, and a
+# word is a raw bit pattern in which `NA_integer_` is 0x80000000. Every bitwise
+# operator in R reads that pattern as missing, so the rest of the package works
+# on unsigned doubles instead, which are exact to 2^53, and gets them here:
+# unpack an address, build one, decide its family, read a range of its bits.
+
+# A stored word as an unsigned double. The mapping is uniform: a negative word
+# gains 2^32, and `NA_integer_`, the pattern 0x80000000, is 2^31.
+widen_word <- function(w) {
+  d <- as.double(w)
+  if (anyNA(w)) {
+    d[is.na(w)] <- 2147483648
+  }
+  d + (d < 0) * 4294967296
+}
+
+# And back. 2^31 lands on `NA_integer_`, which is how the pattern is stored and
+# not missingness, so `addr_aton("2147483648")` is 128.0.0.0 and equals itself.
+# It is written deliberately: `as.integer(-2147483648)` gives the same NA with a
+# warning, and a check that promotes warnings to errors would fail on it. A
+# missing value stays NA, which its row's missing family makes harmless.
+narrow_word <- function(d) {
+  signed <- d - (d >= 2147483648) * 4294967296
+  pattern <- which(signed == -2147483648)
+  if (length(pattern)) {
+    signed[pattern] <- NA_real_
+  }
+  as.integer(signed)
+}
+
+# Unpack: one word of every address, or all four, most significant first. An
+# IPv4 address is word 4, and its other three are zero.
+address_word <- function(x, k) {
+  widen_word(field(x, c("w1", "w2", "w3", "w4")[[k]]))
+}
+
+address_words <- function(x) {
+  lapply(1:4, function(k) address_word(x, k))
+}
+
+# Build from four unsigned words and a width in bits. Rows whose `bits` is NA
+# are missing addresses. Their words never escape, because missingness lives in
+# `family` and every proxy blanks those rows (section 5.1.1).
+words_to_addr <- function(w, bits, zone = rep(NA_character_, length(bits))) {
+  new_raddr_address(
+    w1 = narrow_word(w[[1L]]),
+    w2 = narrow_word(w[[2L]]),
+    w3 = narrow_word(w[[3L]]),
+    w4 = narrow_word(w[[4L]]),
+    family = words_family(w, bits),
+    zone = zone
+  )
+}
+
+# Build IPv4 from one number each, missing where `value` is NA. The same thing
+# as `words_to_addr()` without narrowing three columns of zeros.
+ipv4_to_addr <- function(value) {
+  n <- length(value)
+  new_raddr_address(
+    w1 = integer(n),
+    w2 = integer(n),
+    w3 = integer(n),
+    w4 = narrow_word(value),
+    family = factor(
+      ifelse(is.na(value), NA_character_, "v4"),
+      levels = addr_families
+    ),
+    zone = rep(NA_character_, n)
+  )
+}
+
+# The width gives IPv4 or IPv6, and the bits decide the 4-in-6 family, exactly
+# as Go's net/netip decides it: an address in ::ffff:0:0/96, however it was
+# spelled or decoded.
+words_family <- function(w, bits) {
+  family <- rep(NA_character_, length(bits))
+  is_v4 <- !is.na(bits) & bits == 32L
+  is_v6 <- !is.na(bits) & bits == 128L
+  family[is_v4] <- "v4"
+  family[is_v6] <- ifelse(
+    w[[1L]][is_v6] == 0 & w[[2L]][is_v6] == 0 & w[[3L]][is_v6] == 65535,
+    "v6_4in6",
+    "v6"
+  )
+  factor(family, levels = addr_families)
+}
+
+# Which rows are 32 bits wide and which 128. The 4-in-6 form is 128. A missing
+# address is in neither.
+family_masks <- function(family) {
+  known <- !is.na(family)
+  is_v4 <- known & family == "v4"
+  list(v4 = is_v4, v6 = known & !is_v4)
+}
+
+# Read a range: the value of bits [offset, offset + len) of each address selected by `at`,
+# most significant bit of the 128-bit address being bit 0.
+#
+# A field may straddle a word boundary -- 6to4's V4ADDR is bits 16-47 and
+# RFC 6052's /64 segment is bits 72-103 -- so this walks the words the field
+# touches, most significant first, and accumulates.
+read_bits <- function(words, offset, len, at) {
+  first <- offset %/% 32L
+  last <- (offset + len - 1L) %/% 32L
+
+  value <- numeric(length(at))
+  for (w in first:last) {
+    lo <- max(offset, 32L * w)
+    hi <- min(offset + len, 32L * (w + 1L))
+    # Drop the bits below the field, then the bits above it. Never
+    # bitwShiftR()/bitwAnd(): see above.
+    part <- (words[[w + 1L]][at] %/% 2^(32L * (w + 1L) - hi)) %% 2^(hi - lo)
+    value <- value * 2^(hi - lo) + part
+  }
+  value
+}
+
 # --- The comparison proxies (section 5.1.1) ----------------------------------
 #
 # A 32-bit word has 2^32 bit patterns; R's integer can distinguish 2^32 - 1 of
@@ -201,35 +320,6 @@ check_raddr_address <- function(x, arg = "x") {
 # different routes, because equality and ordering want different things.
 #
 # The proxies are transient; storage stays four bytes per word either way.
-
-# Ordering needs the *unsigned* reading of each word, so this widens to double:
-# doubles are exact to 2^53, so all 2^32 values survive. The mapping is uniform
-# -- a negative word gains 2^32 -- and `NA_integer_` is the pattern 0x80000000,
-# whose unsigned value is 2^31.
-widen_word <- function(w) {
-  d <- as.double(w)
-  if (anyNA(w)) {
-    d[is.na(w)] <- 2147483648
-  }
-  d + (d < 0) * 4294967296
-}
-
-# And back. Extraction (section 8.1) computes a word arithmetically and has to
-# store it, so the widening needs an inverse -- and the inverse is where the
-# 0x80000000 problem reappears from the other side.
-#
-# `as.integer(-2147483648)` is NA with a warning, because R spends that pattern
-# on NA_integer_. That is exactly raddr's storage convention (section 5.1.1), so
-# the value is not lost -- but it must be written deliberately rather than
-# arrived at through a coercion warning, or a check that promotes warnings to
-# errors fails on the one address the whole convention exists for.
-narrow_word <- function(d) {
-  signed <- d - (d >= 2147483648) * 4294967296
-  out <- rep(NA_integer_, length(signed))
-  representable <- !is.na(signed) & signed != -2147483648
-  out[representable] <- as.integer(signed[representable])
-  out
-}
 
 # Equality does not need magnitudes, only distinctness, so it stays in integer
 # and lifts the collision into a separate column: each word's `0x80000000` rows
@@ -263,7 +353,8 @@ addr_proxy_equal <- function(x) {
   blank_missing(out, code)
 }
 
-# Ordering leads with the family rank, so IPv4 sorts before IPv6 (O3), and
+# Ordering needs the *unsigned* reading of each word, so this widens them. It
+# leads with the family rank, so IPv4 sorts before IPv6 (O3), and
 # breaks ties on the family code, so ordering stays consistent with equality
 # rather than calling two unequal addresses equal.
 addr_proxy_compare <- function(x) {

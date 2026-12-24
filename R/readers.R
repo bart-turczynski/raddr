@@ -352,7 +352,7 @@ blank_address <- function(a, at) {
 # 3.5). An explicit zone ID still wins; the hextet is cleared either way.
 gai_extract_scope <- function(a) {
   family <- field(a, "family")
-  w1 <- widen_word(field(a, "w1"))
+  w1 <- address_word(a, 1L)
   link_local <- !is.na(family) & family == "v6" & in_link_local_block(w1)
   scope <- w1 %% 65536
   at <- which(link_local & scope != 0)
@@ -363,12 +363,7 @@ gai_extract_scope <- function(a) {
   zone[at] <- ifelse(is.na(zone[at]), as.character(scope[at]), zone[at])
   w1[at] <- w1[at] - scope[at]
 
-  new_raddr_address(
-    w1 = ipv4_word(w1),
-    w2 = field(a, "w2"),
-    w3 = field(a, "w3"),
-    w4 = field(a, "w4"),
-    family = family,
-    zone = zone
-  )
+  field(a, "w1") <- narrow_word(w1)
+  field(a, "zone") <- zone
+  a
 }

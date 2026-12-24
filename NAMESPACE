@@ -96,6 +96,7 @@ importFrom(rlang,
   is_string
 )
 importFrom(vctrs,
+  "field<-",
   field,
   new_data_frame,
   new_list_of,

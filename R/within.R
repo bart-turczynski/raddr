@@ -125,10 +125,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     )
   }
 
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(nm) widen_word(field(base, nm))
-  )
+  words <- address_words(base)
 
   # Host bits set is refused rather than masked away. `192.168.1.1/24` is either
   # a typo for the network or a host someone meant to write `/32`, and guessing
@@ -239,10 +236,7 @@ within_addresses <- function(x) {
     # `::ffff:127.0.0.1` is an IPv6 address in `::ffff:0:0/96`, and that its
     # embedded address is loopback is a separate fact reported by `embeddings`.
     is_v4 = known & family == "v4",
-    words = lapply(
-      c("w1", "w2", "w3", "w4"),
-      function(nm) widen_word(field(x, nm))
-    )
+    words = address_words(x)
   )
 }
 

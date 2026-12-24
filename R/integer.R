@@ -296,7 +296,7 @@ addr_to_integer <- function(x, output = c("character", "double", "bignum")) {
   if (output == "double") {
     out <- rep(NA_real_, n)
     if (any(sel$v4)) {
-      out[sel$v4] <- widen_word(field(x, "w4"))[sel$v4]
+      out[sel$v4] <- address_word(x, 4L)[sel$v4]
     }
     return(out)
   }
@@ -304,13 +304,10 @@ addr_to_integer <- function(x, output = c("character", "double", "bignum")) {
   out <- rep(NA_character_, n)
   if (any(sel$v4)) {
     # 2^32 - 1 is exact in a double, so IPv4 needs none of the machinery.
-    out[sel$v4] <- sprintf("%.0f", widen_word(field(x, "w4"))[sel$v4])
+    out[sel$v4] <- sprintf("%.0f", address_word(x, 4L)[sel$v4])
   }
   if (any(sel$v6)) {
-    w <- lapply(
-      c("w1", "w2", "w3", "w4"),
-      function(f) widen_word(field(x, f))[sel$v6]
-    )
+    w <- lapply(address_words(x), function(word) word[sel$v6])
     out[sel$v6] <- words_decimal(w)
   }
 

@@ -110,41 +110,10 @@ vec_ptype_full.raddr_embedding <- function(x, ...) {
 # `addr_transition_registry("embeddings")`. Nothing below spells a bit position:
 # the geometry is data, and this is the machine that reads it.
 #
-# --- and again, no bitwise operator ------------------------------------------
-#
-# R/classify.R's header applies here word for word, and harder. A field is read
-# by shifting and masking, which is `bitwShiftR()` and `bitwAnd()` in any other
-# language -- and both are unusable on a word that may hold `0x80000000`, which
-# R stores as `NA_integer_` (section 5.1.1). Teredo makes that concrete rather
-# than theoretical: the client field is stored complemented, so a client at
-# `127.255.255.255` is `0x80000000` on the wire, and `2001::7f00:0:0` is an
-# address a bitwise extractor reads as missing.
-#
-# So the words are widened to unsigned doubles and the field is read with
-# integer division and modulo. Doubles are exact to 2^53 and every intermediate
-# here is below 2^32, so the arithmetic is exact.
-
-# The value of bits [offset, offset + len) of each address selected by `at`,
-# most significant bit of the 128-bit address being bit 0.
-#
-# A field may straddle a word boundary -- 6to4's V4ADDR is bits 16-47 and
-# RFC 6052's /64 segment is bits 72-103 -- so this walks the words the field
-# touches, most significant first, and accumulates.
-read_bits <- function(words, offset, len, at) {
-  first <- offset %/% 32L
-  last <- (offset + len - 1L) %/% 32L
-
-  value <- numeric(length(at))
-  for (w in first:last) {
-    lo <- max(offset, 32L * w)
-    hi <- min(offset + len, 32L * (w + 1L))
-    # Drop the bits below the field, then the bits above it. Never
-    # bitwShiftR()/bitwAnd(): see the header.
-    part <- (words[[w + 1L]][at] %/% 2^(32L * (w + 1L) - hi)) %% 2^(hi - lo)
-    value <- value * 2^(hi - lo) + part
-  }
-  value
-}
+# `read_bits()` in R/address.R does the arithmetic, on unsigned doubles and
+# never with a bitwise operator, which would read `0x80000000` as missing.
+# Teredo makes that concrete: the client field is stored complemented, so a
+# client at `127.255.255.255` is `0x80000000` on the wire.
 
 # The geometry rows for one `embedded_kind`, in table order.
 #
@@ -248,10 +217,7 @@ extract_embeddings <- function(x, kind) {
     return(out)
   }
 
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(nm) widen_word(field(x, nm))
-  )
+  words <- address_words(x)
 
   # One block per (mechanism, role), each covering every address of that
   # mechanism at once. `rank` is the role's position in the geometry table, and
@@ -269,7 +235,7 @@ extract_embeddings <- function(x, kind) {
         kind = mechanism,
         role = roles[[rank]],
         rank = rank,
-        w4 = narrow_word(read_embedded(words, segments, at))
+        value = read_embedded(words, segments, at)
       )
     }
   }
@@ -279,18 +245,11 @@ extract_embeddings <- function(x, kind) {
     rep(vapply(blocks, `[[`, ptype, name), sizes)
   }
   at <- unlist(lapply(blocks, `[[`, "at"), use.names = FALSE)
-  w4 <- unlist(lapply(blocks, `[[`, "w4"), use.names = FALSE)
+  value <- unlist(lapply(blocks, `[[`, "value"), use.names = FALSE)
   order_in_element <- order(at, column("rank", integer(1L)))
 
   at <- at[order_in_element]
-  address <- new_raddr_address(
-    w1 = rep(0L, length(at)),
-    w2 = rep(0L, length(at)),
-    w3 = rep(0L, length(at)),
-    w4 = w4[order_in_element],
-    family = factor(rep("v4", length(at)), levels = addr_families),
-    zone = rep(NA_character_, length(at))
-  )
+  address <- ipv4_to_addr(value[order_in_element])
   role <- column("role", character(1L))[order_in_element]
 
   inner <- addr_classify(address)
@@ -611,19 +570,9 @@ addr_nat64_embeddings <- function(x, prefix) {
       raddr_transition_embeddings$prefix_len == len, ,
     drop = FALSE
   ]
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(nm) widen_word(field(x, nm))
-  )
+  words <- address_words(x)
 
-  address <- new_raddr_address(
-    w1 = rep(0L, length(at)),
-    w2 = rep(0L, length(at)),
-    w3 = rep(0L, length(at)),
-    w4 = narrow_word(read_embedded(words, segments, at)),
-    family = factor(rep("v4", length(at)), levels = addr_families),
-    zone = rep(NA_character_, length(at))
-  )
+  address <- ipv4_to_addr(read_embedded(words, segments, at))
 
   rows <- new_raddr_embedding(
     kind = factor(

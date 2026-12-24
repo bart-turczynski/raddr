@@ -455,15 +455,6 @@ rules_aton_cares <- ipv4_rules(
   trailing_dot = TRUE, wrap = FALSE, stop_at_space = FALSE, empty_hex = FALSE
 )
 
-# A 32-bit value as the signed word the record stores. 2^31 lands on
-# NA_integer_, which is the 0x80000000 bit pattern and not missingness
-# (section 5.1.1) -- so `addr_aton("2147483648")` is 128.0.0.0 and equals
-# itself.
-ipv4_word <- function(value) {
-  signed <- value - (value >= 2147483648) * 4294967296
-  suppressWarnings(as.integer(signed))
-}
-
 # Run the IPv4 engine over everything except `skip`, unless the rule set is one
 # that could still accept a skipped row. Rows not parsed come back rejected,
 # which is what they would have been anyway.
@@ -481,21 +472,6 @@ parse_ipv4_skipping <- function(x, rules, skip, codes = FALSE) {
   ok[at] <- parsed$ok
   mask[at] <- parsed$mask
   list(value = value, ok = ok, mask = mask)
-}
-
-ipv4_address <- function(parsed) {
-  n <- length(parsed$ok)
-  new_raddr_address(
-    w1 = integer(n),
-    w2 = integer(n),
-    w3 = integer(n),
-    w4 = ipv4_word(parsed$value),
-    family = factor(
-      ifelse(parsed$ok, "v4", NA_character_),
-      levels = addr_families
-    ),
-    zone = rep(NA_character_, n)
-  )
 }
 
 # The IPv4 and IPv6 grammars are disjoint, so a dialect is the two engines side
@@ -517,7 +493,7 @@ ipv4_address <- function(parsed) {
 parse_dialect_full <- function(x, rules, rules6 = NULL, codes = FALSE) {
   colon <- grepl(":", x, fixed = TRUE) & !is.na(x)
   parsed <- parse_ipv4_skipping(x, rules, skip = colon, codes = codes)
-  out <- ipv4_address(parsed)
+  out <- ipv4_to_addr(parsed$value)
   mask <- parsed$mask
 
   if (is.null(rules6)) {

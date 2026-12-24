@@ -211,15 +211,10 @@ prefix_match_index <- function(x, index) {
 
   # Missingness lives in `family` (section 5.1.1); a missing address matches
   # nothing rather than matching whatever its leftover words happen to say.
-  known <- !is.na(family)
-  is_v4 <- known & family == "v4"
   # v6 and v6_4in6 both search the IPv6 half. See @details.
-  in_space <- list(v4 = is_v4, v6 = known & !is_v4)
+  in_space <- family_masks(family)
 
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(nm) widen_word(field(x, nm))
-  )
+  words <- address_words(x)
 
   # Groups are longest prefix first, so an address already carrying a row is
   # done: see `build_prefix_index()`.
@@ -285,7 +280,7 @@ embedded_kind_of <- function(x) {
   # in-house guards raddr replaces already use.
   compatible <- !is.na(kinds) & kinds == "ipv4_compatible"
   if (any(compatible)) {
-    tail32 <- widen_word(field(x, "w4"))
+    tail32 <- address_word(x, 4L)
     kinds[compatible & tail32 <= 1] <- NA_character_
   }
 
@@ -354,7 +349,7 @@ classify_codes_of <- function(x, kind, embedded) {
   # that the tail is nonetheless unroutable is reported instead, at `may`.
   compatible <- !is.na(kind) & kind == "ipv4_compatible"
   if (any(compatible)) {
-    tail32 <- widen_word(field(x, "w4"))
+    tail32 <- address_word(x, 4L)
     mask <- add_classify_code(
       mask, "ipv4_compatible_low_tail",
       compatible & tail32 < ipv4_this_network_end
@@ -424,13 +419,10 @@ classify_codes_of <- function(x, kind, embedded) {
   nat64 <- !is.na(kind) & kind %in% c("nat64_wk", "nat64_local")
   if (any(nat64)) {
     at <- which(nat64)
-    words <- lapply(
-      c("w1", "w2", "w3", "w4"),
-      function(nm) widen_word(field(x, nm))
-    )
     hit <- rep(FALSE, n)
     hit[at] <- read_bits(
-      words, nat64_u_byte[["offset"]], nat64_u_byte[["length"]], at
+      address_words(x),
+      nat64_u_byte[["offset"]], nat64_u_byte[["length"]], at
     ) != 0
     mask <- add_classify_code(mask, "nat64_u_byte_nonzero", hit)
   }

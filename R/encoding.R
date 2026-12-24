@@ -49,10 +49,7 @@ octet_binary <- vapply(
 # IPv6 view; IPv4 is its last four rows, because an IPv4 address lives in `w4`
 # and leaves `w1`-`w3` zero (section 5.1).
 addr_octets <- function(x) {
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(f) widen_word(field(x, f))
-  )
+  words <- address_words(x)
   n <- length(words[[1L]])
   o <- matrix(0, nrow = 16L, ncol = n)
   for (k in seq_len(4L)) {
@@ -76,46 +73,7 @@ join_octets <- function(o, table) {
   do.call(paste0, lapply(seq_len(k), function(j) pieces[j, ]))
 }
 
-# Every encoder splits the vector by family first, because the family fixes the
-# width. A missing address is in neither mask and keeps whatever the caller
-# initialized the answer with.
-family_masks <- function(family) {
-  known <- !is.na(family)
-  is_v4 <- known & family == "v4"
-  list(v4 = is_v4, v6 = known & !is_v4)
-}
-
 # --- decoding ----------------------------------------------------------------
-
-# Build the address from four widened words and a decoded width. Rows whose
-# `bits` is NA are missing addresses; their words are left at zero, which never
-# escapes, because missingness lives in `family` and every proxy blanks those
-# rows (section 5.1.1).
-#
-# The 4-in-6 test is the one R/ipv6.R applies to a literal: the family is
-# decided by the bits, so a decoded `::ffff:0:0/96` address lands in the same
-# family its text spelling would have (section 5.1).
-words_to_addr <- function(w, bits) {
-  n <- length(bits)
-  family <- rep(NA_character_, n)
-  is_v4 <- !is.na(bits) & bits == 32L
-  is_v6 <- !is.na(bits) & bits == 128L
-  family[is_v4] <- "v4"
-  family[is_v6] <- ifelse(
-    w[[1L]][is_v6] == 0 & w[[2L]][is_v6] == 0 & w[[3L]][is_v6] == 65535,
-    "v6_4in6",
-    "v6"
-  )
-
-  new_raddr_address(
-    w1 = narrow_word(w[[1L]]),
-    w2 = narrow_word(w[[2L]]),
-    w3 = narrow_word(w[[3L]]),
-    w4 = narrow_word(w[[4L]]),
-    family = factor(family, levels = addr_families),
-    zone = rep(NA_character_, n)
-  )
-}
 
 # One 32-bit word out of a fixed-width string, read as two halves. `strtoi()`
 # returns NA above the signed 32-bit range -- `strtoi("ffffffff", 16L)` is NA --
