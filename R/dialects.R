@@ -302,8 +302,9 @@ unreadable_text <- function(x) {
   mark <- Encoding(x)
   bad <- !validEnc(x) | mark == "bytes"
   # In a multibyte locale other than UTF-8, `validEnc()` asks the C library,
-  # and macOS calls a stray byte valid in Shift-JIS and EUC-JP where R's own
-  # regex functions then stop at it. Converting the text finds it (#25).
+  # and macOS calls a stray byte valid in Shift-JIS, EUC-JP and GBK, among
+  # others, where R's own regex functions then stop at it. Converting the text
+  # finds it, and also refuses the few vendor characters `iconv()` lacks (#25).
   session <- l10n_info()
   if (session$MBCS && !session$`UTF-8`) {
     bad <- bad | (mark == "unknown" & is.na(iconv(x, "", "UTF-8")))

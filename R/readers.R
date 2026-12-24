@@ -181,8 +181,8 @@ fill_reading <- function(out, at, later, codes) {
 
 # A dialect over text.
 #
-# One element marked UTF-8 makes R's regex functions read the whole vector as
-# UTF-8. That breaks on an unmarked high byte where the session cannot
+# One element marked UTF-8 or latin1 can make R's regex functions read the whole
+# vector as UTF-8. That breaks on an unmarked high byte where the session cannot
 # translate it, as in the C locale, so those elements are read by themselves
 # and each literal answers as it would alone (#25).
 read_dialect <- function(text, dialect, codes = FALSE) {

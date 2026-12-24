@@ -339,15 +339,16 @@ test_that("each literal answers as it does alone, in a Latin-1 locale", {
   )
 })
 
-test_that("each literal answers as it does alone, in other multibyte ones", {
-  for (locale in c("ja_JP.SJIS", "ja_JP.eucJP", "zh_CN.GB18030")) {
+# One test per locale, because a missing locale skips the test it is in.
+for (locale in c("ja_JP.SJIS", "ja_JP.eucJP", "zh_CN.GBK")) {
+  test_that(sprintf("each literal answers as it does alone, in %s", locale), {
     with_ctype(locale, {
       expect_neighbors_ignored()
       p <- addr_parse(c("::1", paste0("1.2.3.4 ", rawToChar(as.raw(255)))))
       expect_unreadable_rows(p, 2L)
     })
-  }
-})
+  })
+}
 
 # --- One entrance (#11) -------------------------------------------------------
 #
