@@ -178,10 +178,16 @@ raddr_codes <- local({
     # An AF_INET-only dialect has no objection to a colon literal, it has no
     # reading of one -- so that is a `not_an_address` outcome and not a code.
     # See ip_attempt() in R/parse.R.
-    # --- Compositions ---------------------------------------------------------
+    # --- Whitespace -----------------------------------------------------------
+    # `getaddrinfo` and `curl` raise it for any literal; the other dialects only
+    # where a stored one read an address. See refuse_whitespace() in R/readers.R.
     raddr_codes_row(
       "whitespace", "parse", "POSIX getaddrinfo(3)",
-      "The literal contains whitespace, which this dialect rejects outright."
+      paste(
+        "The literal contains whitespace, which this dialect rejects. A",
+        "dialect other than getaddrinfo and curl reports it only where",
+        "inet_aton found an address in front of the whitespace."
+      )
     ),
     # --- Text -----------------------------------------------------------------
     # Every dialect raises it, and on its own: `addr_parse()` hands no dialect

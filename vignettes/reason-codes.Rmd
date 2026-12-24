@@ -395,16 +395,17 @@ addr_strict("::ffff:1.2.3.04")
 outright.
 
 *Why it is a signal.* `inet_aton` stops at the first whitespace character and
-ignores everything after it, so `"1.2.3.4 junk"` is an address to it.
-`getaddrinfo` refuses whitespace-bearing input before either primitive sees it.
-`curl` refuses it as well, while it still reads the URL. The code marks a gate,
-not a grammar.
+ignores everything after it, so `"1.2.3.4 junk"` is an address to it and to no
+other dialect. The code is on everyone who refuses, so the disagreement comes
+with its reason.
 
-*Detection and precision.* Look hard at the example: **`aton` reads an address
-and `curl` does not**, even though `curl` tries `aton` first. The gate comes
-before the grammars. The two gates also differ in width. `getaddrinfo` tests
-the address and not the zone ID, which is the text before the `%`, and `curl`
-tests the whole literal.
+*Detection and precision.* `getaddrinfo` and `curl` refuse whitespace before any
+grammar sees the literal, so they raise the code whatever the rest of it says.
+The other dialects raise it only where one of the four stored ones found an
+address: `"hello world"` is `not_an_address` to `strict`, with no code. Note
+that `curl` refuses the example even though it tries `aton` first. The two gates
+differ in width as well. `getaddrinfo` tests the address and not the zone ID,
+which is the text before the `%`, and `curl` tests the whole literal.
 
 ```{r}
 codes_by_dialect("1.2.3.4 junk")

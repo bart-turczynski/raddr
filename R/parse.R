@@ -146,17 +146,18 @@ addr_parse <- function(x) {
   })
   names(readings) <- raddr_primitives
 
-  # Two different silences, kept apart. `applicable` is whether the dialect has
-  # a grammar for the family the literal is spelled in at all; `attempt` is
-  # whether, having one, it reads the literal as an attempt to use it.
-  colon <- grepl(":", text, fixed = TRUE) & !is.na(text)
-  applicable <- lapply(grammars[raddr_primitives], function(rules) {
-    if (is.null(rules$v6)) !colon else !logical(n)
-  })
-  attempt <- lapply(readings, `[[`, "attempt")
   accepted_by <- lapply(readings, function(reading) {
     !is.na(field(reading$address, "family"))
   })
+  readings <- Map(function(reading, dialect) {
+    refuse_whitespace(reading, dialect, text, Reduce(`|`, accepted_by))
+  }, readings, raddr_primitives)
+
+  # Two different silences, kept apart. `applicable` is whether the dialect has
+  # a grammar for the family the literal is spelled in at all; `attempt` is
+  # whether, having one, it reads the literal as an attempt to use it.
+  applicable <- lapply(raddr_primitives, dialect_applies, text = text)
+  attempt <- lapply(readings, `[[`, "attempt")
 
   outcome <- lapply(readings, function(reading) {
     reject_unreadable(reading_outcome(reading, text), unreadable)
@@ -292,8 +293,8 @@ settle_mask <- function(mask, accepted, attempt) {
 #   "::1"           `aton` is AF_INET by signature and has no IPv6 grammar to
 #                   withhold. Counting that as dissent would make *every* IPv6
 #                   address divergent and the print method loud about "::1".
-#   "1.2.3.4 junk"  `strict` has the grammar and declines to see an address --
-#                   but `aton` finds 1.2.3.4 in it, so there is a real
+#   "1.2.3.4 junk"  `strict` has the grammar and refuses the whitespace -- but
+#                   `aton` finds 1.2.3.4 in it, so there is a real
 #                   disagreement to report, and this is exactly the class where
 #                   inet_aton reaches a host a browser will not dial.
 #
@@ -414,14 +415,22 @@ check_dialect <- function(dialect) {
 #' such an address cleared. No glibc or musl dialect has it either: their
 #' `inet_pton()` takes no zone ID.
 #'
+#' @section Whitespace:
+#'
+#' `inet_aton()` stops at the first whitespace character, so `addr_aton()` reads
+#' `"1.2.3.4 junk"` as `1.2.3.4`. When one of the four stored dialects finds an
+#' address in such a literal, every dialect that refuses the whitespace is
+#' `"rejected"` with the code `whitespace`. Where none does, as in
+#' `"hello world"`, the four stay at `"not_an_address"` with no code.
+#'
 #' @param x A `raddr_parse` vector.
 #' @param dialect One of `"strict"`, `"whatwg"`, `"pton"`, `"aton"`,
 #'   `"getaddrinfo"`, `"curl"`, `"pton_glibc"`, `"aton_glibc"`,
 #'   `"getaddrinfo_glibc"`, `"pton_musl"`, `"aton_musl"`,
 #'   `"getaddrinfo_musl"`, `"curl_glibc"` or `"curl_musl"`.
 #'   For `addr_codes()`, `NULL` unions the codes of the
-#'   four primitives the record stores, so it leaves out `whitespace`,
-#'   `bad_zone` and `zone_scope_not_permitted`, which only the others raise.
+#'   four primitives the record stores, so it leaves out `bad_zone` and
+#'   `zone_scope_not_permitted`, which only the others raise.
 #'
 #' @return
 #'   `addr_reading()` a `raddr_address`; `addr_outcome()` a factor with levels

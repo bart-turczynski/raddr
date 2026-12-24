@@ -163,7 +163,7 @@ code_corpus <- c(
   "::1::2",            # bad_elision
   "1:2:3:4:5:6:7",     # wrong_group_count
   "::ffff:1.2.3.999",  # bad_embedded_ipv4
-  "1.2.3.4 junk"       # whitespace        (getaddrinfo only)
+  "1.2.3.4 junk"       # whitespace        (every dialect but aton)
 )
 # invalid_encoding: bytes that are not text, marked so in every locale.
 code_corpus <- c(code_corpus, local({

@@ -1022,7 +1022,7 @@ look alike and are not:
 | input | the silence | is it dissent? |
 |---|---|---|
 | `::1` | `aton` is `AF_INET` by signature and has no IPv6 grammar to withhold | **No.** Counting it would make every IPv6 address `divergent` |
-| `1.2.3.4 junk` | `strict` has the grammar and declines to see an address — but `aton` finds `1.2.3.4` in it | **Yes.** This is the class where `inet_aton` reaches a host a browser will not dial |
+| `1.2.3.4 junk` | `strict` has the grammar and does not see an attempt at an address — but `aton` finds `1.2.3.4` in it | **Yes.** This is the class where `inet_aton` reaches a host a browser will not dial |
 
 So a dialect has a say when it accepted, or when it is *applicable* — has a
 grammar for the family the literal is spelled in — and either saw an attempt or
@@ -1030,6 +1030,19 @@ some other dialect found an address in the string. An acceptance anywhere means
 the literal is an address, and no applicable dialect gets to shrug after that.
 The §5.2 table says "all four" because its worked examples are IPv4, where all
 four are applicable; this is the same rule written out for both families.
+
+**The second silence gets a reason [added 2026-12-24, #16].** When a stored
+dialect finds an address in a literal with whitespace in its address part, every
+applicable dialect that refuses the literal is `rejected` with the code
+`whitespace`, beside any other reason it has. Without that, `1.2.3.4 junk` was
+`divergent` with nothing to say why. The rule needs somebody's acceptance:
+`hello world` stays `not_an_address` with no code. A dialect with no grammar for
+the family still has no say. Whitespace in a zone ID does not count, because what
+refuses `fe80::1%lo0 ` under `strict` is the zone. The Linux dialects follow the
+same rule when the accessors resolve them, judged by the same stored
+acceptances, except that `aton_glibc` stops at whitespace as Apple's does and so
+never refuses it. The derived status is unaffected: these rows were `divergent`
+already, because the acceptance gave the others their say.
 
 **Codes are not exactly the `rejected` cells.** Every parse code but one explains
 a refusal, so it appears only where the outcome is `rejected`. The exception is
@@ -1110,7 +1123,7 @@ vocabulary, because its own is fixed downstream.
 | `bad_elision` | `parse` | RFC 4291 §2.2 | more than one `::`, or a `:::` run |
 | `wrong_group_count` | `parse` | RFC 4291 §2.2 | the literal does not resolve to exactly eight groups |
 | `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail fails the dialect's own IPv4 rules |
-| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which `getaddrinfo` and curl refuse outright, curl in the zone ID too (§3.2) |
+| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which `getaddrinfo` and curl refuse outright, curl in the zone ID too (§3.2); any other dialect, where a stored one found an address (§5.2.1) |
 | `invalid_encoding` | `parse` | RFC 3629 §3; R `Encoding()` | the element is invalid in its declared encoding or marked `"bytes"`, so no dialect reads it (§5.2.1) |
 | `nat64_wk_embedded_not_global` | `classify` | RFC 6052 §3.1 | the NAT64 well-known prefix carries a non-global embedded IPv4 |
 | `sixtofour_embedded_not_global` | `classify` | RFC 3056 §9 | a 6to4 `V4ADDR` is not in the format of a global unicast address |

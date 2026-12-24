@@ -201,6 +201,10 @@ reread_dialect <- function(x, dialect, codes = FALSE) {
   text <- mask_unreadable(input)
   out <- read_dialect(text, dialect, codes)
   if (codes) {
+    accepted <- lapply(raddr_primitives, function(stored) {
+      !is.na(field(field(x, stored), "family"))
+    })
+    out <- refuse_whitespace(out, dialect, text, Reduce(`|`, accepted))
     unreadable <- is.na(text) & !is.na(field(x, "input"))
     out$attempt[unreadable] <- TRUE
     out$mask[unreadable] <- code_bit("invalid_encoding")
@@ -215,6 +219,42 @@ record_reading <- function(x, dialect, codes = FALSE) {
   } else {
     reread_dialect(x, dialect, codes)
   }
+}
+
+# Does the dialect stop at whitespace instead of refusing it? Then whitespace is
+# never its reason: glibc's `inet_aton` refuses "4294967296 x" for the number.
+stops_at_space <- function(dialect) {
+  row <- dialect_table[[dialect]]
+  row$gate == "none" && any(vapply(row$order, function(grammar) {
+    grammars[[grammar]]$v4$stop_at_space
+  }, NA))
+}
+
+# Does the dialect have a grammar for the family each literal is spelled in? An
+# AF_INET-only one has none for a literal with a colon.
+dialect_applies <- function(dialect, text) {
+  has_v6 <- vapply(dialect_table[[dialect]]$order, function(grammar) {
+    !is.null(grammars[[grammar]]$v6)
+  }, NA)
+  any(has_v6) | is.na(text) | !grepl(":", text, fixed = TRUE)
+}
+
+# `inet_aton` stops at the first whitespace character, so it finds an address in
+# "1.2.3.4 junk" where no other grammar sees an attempt at one. `accepted` says
+# where some stored reading found an address: a dialect that applies there and
+# refuses the whitespace in it has a reason, and gives it (section 5.2.1).
+#
+# Whitespace in a zone ID does not count. The dialects that refuse such a
+# literal refuse the zone, and say so.
+refuse_whitespace <- function(reading, dialect, text, accepted) {
+  if (stops_at_space(dialect)) {
+    return(reading)
+  }
+  at <- accepted & gate_whitespace(text, "address") &
+    is.na(field(reading$address, "family")) & dialect_applies(dialect, text)
+  reading$attempt[at] <- TRUE
+  reading$mask[at] <- bitwOr(reading$mask[at], code_bit("whitespace"))
+  reading
 }
 
 # What the exported single-dialect functions return.
