@@ -2,11 +2,11 @@
 # data-raw/check-registry-upstream.R, which reports when IANA has changed one.
 # See docs/architecture.md section 7.
 #
-# The sources, the CSV parsers, the table builders and the editorial-date
-# lookups. Source it from the package root, before or after pkgload::load_all():
-# parse_blocks() and check_category_coverage() use raddr's internals when they
-# are called, not when they are defined. Sourcing this file fetches nothing and
-# writes nothing.
+# The sources, the CSV parsers, the table builders, the download with its checks
+# and the editorial-date lookups. Source it from the package root, before or
+# after pkgload::load_all(): parse_blocks() and check_category_coverage() use
+# raddr's internals when they are called, not when they are defined. Sourcing
+# this file fetches nothing and writes nothing.
 
 # --- configuration ----------------------------------------------------------
 
@@ -509,6 +509,24 @@ build_space_blocks <- function(paths) {
   tbl
 }
 
+# One source's table, parsed and validated.
+parse_source <- function(key, path) {
+  switch(key,
+    v4 = parse_blocks(read_registry(path, "v4")),
+    v6 = parse_blocks(read_registry(path, "v6")),
+    v4_space = {
+      tbl <- parse_blocks(read_address_space_v4(path))
+      check_v4_partition(tbl)
+      tbl
+    },
+    v6_space = {
+      tbl <- parse_blocks(read_address_space_v6(path))
+      check_v6_partition(tbl)
+      tbl
+    }
+  )
+}
+
 # Section 5.3.4's fourth test, applied at the earliest possible moment. The
 # test suite enforces it too, but a maintainer regenerating the registry should
 # find out HERE -- at the point the new row arrives -- rather than later. The
@@ -528,6 +546,138 @@ check_category_coverage <- function(blocks, space) {
     )
   }
   invisible(TRUE)
+}
+
+# --- fetching ---------------------------------------------------------------
+
+# What the first lines of each kind of file must hold. Loose on purpose: a
+# renamed column or root element has to get past this and be reported as what it
+# is, and only a body that is not the file at all is stopped here.
+file_shape <- c(csv = ",", xml = "<[?]xml|<registry")
+
+# Returns NULL when the file arrived, else why it did not. Any warning counts
+# as a failure: download.file() reports a short read with a warning alone.
+#
+# An error page in place of the file counts too, HTML or plain text. IANA has
+# served one under a .csv name (see `sources`), and read as a registry it would
+# be reported as a changed table.
+fetch_once <- function(url, dest) {
+  tryCatch(
+    {
+      status <- utils::download.file(url, dest, mode = "wb", quiet = TRUE)
+      if (status != 0L) {
+        paste("download.file() returned", status)
+      } else {
+        not_the_file(dest)
+      }
+    },
+    warning = conditionMessage,
+    error = conditionMessage
+  )
+}
+
+not_the_file <- function(path) {
+  if (!file.exists(path) || file.size(path) == 0) {
+    return("the server sent an empty file")
+  }
+  start <- readLines(path, n = 5L, warn = FALSE)
+  html <- "<!doctype html|<html"
+  if (any(grepl(html, start, ignore.case = TRUE, useBytes = TRUE))) {
+    return("the server sent a web page, not the file")
+  }
+  kind <- tools::file_ext(path)
+  if (!any(grepl(file_shape[[kind]], start, useBytes = TRUE))) {
+    return(paste(
+      "the server sent something other than the file, starting",
+      show_value(substr(iconv(start[1L], "UTF-8", "ASCII", "?"), 1L, 60L))
+    ))
+  }
+  NULL
+}
+
+# `waits` is the pause before each retry, in seconds: one dropped connection
+# should not turn a weekly job red, or stop a rebuild.
+fetch <- function(url, dest, waits) {
+  failure <- fetch_once(url, dest)
+  for (wait in waits) {
+    if (is.null(failure)) break
+    Sys.sleep(wait)
+    failure <- fetch_once(url, dest)
+  }
+  failure
+}
+
+show_value <- function(x) {
+  if (is.na(x)) "NA" else encodeString(as.character(x), quote = "\"")
+}
+
+# --- checking a file before it is vendored ----------------------------------
+
+# Stop unless `path` can replace `current`, the vendored file. Nothing is
+# written here.
+#
+# The weekly check only reports, so it can leave a shorter table to its reader.
+# The builder cannot: a file cut off between two rows is a valid table with
+# fewer blocks. So a block that disappears stops the build until the maintainer
+# has looked at it and passes `accept_removed`.
+check_incoming <- function(key, path, current, accept_removed = FALSE) {
+  refuse <- function(...) {
+    stop(
+      sources[[key]]$name, ": ", ..., "\nnothing was replaced", call. = FALSE
+    )
+  }
+  failure <- not_the_file(path)
+  if (!is.null(failure)) {
+    refuse(failure)
+  }
+  if (!ends_with_newline(path)) {
+    refuse("the file stops in the middle of a line")
+  }
+  # A warning counts too: read.csv() gives one alone for a file that ends
+  # inside a quoted field.
+  incoming <- tryCatch(parse_source(key, path), condition = identity)
+  if (inherits(incoming, "condition")) {
+    refuse(conditionMessage(incoming))
+  }
+  gone <- setdiff(vendored_blocks(key, current), incoming$block)
+  if (length(gone) && !accept_removed) {
+    refuse(
+      "block(s) missing from the new file: ", toString(gone),
+      "\nif IANA removed them, run again with --accept-removed"
+    )
+  }
+  invisible(TRUE)
+}
+
+# Every export IANA serves ends its last row with a line break.
+ends_with_newline <- function(path) {
+  bytes <- readBin(path, "raw", file.size(path))
+  bytes[length(bytes)] == as.raw(0x0a)
+}
+
+# A vendored file that is missing or damaged has no blocks to lose, and must
+# not stop the build that would repair it.
+vendored_blocks <- function(key, path) {
+  if (!file.exists(path)) {
+    return(character())
+  }
+  tryCatch(parse_source(key, path)$block, error = function(e) character())
+}
+
+# Put every file in place, or none. The copies are made beside their targets
+# first, so a full disk is found before the first target is touched.
+replace_files <- function(from, to) {
+  beside <- paste0(to, ".new")
+  on.exit(unlink(beside))
+  if (!all(file.copy(from, beside, overwrite = TRUE))) {
+    stop("cannot write beside ", toString(to), "\nnothing was replaced",
+      call. = FALSE
+    )
+  }
+  if (!all(file.rename(beside, to))) {
+    stop("cannot replace all of ", toString(to), call. = FALSE)
+  }
+  invisible(to)
 }
 
 # "Thu, 09 Oct 2025 21:51:16 GMT" -> "2025-10-09". Done here, once, with an
