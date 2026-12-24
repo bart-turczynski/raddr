@@ -137,6 +137,8 @@ test_that("inet_aton checks a dotted part on its value modulo 2^64", {
     # Past 32 bits and short of 64, nothing has wrapped.
     "1.0x100000001", "", "0x100000001.1", "", "4294967297.1", "",
     "1.18446744073709551615", "",
+    # The highest digit the loop keeps is the only one past 32 bits.
+    "1.01000000000000000000001", "", "1.0x1000000000000001", "",
     "1.0x1000000000000000g", ""
   )
   accepted <- nzchar(apple$aton)
