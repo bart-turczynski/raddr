@@ -311,15 +311,18 @@ reading_outcome <- function(reading, input) {
 # no "%", so there it covers everything.
 #
 # Only ASCII whitespace matters. Scan bytes so a change of locale cannot break
-# the gate or let a stored aton acceptance through it.
+# the gate or let a stored aton acceptance through it. PCRE, because every
+# literal is scanned and it is several times faster here than TRE; neither
+# pattern can backtrack, however long the literal.
 gate_whitespace <- function(input, gate) {
   if (gate == "none") {
     return(logical(length(input)))
   }
   pattern <- c(
-    address = "^[^%]*[ \t\r\n\v\f]", literal = "[ \t\r\n\v\f]"
+    address = "^[^% \t\r\n\v\f]*[ \t\r\n\v\f]",
+    literal = "[ \t\r\n\v\f]"
   )[[gate]]
-  grepl(pattern, input, useBytes = TRUE) & !is.na(input)
+  grepl(pattern, input, perl = TRUE, useBytes = TRUE) & !is.na(input)
 }
 
 # `a` can be one of the record's OWN stored fields, so this is only safe because
