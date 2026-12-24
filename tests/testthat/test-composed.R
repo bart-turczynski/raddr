@@ -8,8 +8,12 @@
 # shows each answer that moved.
 #
 # Columns: `input`, escaped as unescape_control() reads it; `dialect`;
-# `address`, fully expanded with its zone, empty where there is none;
-# `outcome`; and `codes`, separated by spaces.
+# `address`, fully expanded with its zone, empty where there is none; `family`;
+# `outcome`; `codes`, separated by spaces; and `first`, whether the grammar the
+# dialect tries first answers the literal. A row it answers never reaches the
+# fallback, so the two kinds of row take different paths through a vector.
+
+pinned_columns <- c("address", "family", "outcome", "codes")
 
 composed_dialects <- c(
   "getaddrinfo", "curl",
@@ -37,16 +41,18 @@ composed_answers <- function(x, dialect) {
   address[is.na(reading)] <- ""
   data.frame(
     address = address,
+    family = ifelse(is.na(reading), "", as.character(addr_family(reading))),
     outcome = as.character(addr_outcome(p, dialect)),
     codes = vapply(addr_codes(p, dialect), paste, "", collapse = " ")
   )
 }
 
 expect_pinned <- function(d, at, dialect, label) {
-  want <- d[at, c("address", "outcome", "codes")]
+  want <- d[at, pinned_columns]
   rownames(want) <- NULL
   got <- composed_answers(d$literal[at], dialect)
-  differs <- rowSums(got != want) > 0
+  # The pins hold no NA, so an NA answer is a difference and not a gap.
+  differs <- rowSums(is.na(got) | got != want) > 0
   expect_identical(
     got[differs, ], want[differs, ],
     label = paste(c(dialect, label, d$input[at][differs]), collapse = " ")
@@ -69,18 +75,10 @@ test_that("every combined dialect gives its pinned answers", {
   }
 })
 
-# The reader each combined dialect asks first. A row it answers never reaches
-# the fallback, so the two kinds of row take different paths through a vector.
-first_reader <- list(
-  getaddrinfo = addr_pton, curl = addr_aton,
-  getaddrinfo_glibc = addr_pton_glibc, curl_glibc = addr_pton_glibc,
-  getaddrinfo_musl = addr_pton_musl, curl_musl = addr_aton_musl
-)
-
 test_that("an answer does not depend on the rows around it", {
   for (dialect in composed_dialects) {
     d <- composed_pins(dialect)
-    first <- !is.na(first_reader[[dialect]](d$literal))
+    first <- d$first == "yes"
     expect_setequal(first, c(TRUE, FALSE))
 
     expect_pinned(d, which(first), dialect, "only rows answered first")
