@@ -6,64 +6,15 @@
 # say that, and every attempt to make it say that produced one of the errors in
 # section 9.
 
-# The four the record stores, in the order every per-dialect display uses.
+# The four the record stores, in the order every per-dialect display uses. The
+# other dialects of `dialect_table` in R/readers.R are worked out on request:
+# storing them would change the record and slow every parse for readings most
+# callers do not ask for.
 raddr_primitives <- c("strict", "whatwg", "pton", "aton")
-
-# The two compositions are precedence orderings over the primitives (section
-# 3.2), so they are resolved on request rather than stored.
-raddr_compositions <- c("getaddrinfo", "curl")
-
-# glibc and musl, also resolved on request, from the stored `input`. Storing
-# them would change the record and slow every parse for readings most callers do
-# not ask for.
-raddr_linux_dialects <- c(
-  "pton_glibc", "aton_glibc", "getaddrinfo_glibc",
-  "pton_musl", "aton_musl", "getaddrinfo_musl",
-  "curl_glibc", "curl_musl"
-)
-
-raddr_dialects <- c(
-  raddr_primitives, raddr_compositions, raddr_linux_dialects
-)
 
 raddr_outcomes <- c("ok", "rejected", "not_an_address")
 
 raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
-
-# The rule sets each primitive is, paired so `addr_parse()` runs the engine four
-# times over one input rather than calling four exported functions that would
-# each re-cast it.
-#
-# R/ipv4.R and R/ipv6.R collate before this file, so the rule sets are ordinary
-# objects here rather than names to look up later.
-primitive_rules <- list(
-  strict = list(v4 = rules_strict, v6 = rules_v6_paper),
-  whatwg = list(v4 = rules_whatwg, v6 = rules_v6_paper),
-  pton = list(v4 = rules_pton, v6 = rules_v6_libc),
-  aton = list(v4 = rules_aton, v6 = NULL)
-)
-
-# `fallback` is the `inet_aton` a `getaddrinfo` tries once its first grammar
-# declines, behind the whitespace gate. A rule set without one is a primitive.
-linux_rules <- list(
-  pton_glibc = list(v4 = rules_strict, v6 = rules_v6_paper),
-  aton_glibc = list(v4 = rules_aton_glibc, v6 = NULL),
-  getaddrinfo_glibc = list(
-    v4 = rules_strict, v6 = rules_v6_gai_glibc, fallback = rules_aton_glibc
-  ),
-  pton_musl = list(v4 = rules_strict, v6 = rules_v6_paper),
-  aton_musl = list(v4 = rules_aton_musl, v6 = NULL),
-  getaddrinfo_musl = list(
-    v4 = rules_strict, v6 = rules_v6_gai_musl, fallback = rules_aton_musl
-  )
-)
-# Alpine curl tries legacy numbers before decimal dotted quads.
-linux_rules$curl_glibc <- linux_rules$getaddrinfo_glibc
-linux_rules$curl_musl <- list(
-  v4 = rules_aton_musl, v6 = rules_v6_gai_musl, fallback = rules_pton
-)
-linux_rules$curl_musl$v4$trailing_dot <- TRUE
-stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 
 #' Read an address literal under every dialect at once
 #'
@@ -102,7 +53,7 @@ stopifnot(identical(names(linux_rules), raddr_linux_dialects))
 #' is not dissent -- otherwise every IPv6 address on earth would be `divergent`.
 #' A dialect that *has* the grammar and still declines is a different matter:
 #' `"1.2.3.4 junk"` is `divergent`, because `aton` finds an address in it that
-#' the other three do not, which is the class where curl reaches a host a
+#' the other three do not, which is the class where `inet_aton` reaches a host a
 #' browser will not dial.
 #'
 #' Whenever the answer matters, read the per-dialect outcome instead.
@@ -191,43 +142,32 @@ addr_parse <- function(x) {
   n <- length(text)
 
   readings <- lapply(raddr_primitives, function(dialect) {
-    rules <- primitive_rules[[dialect]]
-    parse_dialect_full(text, rules$v4, rules$v6, codes = TRUE)
+    read_dialect(text, dialect, codes = TRUE)
   })
   names(readings) <- raddr_primitives
 
-  colon <- grepl(":", text, fixed = TRUE) & !is.na(text)
-  has_v6 <- vapply(
-    raddr_primitives,
-    function(dialect) !is.null(primitive_rules[[dialect]]$v6),
-    logical(1L)
-  )
+  accepted_by <- lapply(readings, function(reading) {
+    !is.na(field(reading$address, "family"))
+  })
+  accepted <- Reduce(`|`, accepted_by)
+  readings <- Map(function(reading, dialect) {
+    refuse_whitespace(reading, dialect, text, accepted)
+  }, readings, raddr_primitives)
 
   # Two different silences, kept apart. `applicable` is whether the dialect has
   # a grammar for the family the literal is spelled in at all; `attempt` is
   # whether, having one, it reads the literal as an attempt to use it.
-  applicable <- lapply(has_v6, function(ipv6) if (ipv6) !logical(n) else !colon)
-  attempt <- lapply(has_v6, function(ipv6) ip_attempt(text, colon, ipv6))
-  names(applicable) <- raddr_primitives
-  names(attempt) <- raddr_primitives
+  applicable <- lapply(raddr_primitives, dialect_applies, text = text)
+  attempt <- lapply(readings, `[[`, "attempt")
 
-  outcome <- vector("list", length(raddr_primitives))
-  codes <- vector("list", length(raddr_primitives))
-  accepted_by <- vector("list", length(raddr_primitives))
-  names(outcome) <- raddr_primitives
-  names(codes) <- raddr_primitives
-  names(accepted_by) <- raddr_primitives
-
-  for (dialect in raddr_primitives) {
-    accepted <- !is.na(field(readings[[dialect]]$address, "family"))
-    accepted_by[[dialect]] <- accepted
-    outcome[[dialect]] <- reject_unreadable(
-      outcome_factor(accepted, attempt[[dialect]], text), unreadable
-    )
-    mask <- settle_mask(readings[[dialect]]$mask, accepted, attempt[[dialect]])
+  outcome <- lapply(readings, function(reading) {
+    reject_unreadable(reading_outcome(reading, text), unreadable)
+  })
+  codes <- lapply(readings, function(reading) {
+    mask <- reading$mask
     mask[unreadable] <- code_bit("invalid_encoding")
-    codes[[dialect]] <- new_list_of(codes_from_mask(mask), ptype = character())
-  }
+    new_list_of(codes_from_mask(mask), ptype = character())
+  })
 
   status <- derive_status(readings, accepted_by, applicable, attempt, text)
   status[unreadable] <- "malformed"
@@ -256,7 +196,8 @@ reject_unreadable <- function(outcome, unreadable) {
 # time is never parsed again by any session. The code always stands alone,
 # so only rows with exactly one code need looking at.
 unreadable_rows <- function(x) {
-  strict <- field(x, "codes")$strict
+  # Unclassed, because `lengths()` is slow on a classed list.
+  strict <- unclass(field(x, "codes")$strict)
   out <- logical(length(strict))
   at <- which(lengths(strict) == 1L)
   out[at] <- unlist(strict[at], use.names = FALSE) == "invalid_encoding"
@@ -354,10 +295,10 @@ settle_mask <- function(mask, accepted, attempt) {
 #   "::1"           `aton` is AF_INET by signature and has no IPv6 grammar to
 #                   withhold. Counting that as dissent would make *every* IPv6
 #                   address divergent and the print method loud about "::1".
-#   "1.2.3.4 junk"  `strict` has the grammar and declines to see an address --
-#                   but `aton` finds 1.2.3.4 in it, so there is a real
+#   "1.2.3.4 junk"  `strict` has the grammar and refuses the whitespace -- but
+#                   `aton` finds 1.2.3.4 in it, so there is a real
 #                   disagreement to report, and this is exactly the class where
-#                   curl reaches a host a browser will not dial.
+#                   inet_aton reaches a host a browser will not dial.
 #
 # So a dialect has a say when it accepted, or when it is applicable and either
 # saw an attempt or *someone else* found an address in the string. An
@@ -445,112 +386,6 @@ check_dialect <- function(dialect) {
   dialect
 }
 
-# getaddrinfo() rejects an input whose *address* carries whitespace before
-# either primitive sees it (section 3.2). The gate is the one part of the
-# composition that is not resolvable from the two readings alone, so it is
-# re-derived here from the stored input. Only ASCII whitespace before the
-# first percent sign matters. Scan bytes so a change of locale cannot break
-# the gate or let a stored aton acceptance through it.
-gai_whitespace <- function(input) {
-  grepl("^[^%]*[ \t\r\n\v\f]", input, useBytes = TRUE) & !is.na(input)
-}
-
-# `a` is one of the record's OWN stored fields at every call site below, so this
-# is only safe because `vec_assign()` returns a modified copy and leaves `a`
-# alone. That is the documented contract, but vctrs < 0.7.0 broke it for
-# `vctrs_rcrd` types specifically -- it assigned in place -- and `raddr_address`
-# is a `vctrs_rcrd`. The effect was not a wrong return value but a corrupted
-# record: blanking the `aton` field here left every LATER read of the same
-# vector `NA`, so an accessor's answer depended on which accessor had been
-# called before it. `DESCRIPTION` floors vctrs at 0.7.0 for this reason and no
-# other; see `RADD-vppmbsia`, and the non-mutation test in
-# tests/testthat/test-invariants.R that pins the property rather than the floor.
-blank_address <- function(a, at) {
-  if (!any(at)) {
-    return(a)
-  }
-  vec_assign(a, at, vec_slice(a, NA_integer_))
-}
-
-composed_reading <- function(x, dialect) {
-  gai <- compose_gai(field(x, "pton"), field(x, "aton"), readable_input(x))
-  if (dialect == "curl") {
-    # curl falls back to the `getaddrinfo` entry point, not to bare `pton`
-    # (section 3.2), so the scope lift rides along. `aton` runs first, so
-    # neither the whitespace gate nor the inner `aton` fallback is reachable
-    # from here.
-    return(compose_dialects(field(x, "aton"), gai))
-  }
-  gai
-}
-
-# One grammar of a Linux dialect. Its codes are settled here, against its own
-# acceptance and attempt, so that a composition unions only the reasons of a
-# part that declined, as `addr_codes()` does from the stored columns for Apple.
-linux_part <- function(x, v4, v6, codes) {
-  part <- parse_dialect_full(x, v4, v6, codes = codes)
-  if (codes) {
-    colon <- grepl(":", x, fixed = TRUE) & !is.na(x)
-    part$mask <- settle_mask(
-      part$mask,
-      accepted = !is.na(field(part$address, "family")),
-      attempt = ip_attempt(x, colon, !is.null(v6))
-    )
-  }
-  part
-}
-
-# One Linux dialect over a character vector: the address and, if asked for, the
-# reason codes. Apple's `getaddrinfo` ends by lifting the scope out of
-# fe80::/10; neither Linux libc does, so there is no such step here.
-linux_reading <- function(x, dialect, codes = FALSE) {
-  rules <- linux_rules[[dialect]]
-  first <- linux_part(x, rules$v4, rules$v6, codes)
-  if (is.null(rules$fallback)) {
-    return(first)
-  }
-  second <- linux_part(x, rules$fallback, NULL, codes)
-  gated <- gai_whitespace(x)
-  mask <- bitwOr(first$mask, second$mask)
-  mask[gated] <- bitwOr(mask[gated], code_bit("whitespace"))
-  list(
-    address = blank_address(
-      compose_dialects(first$address, second$address), gated
-    ),
-    mask = mask
-  )
-}
-
-# The outcome and codes of one Linux dialect, from the record's `input`. An
-# unreadable row is not parsed again: it gets the outcome and the code
-# `addr_parse()` gave it under every stored dialect.
-linux_result <- function(x, dialect) {
-  unreadable <- unreadable_rows(x)
-  input <- readable_input(x, unreadable)
-  # An unmarked string accepted in the C locale may now be invalid UTF-8.
-  unreadable <- unreadable | unreadable_text(input)
-  input <- mask_unreadable(input, unreadable)
-  reading <- linux_reading(input, dialect, codes = TRUE)
-  accepted <- !is.na(field(reading$address, "family"))
-
-  rules <- linux_rules[[dialect]]
-  colon <- grepl(":", input, fixed = TRUE) & !is.na(input)
-  attempt <- ip_attempt(input, colon, !is.null(rules$v6))
-  if (!is.null(rules$fallback)) {
-    # As for Apple's `getaddrinfo`: the whitespace gate is a rejection, not a
-    # shrug.
-    attempt <- attempt | gai_whitespace(input)
-  }
-  mask <- settle_mask(reading$mask, accepted, attempt)
-  mask[unreadable] <- code_bit("invalid_encoding")
-  list(
-    outcome = reject_unreadable(
-      outcome_factor(accepted, attempt, input), unreadable
-    ),
-    codes = codes_from_mask(mask)
-  )
-}
-
 #' Pull one dialect's reading, outcome or reason codes back out
 #'
 #' Accessors on a [addr_parse()] result. The ones that take a `dialect` admit
@@ -582,14 +417,22 @@ linux_result <- function(x, dialect) {
 #' such an address cleared. No glibc or musl dialect has it either: their
 #' `inet_pton()` takes no zone ID.
 #'
+#' @section Whitespace:
+#'
+#' `inet_aton()` stops at the first whitespace character, so `addr_aton()` reads
+#' `"1.2.3.4 junk"` as `1.2.3.4`. When one of the four stored dialects finds an
+#' address in such a literal, every dialect that refuses the whitespace is
+#' `"rejected"` with the code `whitespace`. Where none does, as in
+#' `"hello world"`, the four stay at `"not_an_address"` with no code.
+#'
 #' @param x A `raddr_parse` vector.
 #' @param dialect One of `"strict"`, `"whatwg"`, `"pton"`, `"aton"`,
 #'   `"getaddrinfo"`, `"curl"`, `"pton_glibc"`, `"aton_glibc"`,
 #'   `"getaddrinfo_glibc"`, `"pton_musl"`, `"aton_musl"`,
 #'   `"getaddrinfo_musl"`, `"curl_glibc"` or `"curl_musl"`.
 #'   For `addr_codes()`, `NULL` unions the codes of the
-#'   four primitives the record stores, so it leaves out `whitespace`,
-#'   `bad_zone` and `zone_scope_not_permitted`, which only the others raise.
+#'   four primitives the record stores, so it leaves out `bad_zone` and
+#'   `zone_scope_not_permitted`, which only the others raise.
 #'
 #' @return
 #'   `addr_reading()` a `raddr_address`; `addr_outcome()` a factor with levels
@@ -628,10 +471,7 @@ addr_reading <- function(x, dialect) {
   if (dialect %in% raddr_primitives) {
     return(field(x, dialect))
   }
-  if (dialect %in% raddr_linux_dialects) {
-    return(linux_address(readable_input(x), dialect))
-  }
-  composed_reading(x, dialect)
+  record_reading(x, dialect)$address
 }
 
 #' @rdname parse-accessors
@@ -642,36 +482,8 @@ addr_outcome <- function(x, dialect) {
   if (dialect %in% raddr_primitives) {
     return(field(x, "outcome")[[dialect]])
   }
-  if (dialect %in% raddr_linux_dialects) {
-    return(linux_result(x, dialect)$outcome)
-  }
-
-  parts <- composition_parts(dialect)
-  outcome <- field(x, "outcome")
-  accepted <- !is.na(field(addr_reading(x, dialect), "family"))
-  # A composition treats the literal as an address if either of its primitives
-  # does; the whitespace gate is a rejection, not a shrug.
-  silent <- !is.na(outcome[[parts[[1L]]]]) &
-    outcome[[parts[[1L]]]] == "not_an_address" &
-    outcome[[parts[[2L]]]] == "not_an_address"
-  if (dialect == "getaddrinfo") {
-    silent <- silent & !gai_whitespace(readable_input(x))
-  }
-  outcome_factor(accepted, !silent, field(x, "input"))
-}
-
-# The *outcome* surface resolves over the two primitives even though curl's
-# reading falls back to the whole `getaddrinfo` entry point, and that is not a
-# leftover: `getaddrinfo` accepts what `pton` accepts plus what `aton` accepts,
-# and `aton` has already answered by then. Its scope lift moves bits, never
-# acceptance. So curl's acceptance set is still `aton` union `pton`, which is
-# what tests/testthat/test-parse.R pins.
-composition_parts <- function(dialect) {
-  switch(
-    dialect,
-    getaddrinfo = c("pton", "aton"),
-    curl = c("aton", "pton")
-  )
+  reading <- record_reading(x, dialect, codes = TRUE)
+  reading_outcome(reading, field(x, "input"))
 }
 
 #' @rdname parse-accessors
@@ -679,57 +491,14 @@ composition_parts <- function(dialect) {
 addr_codes <- function(x, dialect = NULL) {
   check_raddr_parse(x)
   if (is.null(dialect)) {
-    return(union_codes(as.list(field(x, "codes")), rep(TRUE, vec_size(x))))
+    masks <- lapply(as.list(field(x, "codes")), mask_from_codes)
+    return(codes_from_mask(Reduce(bitwOr, masks)))
   }
   dialect <- check_dialect(dialect)
-  stored <- field(x, "codes")
   if (dialect %in% raddr_primitives) {
-    return(as.list(stored[[dialect]]))
+    return(as.list(field(x, "codes")[[dialect]]))
   }
-  if (dialect %in% raddr_linux_dialects) {
-    return(linux_result(x, dialect)$codes)
-  }
-
-  parts <- composition_parts(dialect)
-  rejected <- !is.na(addr_outcome(x, dialect)) &
-    addr_outcome(x, dialect) == "rejected"
-  out <- union_codes(
-    list(stored[[parts[[1L]]]], stored[[parts[[2L]]]]),
-    rejected
-  )
-  if (dialect == "getaddrinfo") {
-    gated <- which(gai_whitespace(readable_input(x)) & rejected)
-    for (i in gated) {
-      out[[i]] <- union(out[[i]], "whitespace")
-    }
-  }
-  lapply(out, order_codes)
-}
-
-# Union the code lists of several dialects, row by row but only over the rows
-# that have any. `where` is FALSE for every accepted row, which in a real vector
-# is nearly all of them, so this never walks the whole thing.
-union_codes <- function(columns, where) {
-  n <- length(where)
-  out <- rep(list(character()), n)
-  at <- which(where & Reduce(`|`, lapply(columns, function(col) {
-    lengths(col) > 0L
-  })))
-  for (i in at) {
-    out[[i]] <- order_codes(unique(unlist(
-      lapply(columns, function(col) col[[i]]),
-      use.names = FALSE
-    )))
-  }
-  out
-}
-
-# Registry order, so a code vector reads the same whatever produced it.
-order_codes <- function(codes) {
-  if (length(codes) < 2L) {
-    return(codes)
-  }
-  codes[order(match(codes, parse_code_levels))]
+  codes_from_mask(record_reading(x, dialect, codes = TRUE)$mask)
 }
 
 #' @rdname parse-accessors

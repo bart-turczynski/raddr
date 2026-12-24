@@ -140,7 +140,9 @@ netip_readings <- function(literal, family) {
 # before the resolver sees it is recorded as not measurable ("-") rather than as
 # a result raddr should match:
 #
-#   whitespace and C0 controls  the URL parser strips or rejects them
+#   whitespace and C0 controls  the URL parser strips or rejects them; what
+#                               Apple's build does with whitespace, addr_curl()
+#                               models, and oracle-curl-whitespace.R measures
 #   % zones                     a URL needs %25, so asking measures unescaping
 #   [ ]                         the brackets are ours to add, for v6
 #   / ? # @                     they end the authority

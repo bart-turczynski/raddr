@@ -132,7 +132,7 @@ test_that("a lone acceptance still makes the row divergent", {
   p <- addr_parse("1.2.3.4 junk")
   expect_identical(as.character(addr_status(p)), "divergent")
   expect_identical(addr_format(addr_reading(p, "aton")), "1.2.3.4")
-  expect_identical(as.character(addr_outcome(p, "strict")), "not_an_address")
+  expect_identical(as.character(addr_outcome(p, "strict")), "rejected")
 })
 
 test_that("unanimous acceptance of different values is still divergent", {
@@ -259,9 +259,16 @@ test_that("the other dialects' codes on those rows are theirs alone", {
       info = dialect
     )
   }
-  for (dialect in c("aton", "getaddrinfo", "curl")) {
+  for (dialect in c("aton", "getaddrinfo")) {
     expect_true(all(lengths(addr_codes(p, dialect)) == 0L), info = dialect)
   }
+  # curl refuses the zones with whitespace in them, for that reason alone.
+  spaced <- grepl("[ \t\r\n\v\f]", zone_fold_inputs)
+  expect_true(any(spaced))
+  expect_identical(
+    addr_codes(p, "curl"),
+    ifelse(spaced, list("whitespace"), list(character()))
+  )
 })
 
 test_that("an accepted pton row the fold cannot reach carries no code", {
@@ -321,23 +328,190 @@ test_that("getaddrinfo's whitespace gate is a rejection with its own code", {
   # The gate covers the address, not the zone ID, so the second row survives it.
   expect_identical(addr_zone(addr_reading(p, "getaddrinfo"))[[2L]], "lo0 ")
 
-  # curl inherits the gate along with the whole entry point (section 3.2), but
-  # never reaches it here: aton answers first and gets to the host.
-  expect_identical(addr_format(addr_reading(p, "curl"))[[1L]], "1.2.3.4")
-  expect_identical(as.character(addr_outcome(p, "curl")[[1L]]), "ok")
+  # curl's gate is its own and covers the zone ID too (#14).
+  expect_true(all(is.na(addr_reading(p, "curl"))))
+  expect_identical(
+    as.character(addr_outcome(p, "curl")), c("rejected", "rejected")
+  )
+  # `pton` accepts the second row with a code of its own, which is no reason
+  # for curl to refuse it.
+  expect_identical(addr_codes(p, "pton")[[2L]], "zone_fold_host_dependent")
+  expect_identical(addr_codes(p, "curl"), list("whitespace", "whitespace"))
+})
+
+test_that("addr_curl() refuses whitespace wherever real curl does (#14)", {
+  # Apple's curl 8.7.1, by data-raw/oracle-curl-whitespace.R.
+  d <- read.csv(
+    test_path("fixtures", "apple-curl-whitespace.csv"),
+    colClasses = "character", na.strings = NULL
+  )
+  expect_identical(unique(d$version), "8.7.1")
+  x <- unescape_control(d$input)
+  spaced <- grepl("[[:space:]]", x)
+  expect_setequal(spaced, c(TRUE, FALSE))
+  # curl calls every one of them a malformed URL, and reads all the others.
+  expect_identical(d$exit == "3", spaced)
+  expect_identical(!nzchar(d$curl), spaced)
+
+  p <- addr_parse(x)
+  reading <- addr_reading(p, "curl")
+  expect_identical(addr_curl(x), reading)
+  address <- sub("%.*$", "", addr_expand(reading))
+  address[is.na(address)] <- ""
+  expect_identical(address, d$curl)
+  expect_true(all(addr_outcome(p, "curl")[spaced] == "rejected"))
+  codes <- addr_codes(p, "curl")
+  expect_identical(
+    vapply(codes, function(code) "whitespace" %in% code, NA), spaced
+  )
+})
+
+test_that("no curl dialect reads a literal with whitespace in it", {
+  # The recorded Linux results leave such literals out ("-"), so what holds the
+  # Linux readings is the URL layer all three builds share.
+  literals <- c(
+    "1.2.3.4 junk", "127.1 ", "fe80::1%lo0 ", "fe80::1%1\t", "::1 ",
+    grep("[ \t\r\n\v\f]", corpus_literals(), value = TRUE)
+  )
+  p <- addr_parse(literals)
+  for (dialect in c("curl", "curl_glibc", "curl_musl")) {
+    expect_true(all(is.na(dialect_fn(dialect)(literals))), info = dialect)
+    expect_true(all(addr_outcome(p, dialect) == "rejected"), info = dialect)
+  }
+
+  # In a zone ID only Apple's gate gives whitespace as the reason. The Linux
+  # readings refuse the zone, and an IPv4 literal has none to refuse.
+  p <- addr_parse(c("fe80::1%lo0 ", "1.2.3.4%et h"))
+  expect_true(all(addr_outcome(p, "curl") == "rejected"))
+  expect_true(all(vapply(addr_codes(p, "curl"), function(code) {
+    "whitespace" %in% code
+  }, NA)))
+  for (dialect in c("curl_glibc", "curl_musl")) {
+    expect_true(all(is.na(addr_reading(p, dialect))), info = dialect)
+    expect_identical(
+      as.character(addr_outcome(p, dialect)), c("rejected", "not_an_address"),
+      info = dialect
+    )
+    expect_identical(
+      as.list(addr_codes(p, dialect)), list("bad_zone", character()),
+      info = dialect
+    )
+  }
+})
+
+# --- Whitespace, and who has to explain it (#16) ------------------------------
+
+test_that("a dialect that refuses whitespace says so where another reads on", {
+  p <- addr_parse(c("1.2.3.4 junk", "0177.1\tx", "1.2.3.4 5", "1.2.3.4 :5"))
+  expect_true(all(addr_status(p) == "divergent"))
+  expect_true(all(addr_outcome(p, "aton") == "ok"))
+  expect_true(all(lengths(addr_codes(p, "aton")) == 0L))
+  # Whoever refuses for a reason of its own gives both.
+  want <- list(
+    "whitespace", "whitespace", "whitespace",
+    c("bad_embedded_ipv4", "whitespace")
+  )
+  refusing <- c(
+    "strict", "whatwg", "pton", "getaddrinfo", "curl", "pton_glibc",
+    "pton_musl", "getaddrinfo_glibc", "getaddrinfo_musl", "curl_glibc",
+    "curl_musl"
+  )
+  for (dialect in refusing) {
+    expect_true(all(addr_outcome(p, dialect) == "rejected"), info = dialect)
+    expect_identical(addr_codes(p, dialect)[1:3], want[1:3], info = dialect)
+    expect_true(
+      all(vapply(addr_codes(p, dialect), function(code) {
+        "whitespace" %in% code
+      }, NA)),
+      info = dialect
+    )
+  }
+  expect_identical(addr_codes(p, "strict")[[4L]], want[[4L]])
+  expect_identical(addr_codes(p)[[1L]], "whitespace")
+  expect_output(print(p[1L]), "strict  <rejected: whitespace>", fixed = TRUE)
+
+  # musl's `inet_aton` refuses it too, but has no say about a colon.
+  musl <- as.character(addr_outcome(p, "aton_musl"))
+  expect_identical(musl, c(rep("rejected", 3L), "not_an_address"))
+  expect_identical(addr_codes(p, "aton_musl")[[4L]], character())
+})
+
+test_that("whitespace is no reason for a dialect that stops at it", {
+  # glibc's `inet_aton` reads past the space as Apple's does. What it refuses
+  # here is the number, which Apple wraps.
+  p <- addr_parse(c("4294967296 x", "4294967296 x.5"))
+  expect_true(all(addr_outcome(p, "aton") == "ok"))
+  expect_identical(
+    addr_codes(p, "aton_glibc"), list(character(), "out_of_range")
+  )
+  expect_identical(
+    addr_codes(p, "aton_musl")[[1L]], "whitespace"
+  )
+})
+
+test_that("whitespace needs an address in front of it to be a reason", {
+  x <- c("hello world", "example.com ", " ", "x 1.2.3.4x", "1.2.3.256 x")
+  p <- addr_parse(x)
+  expect_true(all(addr_status(p) == "not_an_address"))
+  for (dialect in raddr_primitives) {
+    expect_true(
+      all(addr_outcome(p, dialect) == "not_an_address"), info = dialect
+    )
+    expect_true(all(lengths(addr_codes(p, dialect)) == 0L), info = dialect)
+  }
+  # In a zone ID it is the zone that `strict` refuses.
+  zoned <- addr_parse("fe80::1%lo0 ")
+  expect_identical(addr_codes(zoned, "strict")[[1L]], "zone_not_permitted")
+  expect_identical(as.character(addr_outcome(zoned, "aton")), "not_an_address")
+})
+
+test_that("strict has a code for every IPv4 spelling another dialect reads", {
+  # The generator puts whitespace and junk behind spellings of every radix and
+  # arity, because that is the only way past `strict` without a word.
+  set.seed(16L)
+  number <- function() {
+    v <- sample(c(0:300, 65535, 65536, 16777216), 1L)
+    sprintf(sample(c("%d", "0%o", "0x%x", "00%o"), 1L), as.integer(v))
+  }
+  tails <- c(
+    "", " ", "\t", "\n", "\r", "\v", "\f", " junk", " 5", " 1.2.3.4", " :5",
+    " ::1", " %lo0", " %a b", "\t.", " 0x", "."
+  )
+  generated <- vapply(seq_len(4000L), function(i) {
+    parts <- replicate(sample.int(4L, 1L), number())
+    paste0(paste(parts, collapse = "."), sample(tails, 1L))
+  }, "")
+  literals <- unique(c(generated, corpus_literals()))
+  p <- addr_parse(literals[!is.na(literals)])
+  reads_v4 <- Reduce(`|`, lapply(raddr_primitives, function(dialect) {
+    family <- addr_family(addr_reading(p, dialect))
+    !is.na(family) & family == "v4"
+  }))
+  refused <- is.na(addr_reading(p, "strict"))
+  at <- which(reads_v4 & refused)
+  spaced <- grepl("[ \t\r\n\v\f]", addr_input(p)[at])
+  expect_gt(sum(spaced), 500L)
+  expect_gt(sum(!spaced), 100L)
+
+  codes <- addr_codes(p, "strict")[at]
+  expect_true(all(lengths(codes) > 0L))
+  expect_true(all(addr_outcome(p, "strict")[at] == "rejected"))
+  expect_identical(
+    vapply(codes, function(code) "whitespace" %in% code, NA), spaced
+  )
 })
 
 test_that("moving curl's fallback left its acceptance set alone", {
   # RADD-puzhycev swapped curl's fallback from pton to the getaddrinfo entry
   # point, which changes bits on the lift rows but decides no acceptance:
   # getaddrinfo accepts what pton accepts plus what aton accepts, and aton has
-  # already run. So the outcome and code surfaces still resolve over the two
-  # primitives, and this is what says that is still true.
+  # already run. Whitespace is the exception, because curl refuses it itself.
   literals <- corpus_literals()
   p <- addr_parse(literals)
 
   ok <- function(dialect) !is.na(addr_family(addr_reading(p, dialect)))
-  expect_identical(ok("curl"), ok("aton") | ok("pton"))
+  spaced <- grepl("[ \t\r\n\v\f]", literals)
+  expect_identical(ok("curl"), (ok("aton") | ok("pton")) & !spaced)
 })
 
 test_that("curl and getaddrinfo differ by precedence alone", {
@@ -368,7 +542,7 @@ test_that("a composition's codes are the union of its primitives'", {
 
 test_that("the Linux dialects are not part of the record", {
   p <- addr_parse(c("fe80::1%", "4294967296"))
-  expect_false(any(raddr_linux_dialects %in% vctrs::fields(p)))
+  expect_false(any(linux_dialects %in% vctrs::fields(p)))
   expect_named(vctrs::field(p, "outcome"), raddr_primitives)
   # So the default union is over the stored four, and says nothing of them.
   expect_identical(addr_codes(p)[[1L]], "zone_not_permitted")
@@ -412,7 +586,7 @@ test_that("no Linux reading could have changed the derived status", {
 test_that("a Linux dialect has codes on exactly the rows it rejected", {
   literals <- corpus_literals()
   p <- addr_parse(literals)
-  for (dialect in raddr_linux_dialects) {
+  for (dialect in linux_dialects) {
     outcome <- addr_outcome(p, dialect)
     expect_identical(is.na(outcome), is.na(literals), info = dialect)
     expect_identical(
@@ -441,18 +615,16 @@ test_that("each Linux rejection names its own reason", {
   zone <- "zone_not_permitted"
   expect_identical(codes("pton_glibc"), c(
     "leading_zero", "out_of_range+wrong_part_count",
-    "not_a_number+wrong_part_count", "", rep(zone, 7L),
+    "not_a_number+wrong_part_count", "whitespace", rep(zone, 7L),
     "bad_hextet", zone, ""
   ))
   expect_identical(codes("pton_musl"), codes("pton_glibc"))
   expect_identical(
     codes("aton_glibc"), c("", "out_of_range", "empty_hex", rep("", 11L))
   )
-  # musl's `inet_aton` refuses the trailing space, and shrugs: a literal that
-  # does not end in a number is not an attempt at an address.
-  expect_identical(codes("aton_musl"), codes("aton_glibc"))
+  # musl's `inet_aton` refuses the trailing space that glibc's stops at.
   expect_identical(
-    as.character(addr_outcome(p, "aton_musl"))[[4L]], "not_an_address"
+    codes("aton_musl"), replace(codes("aton_glibc"), 4L, "whitespace")
   )
   # The fallback's reasons are in the union (`empty_hex`), but only the reasons
   # of a primitive that declined: `inet_aton` reads "1.2.3.4 " under glibc, and

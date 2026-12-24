@@ -117,7 +117,7 @@ test_that("the anchor and the dot-all flag are both load-bearing", {
 
 # Walks the loaded namespace rather than the sources, so it holds for an
 # installed package too. Only literal patterns at the call site are visible; the
-# one pattern built in a variable is the hextet grammar, pinned below.
+# hextet grammar's behavior is pinned below.
 pcre_pattern_literals <- function() {
   engines <- c("grepl", "sub", "gsub", "regexpr", "gregexpr", "regexec")
   found <- new.env()
@@ -167,20 +167,37 @@ test_that("no pattern running under PCRE is anchored with a dollar sign", {
 
 # The hextet grammar is a negated scan plus a width rather than an anchored
 # match, so it has no anchor for the guard above to check. What has to hold
-# instead is that it stayed unanchored: an anchored form here is what shipped
-# the wrong-address defect, and it is the one place in the package with a
-# history.
-test_that("the hextet grammar is an unanchored scan", {
-  body_text <- deparse1(
-    body(asNamespace("raddr")$read_ipv6_hextets),
-    collapse = " ",
-    width.cutoff = 60L
-  )
-  hextets <- regmatches(
-    body_text,
-    gregexpr('"[^"]*0-9a-fA-F[^"]*"', body_text)
-  )[[1L]]
-  expect_identical(hextets, '"[^0-9a-fA-F]"')
+# instead is what an anchored form once got wrong: one character that is not a
+# hex digit spoils its hextet wherever it stands, a newline at the end included,
+# which is the defect that shipped.
+test_that("a stray character anywhere in a hextet spoils the literal", {
+  hextets <- c("1", "2", "3", "4", "5", "6", "7", "abcd")
+  stray <- c("\n", "\r", "\t", "\v", "\f", " ", "g", "G", "x", "-", "_")
+  for (at in seq_along(hextets)) {
+    hextet <- hextets[[at]]
+    spoiled <- unlist(lapply(stray, function(ch) {
+      cut <- 0:nchar(hextet)
+      paste0(substr(rep(hextet, length(cut)), 1L, cut), ch,
+             substring(hextet, cut + 1L))
+    }))
+    literals <- vapply(spoiled, function(piece) {
+      paste(replace(hextets, at, piece), collapse = ":")
+    }, "", USE.NAMES = FALSE)
+    # The control, so that nothing here passes because the frame is wrong.
+    expect_false(is.na(addr_strict(paste(hextets, collapse = ":"))))
+    p <- addr_parse(literals)
+    for (dialect in c("strict", "whatwg", "pton")) {
+      label <- paste(dialect, at)
+      expect_true(all(is.na(addr_reading(p, dialect))), info = label)
+      # "1 :2:..." is 0.0.0.1 to `aton`, which stops at the space, so there and
+      # only there the whitespace is a second reason.
+      stops <- !is.na(addr_reading(p, "aton"))
+      want <- lapply(stops, function(also) {
+        c("bad_hextet", if (also) "whitespace")
+      })
+      expect_identical(as.list(addr_codes(p, dialect)), want, info = label)
+    }
+  }
 })
 
 # The two dialects bound different things -- the raw width under the strict

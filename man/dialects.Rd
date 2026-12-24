@@ -203,7 +203,8 @@ containing whitespace outright, where bare \code{aton} would accept it.}
 \item{\code{addr_curl()}}{\code{aton}, falling back to \strong{\code{addr_getaddrinfo()}} --
 the opposite precedence, which is the whole reason \verb{192.0.048.1} reaches
 a host under curl that a browser refuses to dial. It is an Apple
-reading.}
+reading. Real curl refuses a URL with whitespace anywhere in the host,
+so this rejects any literal that contains some, in a zone ID too.}
 }
 
 The asymmetry in that second fallback is not a slip. curl's URL layer

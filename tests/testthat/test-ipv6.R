@@ -196,35 +196,6 @@ test_that("the curl fallback moves exactly the ten lift rows (RADD-puzhycev)", {
   )
 })
 
-test_that("the getaddrinfo whitespace gate is unobservable through curl", {
-  # addr_curl() falls back to the whole getaddrinfo entry point, gate included,
-  # so the gate is inherited -- but it can never decide a curl reading, and that
-  # is why addr_curl() needs no gate of its own.
-  #
-  # The argument: the gate tests the text before the "%", which is exactly the
-  # address text, so a gated literal is one whose address carries whitespace,
-  # and pton refuses those anyway. Where aton accepts one it wins first. Pinned
-  # by running it rather than left as prose, over every literal in the corpus.
-  literals <- corpus_literals()
-  ungated <- compose_dialects(
-    addr_aton(literals),
-    gai_extract_scope(compose_dialects(
-      addr_pton(literals), addr_aton(literals)
-    ))
-  )
-  expect_true(all(vctrs::vec_equal(
-    addr_curl(literals), ungated,
-    na_equal = TRUE
-  )))
-
-  # The gate is real on the entry point itself, which is what makes the
-  # inheritance worth checking rather than assuming. It bites precisely where
-  # aton accepts -- and there aton has already answered for curl.
-  expect_false(is.na(addr_aton("1.2 .3.4")))
-  expect_true(is.na(addr_getaddrinfo("1.2 .3.4")))
-  expect_false(is.na(addr_curl("1.2 .3.4")))
-})
-
 test_that("Go net/netip and Python ipaddress are one dialect, except once", {
   # Section 3.1 groups them, and on 125 of the 126 recorded literals they do
   # agree. The exception is a zone ID carrying a second "%": Go splits at the

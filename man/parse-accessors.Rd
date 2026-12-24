@@ -30,8 +30,8 @@ addr_input(x)
 \code{"getaddrinfo_glibc"}, \code{"pton_musl"}, \code{"aton_musl"},
 \code{"getaddrinfo_musl"}, \code{"curl_glibc"} or \code{"curl_musl"}.
 For \code{addr_codes()}, \code{NULL} unions the codes of the
-four primitives the record stores, so it leaves out \code{whitespace},
-\code{bad_zone} and \code{zone_scope_not_permitted}, which only the others raise.}
+four primitives the record stores, so it leaves out \code{bad_zone} and
+\code{zone_scope_not_permitted}, which only the others raise.}
 }
 \value{
 \code{addr_reading()} a \code{raddr_address}; \code{addr_outcome()} a factor with levels
@@ -71,6 +71,16 @@ The code appears for \code{dialect = "pton"} and in the \code{NULL} union, and n
 \code{"getaddrinfo"} or \code{"curl"}, whose readings always have the second hextet of
 such an address cleared. No glibc or musl dialect has it either: their
 \code{inet_pton()} takes no zone ID.
+}
+
+\section{Whitespace}{
+
+
+\code{inet_aton()} stops at the first whitespace character, so \code{addr_aton()} reads
+\code{"1.2.3.4 junk"} as \verb{1.2.3.4}. When one of the four stored dialects finds an
+address in such a literal, every dialect that refuses the whitespace is
+\code{"rejected"} with the code \code{whitespace}. Where none does, as in
+\code{"hello world"}, the four stay at \code{"not_an_address"} with no code.
 }
 
 \examples{

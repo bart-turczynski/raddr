@@ -285,7 +285,7 @@ test_that("the record's readings are the standalone parsers' answers", {
 test_that("reading a dialect does not modify the record it read from", {
   # The accessors are pure: `addr_parse()` stores the four primitives once and
   # `addr_reading()` only ever looks. Nothing in the signatures says so, though,
-  # and two internals -- `blank_address()` and `compose_dialects()` -- reach the
+  # and two internals -- `blank_address()` and `fill_reading()` -- reach the
   # record's own stored fields and pass them to `vctrs::vec_assign()`, which is
   # contractually copy-on-assign but was not always.
   #

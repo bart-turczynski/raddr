@@ -55,7 +55,7 @@ signature, so it has no reading of \code{"::1"} to withhold and its silence ther
 is not dissent -- otherwise every IPv6 address on earth would be \code{divergent}.
 A dialect that \emph{has} the grammar and still declines is a different matter:
 \code{"1.2.3.4 junk"} is \code{divergent}, because \code{aton} finds an address in it that
-the other three do not, which is the class where curl reaches a host a
+the other three do not, which is the class where \code{inet_aton} reaches a host a
 browser will not dial.
 
 Whenever the answer matters, read the per-dialect outcome instead.

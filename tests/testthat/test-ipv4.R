@@ -42,6 +42,7 @@ test_that("overflow is reported but still carries the wrapped value", {
   parsed <- parse_ipv4_number(c("4294967295", "4294967296", "4294967297"))
   expect_identical(parsed$status, c("ok", "overflow", "overflow"))
   expect_identical(parsed$value, c(4294967295, 0, 1))
+  expect_identical(parsed$high, c(0, 1, 1))
 })
 
 test_that("the wrapped value is exact for digit runs far past 2^32", {
@@ -53,12 +54,12 @@ test_that("the wrapped value is exact for digit runs far past 2^32", {
 })
 
 test_that("a long run is checked whole, at every length around the cut", {
-  # Only the last 11 octal, 32 decimal or 8 hex digits are converted, so an
+  # Only the last 22 octal, 64 decimal or 16 hex digits are converted, so an
   # invalid digit in front of them has to be found before they are dropped.
   runs <- list(
-    list(prefix = "0", digit = "7", bad = c("8", "9", "a", " "), cut = 11L),
-    list(prefix = "", digit = "9", bad = c("a", "z", "-", " "), cut = 32L),
-    list(prefix = "0x", digit = "f", bad = c("g", "x", "-", " "), cut = 8L)
+    list(prefix = "0", digit = "7", bad = c("8", "9", "a", " "), cut = 22L),
+    list(prefix = "", digit = "9", bad = c("a", "z", "-", " "), cut = 64L),
+    list(prefix = "0x", digit = "f", bad = c("g", "x", "-", " "), cut = 16L)
   )
   for (run in runs) {
     for (len in run$cut + (-1:2)) {
@@ -108,6 +109,56 @@ test_that("no reader finds an address in a long run with a bad digit", {
       info = dialect
     )
   }
+})
+
+test_that("inet_aton checks a dotted part on its value modulo 2^64", {
+  # Apple's inet_aton(), recorded 2026-12-24 on Darwin 25.6.0 (#24). The whole
+  # number is cut to 32 bits and never checked; a part of a dotted literal wraps
+  # at 64 bits and is checked after that.
+  apple <- rows_table(
+    c("input", "aton"),
+    "1.0x10000000000000001", "1.0.0.1",
+    "1.18446744073709551617", "1.0.0.1",
+    "18446744073709551617.1", "1.0.0.1",
+    "1.1.0xAF00000000000008C9", "1.1.8.201",
+    # Each base, one digit past what the loop keeps.
+    "1.02000000000000000000001", "1.0.0.1",
+    "1.01000000000000000000000001", "1.0.0.1",
+    "1.0x1000000000000000000000001", "1.0.0.1",
+    paste0("1.18446744073709551616", strrep("0", 43L), "5"), "1.0.0.5",
+    # Every part wrapped, the last to its bound.
+    paste(
+      "36893488147419103235", "18446744073709551618", "18446744073709551619",
+      "18446744073709551871", sep = "."
+    ), "3.2.3.255",
+    # Either side of the bound on what is left.
+    "1.18446744073726328831", "1.255.255.255",
+    "1.18446744073726328832", "",
+    # Past 32 bits and short of 64, nothing has wrapped.
+    "1.0x100000001", "", "0x100000001.1", "", "4294967297.1", "",
+    "1.18446744073709551615", "",
+    # The highest digit the loop keeps is the only one past 32 bits.
+    "1.01000000000000000000001", "", "1.0x1000000000000001", "",
+    "1.0x1000000000000000g", ""
+  )
+  accepted <- nzchar(apple$aton)
+  want <- ifelse(accepted, apple$aton, NA_character_)
+  for (dialect in c("aton", "getaddrinfo", "curl")) {
+    expect_identical(
+      addr_format(dialect_fn(dialect)(apple$input)), want, info = dialect
+    )
+  }
+  # An overflow is final for everyone else, glibc and musl included.
+  for (dialect in setdiff(all_dialects, c("aton", "getaddrinfo", "curl"))) {
+    expect_true(all(is.na(dialect_fn(dialect)(apple$input))), info = dialect)
+  }
+
+  p <- addr_parse(apple$input)
+  expect_true(all(lengths(addr_codes(p, "aton")[accepted]) == 0L))
+  expect_identical(
+    addr_codes(addr_parse("1.0x100000001"), "aton")[[1L]], "out_of_range"
+  )
+  expect_true(all(addr_is_divergent(p)[accepted]))
 })
 
 test_that("leading zeros do not change the value at any width", {

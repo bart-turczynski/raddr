@@ -180,10 +180,21 @@ addr_getaddrinfo  =  pton, falling back to aton
 addr_curl         =  aton, falling back to addr_getaddrinfo
 ```
 
-Every measured row falls out of those two orderings. They are implemented as
-literal compositions of the exported primitives, so a precedence change upstream
-is an argument swap, not a rewrite — which is exactly what `RADD-puzhycev` cost
-when the second line turned out to be wrong.
+Every measured row falls out of those two orderings. `dialect_table` in
+`R/readers.R` holds each one as a single value, `order`: the grammars a dialect
+tries, first to last. A precedence change upstream is a change to that value,
+not a rewrite. One step, `combine_readings()`, carries every row of the table
+out, over text or over the readings a record stores, and asks a later grammar
+only about the literals the earlier ones did not answer.
+
+The table holds plain data. What surrounds the grammars is two more values:
+`gate`, where the dialect refuses whitespace, and `lift`, the scope lift, both
+described below. Curl's row is `aton`, `pton` and `lift`: once `aton` has
+declined, that is all that is left of `addr_getaddrinfo()`. Its gate is its own.
+
+The eight Linux readings are rows of the same table. Their grammars are their
+own, so the record holds no reading of them, and the accessors read `input`
+again (§5.2.1).
 
 **The algebra is the one part of the reality side that does not vary by platform
 [verified 2026-07-29].** Across Apple, glibc and musl, `getaddrinfo` is
@@ -198,11 +209,17 @@ not available when the decision was made.
 **The asymmetry in the second line is deliberate.** `curl` falls back to the
 resolver *entry point*, not to the bare parser under it, because curl's URL
 layer normalizes a numeric host `aton`-style and hands `getaddrinfo` whatever is
-left. `addr_getaddrinfo()`'s whitespace gate is inherited along with it but can
-never be seen through `addr_curl()`: the gate tests the text before the `%`,
-which is the address text, and `pton` refuses whitespace there anyway — so
-wherever the gate would bite, `aton` has already answered. Pinned by running it
-over the whole corpus in `test-ipv6.R` rather than left as this paragraph.
+left.
+
+**curl refuses whitespace anywhere in the literal [verified 2026-12-24, curl
+8.7.1; #14].** Its URL layer calls such a URL malformed before either grammar
+runs, so `127.0.0.1 x` never reaches `aton`'s stop at the first space, and
+`fe80::1%lo0 ` never reaches `getaddrinfo`. The gate is therefore wider than
+`getaddrinfo`'s, which leaves the zone ID alone. raddr read both literals until
+0.2.0: the curl oracles leave whitespace out, because the URL layer acts on it
+first, and that is exactly what happens. `data-raw/oracle-curl-whitespace.R`
+asks the question by itself. Both Linux curl readings already refuse every such
+literal: the gate covers the address, and their zones take no whitespace.
 
 **The `curl` ordering was derived, not measured, until 2026-07-28 [§11.6].**
 "Verified 2026-07-26" above covered `getaddrinfo`; no `data-raw` script invoked
@@ -328,10 +345,15 @@ spec or the scratch documents:
   value is rejected: `127.16777215` is fine, `127.16777216` is not. With one
   part there is no check at all — the value is truncated to 32 bits. That is
   why `4294967296` is `0.0.0.0` while `1.4294967296` is a rejection.
+- **The range check sees the value modulo 2^64 [verified 2026-12-24].** Each
+  part is read into a 64-bit integer that wraps, and is checked after that. So
+  `1.18446744073709551617` is `1.0.0.1`, and `1.0x100000001`, which passes 2^32
+  without reaching 2^64, is a rejection. glibc and musl reject every overflow.
 - **The truncation is exactly modulo 2^32.** libc wraps in a C `unsigned long`
   and then keeps the low 32 bits, and 2^32 divides 2^64, so the two agree for
   every input. `99999999999999999999999999` is `227.255.255.255` under both.
-  This is what lets raddr accumulate modulo 2^32 in a `double` and stay exact.
+  raddr accumulates modulo 2^64 all the same, in two 32-bit words that a
+  `double` holds exactly, because the range check above needs the upper one.
 - **`inet_aton` stops at the first whitespace character** (space, tab, CR, LF,
   VT, FF) and ignores the remainder, so `1.2.3.4 junk` parses. Leading
   whitespace still fails, because the truncation leaves nothing to parse, and
@@ -1000,7 +1022,7 @@ look alike and are not:
 | input | the silence | is it dissent? |
 |---|---|---|
 | `::1` | `aton` is `AF_INET` by signature and has no IPv6 grammar to withhold | **No.** Counting it would make every IPv6 address `divergent` |
-| `1.2.3.4 junk` | `strict` has the grammar and declines to see an address — but `aton` finds `1.2.3.4` in it | **Yes.** This is the class where curl reaches a host a browser will not dial |
+| `1.2.3.4 junk` | `strict` has the grammar and does not see an attempt at an address — but `aton` finds `1.2.3.4` in it | **Yes.** This is the class where `inet_aton` reaches a host a browser will not dial |
 
 So a dialect has a say when it accepted, or when it is *applicable* — has a
 grammar for the family the literal is spelled in — and either saw an attempt or
@@ -1008,6 +1030,19 @@ some other dialect found an address in the string. An acceptance anywhere means
 the literal is an address, and no applicable dialect gets to shrug after that.
 The §5.2 table says "all four" because its worked examples are IPv4, where all
 four are applicable; this is the same rule written out for both families.
+
+**The second silence gets a reason [added 2026-12-24, #16].** When a stored
+dialect finds an address in a literal with whitespace in its address part, every
+applicable dialect that refuses the literal is `rejected` with the code
+`whitespace`, beside any other reason it has. Without that, `1.2.3.4 junk` was
+`divergent` with nothing to say why. The rule needs somebody's acceptance:
+`hello world` stays `not_an_address` with no code. A dialect with no grammar for
+the family still has no say. Whitespace in a zone ID does not count, because what
+refuses `fe80::1%lo0 ` under `strict` is the zone. The Linux dialects follow the
+same rule when the accessors resolve them, judged by the same stored
+acceptances, except that `aton_glibc` stops at whitespace as Apple's does and so
+never refuses it. The derived status is unaffected: these rows were `divergent`
+already, because the acceptance gave the others their say.
 
 **Codes are not exactly the `rejected` cells.** Every parse code but one explains
 a refusal, so it appears only where the outcome is `rejected`. The exception is
@@ -1034,15 +1069,14 @@ invalid in its declared encoding, or marked `"bytes"`, reaches no engine:
 `addr_parse()` hands the dialects `NA` in its place, then gives every dialect the
 outcome `rejected` with the one code `invalid_encoding`, and the row the status
 `malformed`. `input` keeps the bytes as given. Every accessor that reads `input`
-again — the Linux dialects and the `getaddrinfo` whitespace gate — finds those
+again — the Linux dialects and the whitespace gates — finds those
 rows from the stored `strict` codes and reads `NA` there instead, so a row
 flagged at parse time is never re-tested or re-parsed, in any session.
 The single-dialect functions likewise return `NA` for unreadable text (#7).
 An unmarked high byte readable in the C locale can become invalid in a UTF-8
 session. The Linux dialects check again before parsing and reject such a row
 with `invalid_encoding`. The stored readings stand, and Apple's compositions
-still use them because the whitespace gate scans only for ASCII bytes before
-the first `%`. The equality and order proxies
+still use them because the whitespace gates scan only for ASCII bytes. The equality and order proxies
 spell a flagged row's `input` as its encoding mark and its bytes in hex, because
 vctrs refuses to hash a string marked `"bytes"`; every other row's proxy is
 unchanged. A genuine `NA` keeps its `NA` outcomes. The
@@ -1089,7 +1123,7 @@ vocabulary, because its own is fixed downstream.
 | `bad_elision` | `parse` | RFC 4291 §2.2 | more than one `::`, or a `:::` run |
 | `wrong_group_count` | `parse` | RFC 4291 §2.2 | the literal does not resolve to exactly eight groups |
 | `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail fails the dialect's own IPv4 rules |
-| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which `getaddrinfo` refuses outright (§3.2) |
+| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which the `getaddrinfo` and curl dialects refuse outright, `curl` in the zone ID too (§3.2); any other dialect, where a stored one found an address (§5.2.1) |
 | `invalid_encoding` | `parse` | RFC 3629 §3; R `Encoding()` | the element is invalid in its declared encoding or marked `"bytes"`, so no dialect reads it (§5.2.1) |
 | `nat64_wk_embedded_not_global` | `classify` | RFC 6052 §3.1 | the NAT64 well-known prefix carries a non-global embedded IPv4 |
 | `sixtofour_embedded_not_global` | `classify` | RFC 3056 §9 | a 6to4 `V4ADDR` is not in the format of a global unicast address |
@@ -3897,7 +3931,7 @@ The comparison surface is text on both sides — a fixed-width hex string, a
 family and a zone, which describes a `raddr_address` completely while reaching
 none of its constructors.
 
-`tests/testthat/test-slow.R` runs both over the 2139 literals of
+`tests/testthat/test-slow.R` runs both over the 2144 literals of
 `helper-corpus.R`: the oracle fixtures, the boundaries an argument is about —
 every per-part bound from both sides, the elision in every illegal quantity,
 `fe80::/10` at both ends — and 1800 generated spellings, half of them valid by
@@ -3915,14 +3949,14 @@ mutations, each a plausible slip, run against the corpus:
 | mutation | disagreements |
 |---|---|
 | `ipv4_final_bounds`: last part off by one | 94 |
-| `ipv4_weights`: the short form off by a byte | 2504 |
-| `ipv4_mod_digits`: decimal 32 → 16 | 15 |
-| `ipv4_digit_values`: hex alphabet off by one | 130 |
+| `ipv4_weights`: the short form off by a byte | 2516 |
+| `ipv4_mod_digits`: decimal 64 → 16 | 27 |
+| `ipv4_digit_values`: hex alphabet off by one | 133 |
 | RFC 5952 §4.2.3: tie-break the last equal run | 25 |
 | RFC 5952 §4.2.2: compress a single zero field | 206 |
-| `ipv6_pieces`: group count off by one | 6017 |
+| `ipv6_pieces`: group count off by one | 6022 |
 | `format_v4`: octet shift off by a byte | 455 |
-| `addr_hextets`: high and low half swapped | 7040 |
+| `addr_hextets`: high and low half swapped | 7052 |
 
 All nine caught. A tenth — `ipv4_max_digits` for decimal widened from 10 to 11
 — is **not** caught, and should not be: an eleven-digit decimal is at least
@@ -3973,7 +4007,7 @@ see, because each of them only ever looks at one surface.
 
 Two corpora, because the questions differ. Properties *of addresses* run over
 400 random draws of both widths plus the literals that are hazards in their own
-right; properties *of parsing* run over §11.3's 2139 hostile literals, since a
+right; properties *of parsing* run over §11.3's 2144 hostile literals, since a
 parser is only interestingly total on input nobody meant it to read. The
 registry property adds one address from every special-purpose block, so all 51
 rows are reached rather than only the ones a uniform draw lands in.
@@ -4360,11 +4394,11 @@ run, which is the only reason it is worth mentioning.
 
 `tests/testthat/test-property.R` asserts §11.4's kind of claim over a
 **generator** rather than over §11.4's frozen corpus. The corpus is 400 byte
-draws behind one seed plus 2139 hostile literals, and it is not short of
+draws behind one seed plus 2144 hostile literals, and it is not short of
 inputs — so the case for a seventh test file, and for a dependency, rests on
 the two things a frozen corpus structurally cannot do.
 
-**The shrunk counterexample.** A corpus failure says one of 2139 literals broke
+**The shrunk counterexample.** A corpus failure says one of 2144 literals broke
 totality and leaves the reader to bisect it; `hedgehog` returns the smallest
 input that still fails. Breaking `addr_parse()` on inputs containing `0x`
 shrinks to the literal **`"0x"`** — the bug stated in two characters. That is

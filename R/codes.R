@@ -178,10 +178,16 @@ raddr_codes <- local({
     # An AF_INET-only dialect has no objection to a colon literal, it has no
     # reading of one -- so that is a `not_an_address` outcome and not a code.
     # See ip_attempt() in R/parse.R.
-    # --- Compositions ---------------------------------------------------------
+    # --- Whitespace -----------------------------------------------------------
+    # The getaddrinfo and curl dialects raise it for any literal, the others
+    # where a stored one read an address: refuse_whitespace() in R/readers.R.
     raddr_codes_row(
       "whitespace", "parse", "POSIX getaddrinfo(3)",
-      "The literal contains whitespace, which this dialect rejects outright."
+      paste(
+        "The literal contains whitespace, which this dialect rejects. A",
+        "dialect other than the getaddrinfo and curl ones reports it only",
+        "where inet_aton found an address in front of the whitespace."
+      )
     ),
     # --- Text -----------------------------------------------------------------
     # Every dialect raises it, and on its own: `addr_parse()` hands no dialect
@@ -390,6 +396,21 @@ codes_from_mask <- function(mask, levels = parse_code_levels,
     levels[bitwAnd(key, bits) != 0L]
   })
   decoded[match(mask, keys)]
+}
+
+# And back, for the accessors that combine stored readings: one pass per
+# position in the code vectors, of which the longest holds a handful.
+mask_from_codes <- function(codes) {
+  codes <- unclass(codes) # `lengths()` is slow on a classed list
+  k <- lengths(codes)
+  out <- integer(length(codes))
+  bits <- unname(parse_code_bits[unlist(codes, use.names = FALSE)])
+  before <- cumsum(k) - k
+  for (i in seq_len(max(k, 0L))) {
+    at <- which(k >= i)
+    out[at] <- bitwOr(out[at], bits[before[at] + i])
+  }
+  out
 }
 
 # --- the blocks the prefix-only classify rules are decided on ----------------

@@ -137,9 +137,9 @@ mutations <- list(
     mutant = c(65536, 256, 1, 1)
   ),
   list(
-    label = "ipv4_mod_digits: decimal 32 -> 16",
+    label = "ipv4_mod_digits: decimal 64 -> 16",
     name = "ipv4_mod_digits",
-    mutant = c("8" = 11L, "10" = 16L, "16" = 8L)
+    mutant = c("8" = 22L, "10" = 16L, "16" = 16L)
   ),
   list(
     label = "ipv4_digit_values: hex alphabet off by one",
