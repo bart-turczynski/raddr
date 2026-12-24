@@ -17,6 +17,9 @@ ipv4_mod_digits <- c("8" = 11L, "10" = 32L, "16" = 8L)
 # overflow, whatever the digits are.
 ipv4_max_digits <- c("8" = 11L, "10" = 10L, "16" = 8L)
 
+# Anything that is not a digit of the base.
+ipv4_non_digits <- c("8" = "[^0-7]", "10" = "[^0-9]", "16" = "[^0-9a-fA-F]")
+
 # Positional weights, and the bound on the final part at each arity. Looked up
 # rather than computed, because `256^(4 - pos)` over millions of parts is not
 # free.
@@ -114,6 +117,17 @@ parse_ipv4_number <- function(parts, hex = TRUE, octal = TRUE) {
   list(value = value, status = status, empty = empty)
 }
 
+# Does a digit run hold a character its base has no digit for? `key` is the base
+# as text, one per run.
+has_non_digit <- function(digits, key) {
+  out <- logical(length(digits))
+  for (base in unique(key)) {
+    at <- key == base
+    out[at] <- grepl(ipv4_non_digits[[base]], digits[at], perl = TRUE)
+  }
+  out
+}
+
 # The general case: radix prefixes, alphabet validation, and digit runs of any
 # width. Correct for everything, and only reached by parts the fast path above
 # declined.
@@ -144,11 +158,14 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
   # A digit run too long to fit below 2^32 has overflowed whatever its digits
   # are. Truncating those to the last few digits bounds the loop without
   # changing the wrapped result, and it only ever happens to runs this check has
-  # already flagged.
+  # already flagged. The loop never sees the dropped digits, so a long run is
+  # checked against its alphabet here, whole, before any of it goes.
   overflow <- width > ipv4_max_digits[key]
   keep <- pmin(width, ipv4_mod_digits[key])
   long <- width > keep
+  invalid <- logical(n)
   if (any(long)) {
+    invalid[long] <- has_non_digit(digits[long], key[long])
     digits[long] <- substring(digits[long], width[long] - keep[long] + 1L)
     width[long] <- keep[long]
   }
@@ -161,7 +178,6 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
   maxwidth <- if (n == 0L) 0L else max(width)
   if (maxwidth > 0L) {
     padded <- paste0(strrep("0", maxwidth - width), digits)
-    invalid <- logical(n)
     for (i in seq_len(maxwidth)) {
       digit <- ipv4_digit_values[match(substr(padded, i, i), ipv4_digit_chars)]
       bad <- is.na(digit) | digit >= base
