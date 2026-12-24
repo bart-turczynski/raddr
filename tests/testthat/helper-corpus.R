@@ -37,6 +37,9 @@ corpus_boundary_literals <- c(
   "0x.1.2.3", "1.2.3.0x", "0x", "00", "0", "000000000000000000001.2.3.4",
   # Overflow far past 2^32, where the wrapped value is the whole question.
   "99999999999999999999999999", "18446744073709551616", "4294967297",
+  # The same in a dotted part, which Apple checks after wrapping at 2^64.
+  "1.18446744073709551617", "18446744073709551617.1",
+  "1.1.0xAF00000000000008C9", "1.02000000000000000000001", "1.0x100000001",
   # Trailing dots, whitespace, and empty parts.
   "1.2.3.", "1.2.3..", ".", "..", "", "1.2.3.4 junk", " 1.2.3.4",
   "1.2.3.4\t5", "1.2.3.4 :5", "1..2.3", "1.2.3.4.5",

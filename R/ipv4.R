@@ -8,10 +8,10 @@
 ipv4_digit_chars <- c(as.character(0:9), letters[1:6], LETTERS[1:6])
 ipv4_digit_values <- c(0:9, 10:15, 10:15)
 
-# How many trailing digits preserve a value modulo 2^32 in each base. Keeping
+# How many trailing digits preserve a value modulo 2^64 in each base. Keeping
 # only those bounds the accumulation loop without changing the wrapped result:
-# 2^32 divides 16^8, 8^11 and 10^32.
-ipv4_mod_digits <- c("8" = 11L, "10" = 32L, "16" = 8L)
+# 2^64 divides 16^16, 8^22 and 10^64.
+ipv4_mod_digits <- c("8" = 22L, "10" = 64L, "16" = 16L)
 
 # How many digits a value below 2^32 can have in each base. More than this is an
 # overflow, whatever the digits are.
@@ -74,18 +74,20 @@ ends_in_a_number <- function(x) {
 #' @param hex,octal Whether those radix prefixes are recognized. Both are
 #'   `FALSE` for the decimal-only dialects.
 #'
-#' @return A list with `value` (double, the value modulo 2^32) and `status`, one
-#'   of `"ok"`, `"not_a_number"` or `"overflow"`. `"overflow"` still carries the
-#'   wrapped `value`, because one dialect wants it: see [addr_aton()].
+#' @return A list with `value` (double, the value modulo 2^32), `high` (double,
+#'   bits 32 to 63 of the value), `status`, one of `"ok"`, `"not_a_number"` or
+#'   `"overflow"`, and `empty`. `"overflow"` means 2^32 or more, and still
+#'   carries the two words, because one dialect wants them: see [addr_aton()].
 #'
 #' @noRd
 parse_ipv4_number <- function(parts, hex = TRUE, octal = TRUE) {
   n <- length(parts)
   value <- numeric(n)
+  high <- numeric(n)
   status <- rep("ok", n)
   empty <- logical(n)
   if (n == 0L) {
-    return(list(value = value, status = status, empty = empty))
+    return(list(value = value, high = high, status = status, empty = empty))
   }
 
   # A decimal run with no leading zero means the same thing in every dialect and
@@ -99,6 +101,7 @@ parse_ipv4_number <- function(parts, hex = TRUE, octal = TRUE) {
   if (any(plain)) {
     fast <- as.numeric(parts[plain])
     over <- fast > 4294967295
+    high[plain] <- fast %/% 4294967296
     fast[over] <- fast[over] %% 4294967296
     value[plain] <- fast
     marks <- rep("ok", length(fast))
@@ -106,15 +109,16 @@ parse_ipv4_number <- function(parts, hex = TRUE, octal = TRUE) {
     status[plain] <- marks
   }
   if (all(plain)) {
-    return(list(value = value, status = status, empty = empty))
+    return(list(value = value, high = high, status = status, empty = empty))
   }
 
   slow <- which(!plain)
   parsed <- parse_ipv4_number_slow(parts[slow], hex = hex, octal = octal)
   value[slow] <- parsed$value
+  high[slow] <- parsed$high
   status[slow] <- parsed$status
   empty[slow] <- parsed$empty
-  list(value = value, status = status, empty = empty)
+  list(value = value, high = high, status = status, empty = empty)
 }
 
 # Does a digit run hold a character its base has no digit for? `key` is the base
@@ -128,10 +132,9 @@ has_non_digit <- function(digits, key) {
   out
 }
 
-# The general case: radix prefixes, alphabet validation, and digit runs of any
-# width. Correct for everything, and only reached by parts the fast path above
-# declined.
-parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
+# Take the radix prefix off each part. Leading zeros carry no value in any base,
+# so they go too, which bounds the digit loop.
+split_ipv4_radix <- function(parts, hex, octal) {
   n <- length(parts)
   base <- rep(10L, n)
   digits <- parts
@@ -148,53 +151,68 @@ parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
       digits[is_octal] <- substring(parts[is_octal], 2L)
     }
   }
+  list(base = base, digits = sub("^0+(.)", "\\1", digits))
+}
 
-  # Leading zeros carry no value in any base, so dropping them bounds the loop.
-  digits <- sub("^0+(.)", "\\1", digits)
+# Read digit runs of any width, one digit position at a time, modulo 2^64.
+#
+# A double cannot hold 64 bits, so the value is carried as two 32-bit words.
+# Each stays below 2^32 and `base` is at most 16, so every product stays under
+# 2^36 and is exact. `overflow` marks the runs that ever reached 2^32, whatever
+# they wrapped to; at those widths it is a test the arithmetic cannot miss.
+read_ipv4_digits <- function(digits, base, width) {
+  n <- length(digits)
+  low <- numeric(n)
+  high <- numeric(n)
+  invalid <- logical(n)
+  overflow <- logical(n)
+  maxwidth <- max(width)
+  padded <- paste0(strrep("0", maxwidth - width), digits)
+  for (i in seq_len(maxwidth)) {
+    digit <- ipv4_digit_values[match(substr(padded, i, i), ipv4_digit_chars)]
+    bad <- is.na(digit) | digit >= base
+    invalid <- invalid | bad
+    digit[bad] <- 0
+    accumulated <- low * base + digit
+    overflow <- overflow | accumulated >= 4294967296
+    high <- (high * base + accumulated %/% 4294967296) %% 4294967296
+    low <- accumulated %% 4294967296
+  }
+  list(low = low, high = high, invalid = invalid, overflow = overflow)
+}
+
+# The general case: radix prefixes, alphabet validation, and digit runs of any
+# width. Correct for everything, and only reached by parts the fast path above
+# declined, so there is always at least one.
+parse_ipv4_number_slow <- function(parts, hex = TRUE, octal = TRUE) {
+  radix <- split_ipv4_radix(parts, hex, octal)
+  base <- radix$base
+  digits <- radix$digits
   width <- nchar(digits)
-
   key <- as.character(base)
 
   # A digit run too long to fit below 2^32 has overflowed whatever its digits
-  # are. Truncating those to the last few digits bounds the loop without
+  # are. Truncating a long run to its last few digits bounds the loop without
   # changing the wrapped result, and it only ever happens to runs this check has
   # already flagged. The loop never sees the dropped digits, so a long run is
   # checked against its alphabet here, whole, before any of it goes.
   overflow <- width > ipv4_max_digits[key]
   keep <- pmin(width, ipv4_mod_digits[key])
   long <- width > keep
-  invalid <- logical(n)
+  invalid <- logical(length(parts))
   if (any(long)) {
     invalid[long] <- has_non_digit(digits[long], key[long])
     digits[long] <- substring(digits[long], width[long] - keep[long] + 1L)
     width[long] <- keep[long]
   }
 
+  read <- read_ipv4_digits(digits, base, width)
   # An empty digit run is a bare "0x". It is a zero, not a failure; the dialects
   # that dislike it say so themselves.
-  status <- rep("ok", n)
-  value <- numeric(n)
-
-  maxwidth <- if (n == 0L) 0L else max(width)
-  if (maxwidth > 0L) {
-    padded <- paste0(strrep("0", maxwidth - width), digits)
-    for (i in seq_len(maxwidth)) {
-      digit <- ipv4_digit_values[match(substr(padded, i, i), ipv4_digit_chars)]
-      bad <- is.na(digit) | digit >= base
-      invalid <- invalid | bad
-      digit[bad] <- 0
-      # `value` is below 2^32 and `base` is at most 16, so this stays under
-      # 2^36 and a double holds it exactly. That is what makes the overflow
-      # test reliable at every width rather than only at the wide ones.
-      accumulated <- value * base + digit
-      overflow <- overflow | accumulated >= 4294967296
-      value <- accumulated %% 4294967296
-    }
-    status[invalid] <- "not_a_number"
-  }
-
-  status[status == "ok" & overflow] <- "overflow"
-  list(value = value, status = status, empty = width == 0L)
+  status <- rep("ok", length(parts))
+  status[overflow | read$overflow] <- "overflow"
+  status[invalid | read$invalid] <- "not_a_number"
+  list(value = read$low, high = read$high, status = status, empty = width == 0L)
 }
 
 # The text-level rules, applied before anything is split: where the literal
@@ -258,11 +276,13 @@ check_ipv4_parts <- function(flat, pos, count, last, rules, codes) {
   # only keeps an NA out of `over` -- it changes no verdict.
   bound <- rep(255, length(pos))
   bound[last] <- ipv4_final_bounds[pmin(count[last], 4L)]
-  over <- parsed$status == "overflow" | parsed$value > bound
-  if (rules$wrap) {
-    # inet_aton range-checks every arity but the whole-host number, which it
-    # simply truncates to 32 bits.
-    over <- over & !(last & count == 1L)
+  over <- parsed$value > bound
+  over <- if (rules$wrap) {
+    # inet_aton keeps a part in 64 bits that wrap, and range-checks what is
+    # left. The whole-host number is not checked: it is cut to 32 bits.
+    (over | parsed$high > 0) & !(last & count == 1L)
+  } else {
+    over | parsed$status == "overflow"
   }
 
   # One code per part, first match wins, so a part that is not a number does not

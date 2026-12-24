@@ -328,10 +328,15 @@ spec or the scratch documents:
   value is rejected: `127.16777215` is fine, `127.16777216` is not. With one
   part there is no check at all — the value is truncated to 32 bits. That is
   why `4294967296` is `0.0.0.0` while `1.4294967296` is a rejection.
+- **The range check sees the value modulo 2^64 [verified 2026-12-24].** Each
+  part is read into a 64-bit integer that wraps, and is checked after that. So
+  `1.18446744073709551617` is `1.0.0.1`, and `1.0x100000001`, which passes 2^32
+  without reaching 2^64, is a rejection. glibc and musl reject every overflow.
 - **The truncation is exactly modulo 2^32.** libc wraps in a C `unsigned long`
   and then keeps the low 32 bits, and 2^32 divides 2^64, so the two agree for
   every input. `99999999999999999999999999` is `227.255.255.255` under both.
-  This is what lets raddr accumulate modulo 2^32 in a `double` and stay exact.
+  raddr accumulates modulo 2^64 all the same, in two 32-bit words that a
+  `double` holds exactly, because the range check above needs the upper one.
 - **`inet_aton` stops at the first whitespace character** (space, tab, CR, LF,
   VT, FF) and ignores the remainder, so `1.2.3.4 junk` parses. Leading
   whitespace still fails, because the truncation leaves nothing to parse, and
@@ -3897,7 +3902,7 @@ The comparison surface is text on both sides — a fixed-width hex string, a
 family and a zone, which describes a `raddr_address` completely while reaching
 none of its constructors.
 
-`tests/testthat/test-slow.R` runs both over the 2139 literals of
+`tests/testthat/test-slow.R` runs both over the 2144 literals of
 `helper-corpus.R`: the oracle fixtures, the boundaries an argument is about —
 every per-part bound from both sides, the elision in every illegal quantity,
 `fe80::/10` at both ends — and 1800 generated spellings, half of them valid by
@@ -3915,14 +3920,14 @@ mutations, each a plausible slip, run against the corpus:
 | mutation | disagreements |
 |---|---|
 | `ipv4_final_bounds`: last part off by one | 94 |
-| `ipv4_weights`: the short form off by a byte | 2504 |
-| `ipv4_mod_digits`: decimal 32 → 16 | 15 |
-| `ipv4_digit_values`: hex alphabet off by one | 130 |
+| `ipv4_weights`: the short form off by a byte | 2516 |
+| `ipv4_mod_digits`: decimal 64 → 16 | 27 |
+| `ipv4_digit_values`: hex alphabet off by one | 133 |
 | RFC 5952 §4.2.3: tie-break the last equal run | 25 |
 | RFC 5952 §4.2.2: compress a single zero field | 206 |
-| `ipv6_pieces`: group count off by one | 6017 |
+| `ipv6_pieces`: group count off by one | 6022 |
 | `format_v4`: octet shift off by a byte | 455 |
-| `addr_hextets`: high and low half swapped | 7040 |
+| `addr_hextets`: high and low half swapped | 7052 |
 
 All nine caught. A tenth — `ipv4_max_digits` for decimal widened from 10 to 11
 — is **not** caught, and should not be: an eleven-digit decimal is at least
@@ -3973,7 +3978,7 @@ see, because each of them only ever looks at one surface.
 
 Two corpora, because the questions differ. Properties *of addresses* run over
 400 random draws of both widths plus the literals that are hazards in their own
-right; properties *of parsing* run over §11.3's 2139 hostile literals, since a
+right; properties *of parsing* run over §11.3's 2144 hostile literals, since a
 parser is only interestingly total on input nobody meant it to read. The
 registry property adds one address from every special-purpose block, so all 51
 rows are reached rather than only the ones a uniform draw lands in.
@@ -4360,11 +4365,11 @@ run, which is the only reason it is worth mentioning.
 
 `tests/testthat/test-property.R` asserts §11.4's kind of claim over a
 **generator** rather than over §11.4's frozen corpus. The corpus is 400 byte
-draws behind one seed plus 2139 hostile literals, and it is not short of
+draws behind one seed plus 2144 hostile literals, and it is not short of
 inputs — so the case for a seventh test file, and for a dependency, rests on
 the two things a frozen corpus structurally cannot do.
 
-**The shrunk counterexample.** A corpus failure says one of 2139 literals broke
+**The shrunk counterexample.** A corpus failure says one of 2144 literals broke
 totality and leaves the reader to bisect it; `hedgehog` returns the smallest
 input that still fails. Breaking `addr_parse()` on inputs containing `0x`
 shrinks to the literal **`"0x"`** — the bug stated in two characters. That is

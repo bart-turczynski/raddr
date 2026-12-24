@@ -1,11 +1,11 @@
 # Generated properties. See docs/architecture.md section 11.9.
 #
 # test-invariants.R asserts the same *kind* of claim over a frozen corpus: 400
-# byte draws behind `set.seed(60221L)` and 2139 hostile literals. This file
+# byte draws behind `set.seed(60221L)` and 2144 hostile literals. This file
 # quantifies over a generator instead, and the difference is not more inputs --
 # it is the two things a frozen corpus structurally cannot give.
 #
-# The first is the **shrunk counterexample**. A corpus failure says "one of 2139
+# The first is the **shrunk counterexample**. A corpus failure says "one of 2144
 # literals broke totality" and leaves the reader to bisect it by hand; hedgehog
 # hands back the smallest input that still fails, which is usually the bug
 # stated in one line. That is the entire reason for the dependency.
@@ -346,7 +346,7 @@ test_that("containment is downward closed in the prefix length", {
 
 test_that("addr_parse() is total over a generated literal", {
   skip_if_not_installed("hedgehog")
-  # P2, quantified over the generator. The corpus asserts this over 2139
+  # P2, quantified over the generator. The corpus asserts this over 2144
   # literals at once; here a failure shrinks to the shortest literal that still
   # breaks it, which is the difference between a red suite and a bug report.
   set.seed(3986L)

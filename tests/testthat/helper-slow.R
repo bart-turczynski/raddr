@@ -54,28 +54,33 @@ slow_split <- function(s, sep) {
   c(pieces, current)
 }
 
-# The value of a digit run in one base, longhand. Accumulation is modulo 2^32
-# with a flag for whether it wrapped: `value` stays below 2^32 and `base` is at
-# most 16, so `value * base + d` stays under 2^36 and a double holds it exactly.
+# The value of a digit run in one base, longhand, in the 64 bits libc has for it:
+# eight bytes, most significant first, multiplied and carried by hand. `value` is
+# the low four bytes, `high` says the upper four hold something, and `over` that
+# the run passed 2^32 at any point, whatever it wrapped to since.
 #
 # The shipped parser truncates a long run to the trailing digits the modulus
-# preserves and runs a separate fast path for plain decimals. This one does
-# neither, which is the point of having it.
+# preserves, carries two words, and runs a separate fast path for plain
+# decimals. This one does none of that, which is the point of having it.
 slow_run_value <- function(digits, base) {
-  value <- 0
+  bytes <- numeric(8L)
   over <- FALSE
   for (ch in slow_chars(digits)) {
-    d <- match(chartr("A-Z", "a-z", ch), slow_digit_chars) - 1L
-    if (is.na(d) || d >= base) {
-      return(list(value = 0, ok = FALSE, over = FALSE))
+    carry <- match(chartr("A-Z", "a-z", ch), slow_digit_chars) - 1L
+    if (is.na(carry) || carry >= base) {
+      return(list(value = 0, ok = FALSE, over = FALSE, high = FALSE))
     }
-    value <- value * base + d
-    if (value > 4294967295) {
-      over <- TRUE
-      value <- value %% 4294967296
+    for (i in 8:1) {
+      sum <- bytes[[i]] * base + carry
+      bytes[[i]] <- sum %% 256
+      carry <- sum %/% 256
     }
+    over <- over || any(bytes[1:4] > 0) || carry > 0
   }
-  list(value = value, ok = TRUE, over = over)
+  list(
+    value = sum(bytes[5:8] * 256^(3:0)), ok = TRUE, over = over,
+    high = any(bytes[1:4] > 0)
+  )
 }
 
 # A number as `digits` lowercase hex characters, by repeated division.
@@ -187,7 +192,7 @@ slow_v4_number <- function(s, hex, octal) {
   }
   digits <- sub("^0+(.)", "\\1", digits)
   run <- slow_run_value(digits, base)
-  list(value = run$value, ok = run$ok, over = run$over, empty = !nzchar(digits))
+  c(run, empty = !nzchar(digits))
 }
 
 # Is a digitless "0x" acceptable in this position? WHATWG tolerates one
@@ -213,8 +218,10 @@ slow_v4_part <- function(p, i, k, rules) {
   # `inet_aton` range-checks every arity but the whole-host number, which it
   # simply truncates to 32 bits.
   limit <- if (last) c(4294967295, 16777215, 65535, 255)[[k]] else 255
+  # It checks what 64 bits kept of the part; the others notice any overflow.
   waived <- rules$wrap && last && k == 1L
-  if (!waived && (n$over || n$value > limit)) {
+  over <- if (rules$wrap) n$high else n$over
+  if (!waived && (over || n$value > limit)) {
     return(NA_real_)
   }
   n$value

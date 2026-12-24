@@ -1,6 +1,7 @@
 # raddr 0.1.2.9000
 
 * `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now reject a long number with an invalid digit anywhere; `example` plus 34 zeros was read as `0.0.0.0` (#10).
+* `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now wrap a part of a dotted literal at 64 bits, as Apple does: `1.18446744073709551617` is `1.0.0.1`, not `NA` (#24).
 * `addr_parse()` and the Linux readers now accept any classed character vector, as the other readers did, and drop the class; `addr_parse(NULL)` is an empty record (#11).
 * Input that is not text is now also a `raddr_error_type` error, and the message says what to do instead (#11).
 * `addr_strict()`, `addr_whatwg()`, `addr_pton()`, `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now reject a character matrix, as the other readers did (#11).
