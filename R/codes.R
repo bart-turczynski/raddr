@@ -179,14 +179,14 @@ raddr_codes <- local({
     # reading of one -- so that is a `not_an_address` outcome and not a code.
     # See ip_attempt() in R/parse.R.
     # --- Whitespace -----------------------------------------------------------
-    # `getaddrinfo` and `curl` raise it for any literal; the other dialects only
+    # The getaddrinfo and curl dialects raise it for any literal, the others
     # where a stored one read an address: refuse_whitespace() in R/readers.R.
     raddr_codes_row(
       "whitespace", "parse", "POSIX getaddrinfo(3)",
       paste(
         "The literal contains whitespace, which this dialect rejects. A",
-        "dialect other than getaddrinfo and curl reports it only where",
-        "inet_aton found an address in front of the whitespace."
+        "dialect other than the getaddrinfo and curl ones reports it only",
+        "where inet_aton found an address in front of the whitespace."
       )
     ),
     # --- Text -----------------------------------------------------------------

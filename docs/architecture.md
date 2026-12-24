@@ -1069,7 +1069,7 @@ invalid in its declared encoding, or marked `"bytes"`, reaches no engine:
 `addr_parse()` hands the dialects `NA` in its place, then gives every dialect the
 outcome `rejected` with the one code `invalid_encoding`, and the row the status
 `malformed`. `input` keeps the bytes as given. Every accessor that reads `input`
-again — the Linux dialects and the `getaddrinfo` whitespace gate — finds those
+again — the Linux dialects and the whitespace gates — finds those
 rows from the stored `strict` codes and reads `NA` there instead, so a row
 flagged at parse time is never re-tested or re-parsed, in any session.
 The single-dialect functions likewise return `NA` for unreadable text (#7).
@@ -1123,7 +1123,7 @@ vocabulary, because its own is fixed downstream.
 | `bad_elision` | `parse` | RFC 4291 §2.2 | more than one `::`, or a `:::` run |
 | `wrong_group_count` | `parse` | RFC 4291 §2.2 | the literal does not resolve to exactly eight groups |
 | `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail fails the dialect's own IPv4 rules |
-| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which `getaddrinfo` and curl refuse outright, curl in the zone ID too (§3.2); any other dialect, where a stored one found an address (§5.2.1) |
+| `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which the `getaddrinfo` and curl dialects refuse outright, `curl` in the zone ID too (§3.2); any other dialect, where a stored one found an address (§5.2.1) |
 | `invalid_encoding` | `parse` | RFC 3629 §3; R `Encoding()` | the element is invalid in its declared encoding or marked `"bytes"`, so no dialect reads it (§5.2.1) |
 | `nat64_wk_embedded_not_global` | `classify` | RFC 6052 §3.1 | the NAT64 well-known prefix carries a non-global embedded IPv4 |
 | `sixtofour_embedded_not_global` | `classify` | RFC 3056 §9 | a 6to4 `V4ADDR` is not in the format of a global unicast address |

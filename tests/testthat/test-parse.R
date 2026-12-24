@@ -378,6 +378,25 @@ test_that("no curl dialect reads a literal with whitespace in it", {
     expect_true(all(is.na(dialect_fn(dialect)(literals))), info = dialect)
     expect_true(all(addr_outcome(p, dialect) == "rejected"), info = dialect)
   }
+
+  # In a zone ID only Apple's gate gives whitespace as the reason. The Linux
+  # readings refuse the zone, and an IPv4 literal has none to refuse.
+  p <- addr_parse(c("fe80::1%lo0 ", "1.2.3.4%et h"))
+  expect_true(all(addr_outcome(p, "curl") == "rejected"))
+  expect_true(all(vapply(addr_codes(p, "curl"), function(code) {
+    "whitespace" %in% code
+  }, NA)))
+  for (dialect in c("curl_glibc", "curl_musl")) {
+    expect_true(all(is.na(addr_reading(p, dialect))), info = dialect)
+    expect_identical(
+      as.character(addr_outcome(p, dialect)), c("rejected", "not_an_address"),
+      info = dialect
+    )
+    expect_identical(
+      as.list(addr_codes(p, dialect)), list("bad_zone", character()),
+      info = dialect
+    )
+  }
 })
 
 # --- Whitespace, and who has to explain it (#16) ------------------------------
@@ -389,7 +408,7 @@ test_that("a dialect that refuses whitespace says so where another reads on", {
   expect_true(all(lengths(addr_codes(p, "aton")) == 0L))
   # Whoever refuses for a reason of its own gives both.
   want <- list(
-    "whitespace", "whitespace", c("not_a_number", "whitespace"),
+    "whitespace", "whitespace", "whitespace",
     c("bad_embedded_ipv4", "whitespace")
   )
   refusing <- c(
@@ -399,8 +418,7 @@ test_that("a dialect that refuses whitespace says so where another reads on", {
   )
   for (dialect in refusing) {
     expect_true(all(addr_outcome(p, dialect) == "rejected"), info = dialect)
-    expect_identical(addr_codes(p, dialect)[c(1L, 2L)], want[c(1L, 2L)],
-                     info = dialect)
+    expect_identical(addr_codes(p, dialect)[1:3], want[1:3], info = dialect)
     expect_true(
       all(vapply(addr_codes(p, dialect), function(code) {
         "whitespace" %in% code

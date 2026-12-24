@@ -63,7 +63,8 @@ dialect_table <- list(
     c("zoned_pton_musl", "aton_musl"), gate = "address"
   ),
   # The curl builds behind these two are in the help of `addr_curl_glibc()`.
-  # The narrower gate is enough here: the zone IDs take no whitespace either.
+  # The narrower gate is enough for the address: no zone ID here takes
+  # whitespace. Only the reason differs from `curl`: `bad_zone`, or none.
   curl_glibc = dialect_row(
     c("zoned_pton_glibc", "aton_glibc"), gate = "address"
   ),

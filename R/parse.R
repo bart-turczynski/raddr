@@ -149,8 +149,9 @@ addr_parse <- function(x) {
   accepted_by <- lapply(readings, function(reading) {
     !is.na(field(reading$address, "family"))
   })
+  accepted <- Reduce(`|`, accepted_by)
   readings <- Map(function(reading, dialect) {
-    refuse_whitespace(reading, dialect, text, Reduce(`|`, accepted_by))
+    refuse_whitespace(reading, dialect, text, accepted)
   }, readings, raddr_primitives)
 
   # Two different silences, kept apart. `applicable` is whether the dialect has
