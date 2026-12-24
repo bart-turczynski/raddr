@@ -197,21 +197,18 @@ test_that("the curl fallback moves exactly the ten lift rows (RADD-puzhycev)", {
 })
 
 test_that("the getaddrinfo whitespace gate is unobservable through curl", {
-  # addr_curl() falls back to the whole getaddrinfo entry point, gate included,
-  # so the gate is inherited -- but it can never decide a curl reading, and that
-  # is why addr_curl() needs no gate of its own.
+  # curl falls back to the whole getaddrinfo entry point, gate included, but the
+  # gate can never decide a curl reading, and that is why the dialect table
+  # gives addr_curl() none.
   #
   # The argument: the gate tests the text before the "%", which is exactly the
   # address text, so a gated literal is one whose address carries whitespace,
   # and pton refuses those anyway. Where aton accepts one it wins first. Pinned
   # by running it rather than left as prose, over every literal in the corpus.
   literals <- corpus_literals()
-  ungated <- compose_dialects(
-    addr_aton(literals),
-    gai_extract_scope(compose_dialects(
-      addr_pton(literals), addr_aton(literals)
-    ))
-  )
+  ungated <- addr_aton(literals)
+  declined <- is.na(ungated)
+  ungated[declined] <- gai_extract_scope(addr_pton(literals[declined]))
   expect_true(all(vctrs::vec_equal(
     addr_curl(literals), ungated,
     na_equal = TRUE

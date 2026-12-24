@@ -180,10 +180,17 @@ addr_getaddrinfo  =  pton, falling back to aton
 addr_curl         =  aton, falling back to addr_getaddrinfo
 ```
 
-Every measured row falls out of those two orderings. They are implemented as
-literal compositions of the exported primitives, so a precedence change upstream
-is an argument swap, not a rewrite — which is exactly what `RADD-puzhycev` cost
-when the second line turned out to be wrong.
+Every measured row falls out of those two orderings. `dialect_table` in
+`R/readers.R` holds each one as a single value, `order`: the grammars a dialect
+tries, first to last. A precedence change upstream is a change to that value,
+not a rewrite. One step, `combine_readings()`, carries every row of the table
+out, over text or over the readings a record stores, and asks a later grammar
+only about the literals the earlier ones did not answer.
+
+The table holds plain data. What surrounds the grammars is two flags: `gate`,
+the whitespace test, and `lift`, the scope lift, both described below. Curl's
+row is `aton`, `pton` and `lift`: once `aton` has declined, that is all that is
+left of `addr_getaddrinfo()`.
 
 **The algebra is the one part of the reality side that does not vary by platform
 [verified 2026-07-29].** Across Apple, glibc and musl, `getaddrinfo` is
@@ -198,7 +205,7 @@ not available when the decision was made.
 **The asymmetry in the second line is deliberate.** `curl` falls back to the
 resolver *entry point*, not to the bare parser under it, because curl's URL
 layer normalizes a numeric host `aton`-style and hands `getaddrinfo` whatever is
-left. `addr_getaddrinfo()`'s whitespace gate is inherited along with it but can
+left. `addr_getaddrinfo()`'s whitespace gate would come along with it, but could
 never be seen through `addr_curl()`: the gate tests the text before the `%`,
 which is the address text, and `pton` refuses whitespace there anyway — so
 wherever the gate would bite, `aton` has already answered. Pinned by running it

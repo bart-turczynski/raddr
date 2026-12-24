@@ -308,117 +308,50 @@ mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
   x
 }
 
+# What each dialect is, and how two readings combine, is in R/readers.R.
 #' @rdname dialects
 #' @export
 addr_strict <- function(x) {
-  parse_dialect(x, rules_strict, rules_v6_paper)
+  read_address(x, "strict")
 }
 
 #' @rdname dialects
 #' @export
 addr_whatwg <- function(x) {
-  parse_dialect(x, rules_whatwg, rules_v6_paper)
+  read_address(x, "whatwg")
 }
 
 #' @rdname dialects
 #' @export
 addr_pton <- function(x) {
-  parse_dialect(x, rules_pton, rules_v6_libc)
+  read_address(x, "pton")
 }
 
-# `inet_aton` is AF_INET by signature and has no IPv6 reading at all, so its
-# IPv6 rule set is deliberately absent rather than empty. Measured rather than
-# assumed, because both compositions below depend on it: see the `aton` column
-# of tests/testthat/fixtures/ipv6-oracle.csv.
 #' @rdname dialects
 #' @export
 addr_aton <- function(x) {
-  parse_dialect(x, rules_aton, NULL)
+  read_address(x, "aton")
 }
 
-# The compositions are written as compositions on purpose (section 3.2): if the
-# precedence changes upstream, the fix here is swapping two arguments rather
-# than editing a parser.
+#' @rdname dialects
+#' @export
+addr_getaddrinfo <- function(x) {
+  read_address(x, "getaddrinfo")
+}
+
+#' @rdname dialects
+#' @export
+addr_curl <- function(x) {
+  read_address(x, "curl")
+}
+
+# One reading, then another where the first has none.
 compose_dialects <- function(first, second) {
   missing <- is.na(addr_family(first))
   if (!any(missing)) {
     return(first)
   }
   vctrs::vec_assign(first, missing, vctrs::vec_slice(second, missing))
-}
-
-#' @rdname dialects
-#' @export
-addr_getaddrinfo <- function(x) {
-  x <- read_text(x)$text
-  compose_gai(addr_pton(x), addr_aton(x), x)
-}
-
-compose_gai <- function(pton, aton, input) {
-  # getaddrinfo() rejects an input containing whitespace before either
-  # primitive sees it, which is where the composition stops being exactly
-  # "pton then aton" [verified 2026-07-26].
-  #
-  # The gate covers the address, not the zone ID: "fe80::1%lo0 " is accepted and
-  # "fe80::1 %lo0" is not [verified 2026-07-26]. An IPv4 literal carries no "%",
-  # so this is the same gate it always was for IPv4.
-  gated <- gai_whitespace(input)
-  gai_extract_scope(compose_dialects(
-    blank_address(pton, gated), blank_address(aton, gated)
-  ))
-}
-
-# The second place the composition leaks, and it is IPv6-only.
-#
-# Apple's getaddrinfo runs the KAME embedding in reverse: for an address in
-# fe80::/10 it lifts the second hextet out into `sin6_scope_id` and clears it
-# from the bytes, whether or not a zone ID was written. So `fe80:abcd::1` is
-# `fe80::1` with zone 43981 to getaddrinfo and `fe80:abcd::1` with no zone to
-# `inet_pton` -- one string, one machine, two different hosts, which is the IPv6
-# counterpart of what `0177.0.0.1` does for IPv4 [verified 2026-07-26].
-#
-# raddr models this and does *not* model inet_pton's forward fold, and the
-# difference between the two is the point: this transform is a pure function of
-# the input, where the forward fold reads the host's interface table (section
-# 3.5). An explicit zone ID still wins; the hextet is cleared either way.
-gai_extract_scope <- function(a) {
-  family <- field(a, "family")
-  w1 <- widen_word(field(a, "w1"))
-  link_local <- !is.na(family) & family == "v6" & in_link_local_block(w1)
-  scope <- w1 %% 65536
-  at <- which(link_local & scope != 0)
-  if (!length(at)) {
-    return(a)
-  }
-  zone <- field(a, "zone")
-  zone[at] <- ifelse(is.na(zone[at]), as.character(scope[at]), zone[at])
-  w1[at] <- w1[at] - scope[at]
-
-  new_raddr_address(
-    w1 = ipv4_word(w1),
-    w2 = field(a, "w2"),
-    w3 = field(a, "w3"),
-    w4 = field(a, "w4"),
-    family = family,
-    zone = zone
-  )
-}
-
-#' @rdname dialects
-#' @export
-addr_curl <- function(x) {
-  # The fallback is `getaddrinfo` and not `pton`, because that is what real curl
-  # reaches [measured 2026-07-28, curl 8.20.0]. For IPv4 the two are
-  # indistinguishable -- once `aton` has rejected, `getaddrinfo` reduces to
-  # `pton` -- so this only shows for IPv6, where `aton` rejects everything and
-  # the composition IS its fallback (section 3.2).
-  #
-  # `addr_getaddrinfo()`'s whitespace gate rides along but can never be seen
-  # through here: whitespace before the "%" is whitespace in the address text,
-  # which `pton` refuses anyway, so the gate never decides a curl reading. That
-  # is pinned as unobservable in test-ipv6.R rather than argued away.
-  x <- read_text(x)$text
-  compose_dialects(addr_aton(x), addr_getaddrinfo(x))
 }
 
 # The Linux readings (RADD-lbuwbbqs). Each libc has its own functions even where

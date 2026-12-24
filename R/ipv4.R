@@ -504,16 +504,10 @@ ipv4_address <- function(parsed) {
 # That whitespace quirk is also the *only* way an IPv4 rule set can accept a
 # colon, so every other one is spared looking at the IPv6 rows at all. On a
 # vector of IPv6 literals that is most of the IPv4 engine's work removed.
-parse_dialect <- function(x, rules, rules6 = NULL,
-                          call = rlang::caller_env()) {
-  text <- read_text(x, call = call)$text
-  parse_dialect_full(text, rules, rules6, codes = FALSE)$address
-}
-
-# The same engine, returning the reason codes alongside. The single-dialect
-# parsers return a bare `raddr_address` (section 6.1) and have nowhere to put a
-# mask, so they ask for none and pay for nothing; `addr_parse()` and the
-# accessors that resolve a Linux dialect ask for both.
+#
+# The mask is unsettled: `read_grammar()` clears what a shrug or an acceptance
+# makes of it. The functions that return a bare `raddr_address` have nowhere to
+# put a mask, so they ask for none and pay for nothing.
 parse_dialect_full <- function(x, rules, rules6 = NULL, codes = FALSE) {
   colon <- grepl(":", x, fixed = TRUE) & !is.na(x)
   parsed <- parse_ipv4_skipping(x, rules, skip = colon, codes = codes)

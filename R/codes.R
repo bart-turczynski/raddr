@@ -392,6 +392,20 @@ codes_from_mask <- function(mask, levels = parse_code_levels,
   decoded[match(mask, keys)]
 }
 
+# And back, for the accessors that combine stored readings. A row's codes are
+# distinct, so summing their bits is OR-ing them.
+mask_from_codes <- function(codes) {
+  k <- lengths(codes)
+  out <- integer(length(codes))
+  at <- which(k > 0L)
+  if (length(at)) {
+    bits <- parse_code_bits[unlist(codes[at], use.names = FALSE)]
+    sums <- rowsum(unname(bits), rep.int(at, k[at]), reorder = FALSE)
+    out[at] <- as.integer(sums)
+  }
+  out
+}
+
 # --- the blocks the prefix-only classify rules are decided on ----------------
 #
 # Three of the eight classify rules need nothing but the prefix, and one

@@ -1,0 +1,217 @@
+# The dialect module: what each dialect is, and how its readings combine. See
+# docs/architecture.md sections 3.1 and 3.2.
+
+# The grammars a dialect reads with. `v6` is NULL where there is no IPv6 grammar
+# at all: `inet_aton` is AF_INET by signature. Measured rather than assumed, see
+# the `aton` column of tests/testthat/fixtures/ipv6-oracle.csv.
+grammars <- list(
+  strict = list(v4 = rules_strict, v6 = rules_v6_paper),
+  whatwg = list(v4 = rules_whatwg, v6 = rules_v6_paper),
+  pton = list(v4 = rules_pton, v6 = rules_v6_libc),
+  aton = list(v4 = rules_aton, v6 = NULL)
+)
+
+# One row of the table below.
+#
+# `order` names the grammars the dialect tries. The first one that finds an
+# address answers, so a precedence that changes upstream is a change to this one
+# value. `gate` says the dialect refuses whitespace in the address before any
+# grammar sees it, and `lift` that it moves the scope embedded in a fe80::/10
+# address into the zone.
+dialect_row <- function(order, gate = FALSE, lift = FALSE) {
+  list(order = order, gate = gate, lift = lift)
+}
+
+# Plain data only: whatever has to be computed belongs in the steps below.
+#
+# curl falls back to `getaddrinfo` and not to bare `pton` [measured 2026-07-28,
+# curl 8.20.0]. Once `aton` has declined, that is `pton` and the lift, which is
+# how the row spells it. The whitespace gate is left out because it never
+# decides a curl reading: `pton` refuses whitespace in the address anyway.
+dialect_table <- list(
+  strict = dialect_row("strict"),
+  whatwg = dialect_row("whatwg"),
+  pton = dialect_row("pton"),
+  aton = dialect_row("aton"),
+  getaddrinfo = dialect_row(c("pton", "aton"), gate = TRUE, lift = TRUE),
+  curl = dialect_row(c("aton", "pton"), lift = TRUE)
+)
+
+# --- One reading --------------------------------------------------------------
+#
+# A reading is a list of three, one element per literal in each: `address`;
+# `attempt`, whether the literal looks like an attempt at an address; and
+# `mask`, the packed reason codes, settled. The last two are there only when
+# codes were asked for.
+
+# One grammar over text.
+read_grammar <- function(text, grammar, codes = FALSE) {
+  rules <- grammars[[grammar]]
+  parsed <- parse_dialect_full(text, rules$v4, rules$v6, codes = codes)
+  if (!codes) {
+    return(list(address = parsed$address))
+  }
+  colon <- grepl(":", text, fixed = TRUE) & !is.na(text)
+  attempt <- ip_attempt(text, colon, !is.null(rules$v6))
+  accepted <- !is.na(field(parsed$address, "family"))
+  list(
+    address = parsed$address,
+    attempt = attempt,
+    mask = settle_mask(parsed$mask, accepted, attempt)
+  )
+}
+
+# The same grammar's reading as a `raddr_parse` stored it.
+stored_grammar <- function(x, grammar, codes = FALSE) {
+  address <- field(x, grammar)
+  if (!codes) {
+    return(list(address = address))
+  }
+  outcome <- field(x, "outcome")[[grammar]]
+  list(
+    address = address,
+    attempt = !is.na(outcome) & outcome != "not_an_address",
+    mask = mask_from_codes(field(x, "codes")[[grammar]])
+  )
+}
+
+# --- Combining readings -------------------------------------------------------
+
+# The one place a dialect's row is carried out. `read(grammar, at)` returns the
+# reading of the literals `at`, or of all of them when `at` is NULL. Where that
+# comes from, text or a record, is the caller's business, and so is which text
+# can be read in this locale. `input` is only looked at for whitespace.
+#
+# A grammar after the first is asked only about the literals still without an
+# answer. A refusal therefore carries the reasons of every grammar that
+# declined, and an address carries none.
+combine_readings <- function(dialect, input, read, codes = FALSE) {
+  row <- dialect_table[[dialect]]
+  out <- read(row$order[[1L]], NULL)
+  if (length(row$order) == 1L) {
+    return(out)
+  }
+
+  gated <- if (row$gate) gai_whitespace(input) else logical(length(input))
+  out$address <- blank_address(out$address, gated)
+  for (grammar in row$order[-1L]) {
+    at <- which(is.na(field(out$address, "family")))
+    if (length(at)) {
+      out <- fill_reading(out, at, read(grammar, at), codes)
+    }
+  }
+  out$address <- blank_address(out$address, gated)
+
+  if (codes) {
+    # The gate is a rejection, not a shrug.
+    out$attempt <- out$attempt | gated
+    out$mask[gated] <- bitwOr(out$mask[gated], code_bit("whitespace"))
+    out$mask[!is.na(field(out$address, "family"))] <- 0L
+  }
+  if (row$lift) {
+    out$address <- gai_extract_scope(out$address)
+  }
+  out
+}
+
+# Put a later grammar's answers on the rows `at` that had none.
+fill_reading <- function(out, at, later, codes) {
+  out$address <- vec_assign(out$address, at, later$address)
+  if (codes) {
+    out$attempt[at] <- out$attempt[at] | later$attempt
+    out$mask[at] <- bitwOr(out$mask[at], later$mask)
+  }
+  out
+}
+
+# A dialect over text.
+read_dialect <- function(text, dialect, codes = FALSE) {
+  combine_readings(dialect, text, function(grammar, at) {
+    read_grammar(if (is.null(at)) text else text[at], grammar, codes)
+  }, codes)
+}
+
+# A dialect over the readings a record already holds, so nothing is parsed.
+resolve_dialect <- function(x, dialect, codes = FALSE) {
+  combine_readings(dialect, readable_input(x), function(grammar, at) {
+    stored_grammar(if (is.null(at)) x else vec_slice(x, at), grammar, codes)
+  }, codes)
+}
+
+# What the exported single-dialect functions return.
+read_address <- function(x, dialect, call = rlang::caller_env()) {
+  read_dialect(read_text(x, call = call)$text, dialect)$address
+}
+
+# The outcome a reading amounts to. `input` is only looked at for missing rows.
+reading_outcome <- function(reading, input) {
+  outcome_factor(
+    !is.na(field(reading$address, "family")), reading$attempt, input
+  )
+}
+
+# --- What surrounds the grammars ----------------------------------------------
+
+# getaddrinfo() rejects an input whose *address* carries whitespace before any
+# grammar sees it [verified 2026-07-26], which is where it stops being exactly
+# "pton then aton". The gate covers the address and not the zone ID:
+# "fe80::1%lo0 " is accepted and "fe80::1 %lo0" is not. An IPv4 literal carries
+# no "%", so there it covers everything.
+#
+# Only ASCII whitespace before the first percent sign matters. Scan bytes so a
+# change of locale cannot break the gate or let a stored aton acceptance
+# through it.
+gai_whitespace <- function(input) {
+  grepl("^[^%]*[ \t\r\n\v\f]", input, useBytes = TRUE) & !is.na(input)
+}
+
+# `a` can be one of the record's OWN stored fields, so this is only safe because
+# `vec_assign()` returns a modified copy and leaves `a` alone. That is the
+# documented contract, but vctrs < 0.7.0 broke it for `vctrs_rcrd` types
+# specifically -- it assigned in place -- and `raddr_address` is a `vctrs_rcrd`.
+# The effect was not a wrong return value but a corrupted record: blanking the
+# `aton` field here left every LATER read of the same vector `NA`, so an
+# accessor's answer depended on which accessor had been called before it.
+# `DESCRIPTION` floors vctrs at 0.7.0 for this reason and no other; see
+# `RADD-vppmbsia`, and the non-mutation test in
+# tests/testthat/test-invariants.R that pins the property rather than the floor.
+blank_address <- function(a, at) {
+  if (!any(at)) {
+    return(a)
+  }
+  vec_assign(a, at, vec_slice(a, NA_integer_))
+}
+
+# Apple's getaddrinfo runs the KAME embedding in reverse: for an address in
+# fe80::/10 it lifts the second hextet out into `sin6_scope_id` and clears it
+# from the bytes, whether or not a zone ID was written. So `fe80:abcd::1` is
+# `fe80::1` with zone 43981 to getaddrinfo and `fe80:abcd::1` with no zone to
+# `inet_pton` -- one string, one machine, two different hosts, which is the IPv6
+# counterpart of what `0177.0.0.1` does for IPv4 [verified 2026-07-26].
+#
+# raddr models this and does *not* model inet_pton's forward fold, and the
+# difference between the two is the point: this transform is a pure function of
+# the input, where the forward fold reads the host's interface table (section
+# 3.5). An explicit zone ID still wins; the hextet is cleared either way.
+gai_extract_scope <- function(a) {
+  family <- field(a, "family")
+  w1 <- widen_word(field(a, "w1"))
+  link_local <- !is.na(family) & family == "v6" & in_link_local_block(w1)
+  scope <- w1 %% 65536
+  at <- which(link_local & scope != 0)
+  if (!length(at)) {
+    return(a)
+  }
+  zone <- field(a, "zone")
+  zone[at] <- ifelse(is.na(zone[at]), as.character(scope[at]), zone[at])
+  w1[at] <- w1[at] - scope[at]
+
+  new_raddr_address(
+    w1 = ipv4_word(w1),
+    w2 = field(a, "w2"),
+    w3 = field(a, "w3"),
+    w4 = field(a, "w4"),
+    family = family,
+    zone = zone
+  )
+}
