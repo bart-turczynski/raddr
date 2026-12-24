@@ -189,10 +189,13 @@ test_that("a stray character anywhere in a hextet spoils the literal", {
     for (dialect in c("strict", "whatwg", "pton")) {
       label <- paste(dialect, at)
       expect_true(all(is.na(addr_reading(p, dialect))), info = label)
-      expect_true(
-        all(vapply(addr_codes(p, dialect), identical, NA, "bad_hextet")),
-        info = label
-      )
+      # "1 :2:..." is 0.0.0.1 to `aton`, which stops at the space, so there and
+      # only there the whitespace is a second reason.
+      stops <- !is.na(addr_reading(p, "aton"))
+      want <- lapply(stops, function(also) {
+        c("bad_hextet", if (also) "whitespace")
+      })
+      expect_identical(as.list(addr_codes(p, dialect)), want, info = label)
     }
   }
 })
