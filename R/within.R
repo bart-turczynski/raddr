@@ -159,7 +159,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
 # Vectorized over rows whose spaces differ, because a denylist holds both
 # families at once. IPv4 lives in `w4` alone (section 5.1), so an IPv4 row's
 # first three words are outside its prefix arithmetic entirely and are left
-# alone -- `addr_pton()` has already made them zero.
+# alone -- the reader has already made them zero.
 mask_words <- function(words, len, space) {
   is_v4 <- space == "v4"
   out <- vector("list", 4L)

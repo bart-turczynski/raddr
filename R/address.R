@@ -289,8 +289,8 @@ family_masks <- function(family) {
   list(v4 = is_v4, v6 = known & !is_v4)
 }
 
-# Read a range: the value of bits [offset, offset + len) of each address selected by `at`,
-# most significant bit of the 128-bit address being bit 0.
+# Read a range: the value of bits [offset, offset + len) of each address
+# selected by `at`, most significant bit of the 128-bit address being bit 0.
 #
 # A field may straddle a word boundary -- 6to4's V4ADDR is bits 16-47 and
 # RFC 6052's /64 segment is bits 72-103 -- so this walks the words the field

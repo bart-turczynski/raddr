@@ -208,9 +208,9 @@ addr_expand <- function(x) {
   family <- field(x, "family")
   out <- rep(NA_character_, length(family))
 
-  known <- !is.na(family)
-  is_v4 <- known & family == "v4"
-  is_v6 <- known & !is_v4
+  wide <- family_masks(family)
+  is_v4 <- wide$v4
+  is_v6 <- wide$v6
 
   if (any(is_v4)) {
     out[is_v4] <- format_v4(address_word(x, 4L))[is_v4]

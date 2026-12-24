@@ -244,6 +244,30 @@ test_that("every shipped table holds the words of its own block text", {
     shipped <- prefix_table(which)
     expect_identical(as.list(shipped)[names(read)], read, info = which)
   }
+
+  # The two overlay tables are read by that same reader, so these are written
+  # out: a few rows of each space.
+  words <- function(which, row) {
+    vapply(table_words(prefix_table(which)), `[[`, numeric(1L), row)
+  }
+  at <- function(which, block) match(block, blocks[[which]])
+  expect_identical(
+    words("transition", at("transition", "64:ff9b:1::/48")),
+    c(0x64ff9b, 0x10000, 0, 0)
+  )
+  expect_identical(
+    words("transition", at("transition", "192.88.99.0/24")),
+    c(0, 0, 0, 0xc0586300)
+  )
+  expect_identical(
+    words("transition", at("transition", "::ffff:0:0/96")), c(0, 0, 0xffff, 0)
+  )
+  expect_identical(
+    words("codes", at("codes", "169.254.255.0/24")), c(0, 0, 0, 0xa9feff00)
+  )
+  expect_identical(words("codes", at("codes", "fe80::/64")),
+                   c(0xfe800000, 0, 0, 0))
+  expect_identical(prefix_table("codes")$prefix_len, c(10L, 64L, 24L, 24L, 8L))
 })
 
 # --- the address-space fallback and the record (sections 5.3 and 7.3) --------
