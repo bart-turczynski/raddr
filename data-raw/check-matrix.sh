@@ -80,6 +80,12 @@
 # WARNING, never reached its tests, or skipped one that data-raw/check-packages.R
 # does not expect. NOT_CRAN stays unset, as on CRAN.
 #
+# LAST RUN: 2026-07-31, the transcript now in docs/check-matrix.md. Since #29
+# changed the package list, the locales and the skip check, on 2026-12-25, this
+# script has only been syntax-checked and run against stand-ins for Docker and R.
+# The rows themselves ran that day through data-raw/check-row.sh, which needs no
+# Docker (docs/check-rows.md). Update this paragraph with the next run.
+#
 # Requires Docker and R. The two images it builds --- raddr-matrix:ubuntu-release
 # and raddr-matrix:ubuntu-devel --- are left on the machine on purpose, so that
 # re-running skips the dependency install stage; `docker rmi` them to reclaim the
