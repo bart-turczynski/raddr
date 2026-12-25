@@ -47,8 +47,9 @@ docs_gates:
 # incoming, and so its URL check, off). Then two checks the former CI ran on
 # every push to main: README.md against a fresh knit of README.Rmd (the
 # `readme` job) and the NEWS heading against the version (`news-version`).
-# Last, the self-test of the weekly IANA check (RADD-bihdbisc), which is
-# offline: only the x-registry job contacts IANA, so no push depends on it.
+# Last, two offline self-tests: the weekly IANA check's (RADD-bihdbisc; only
+# the x-registry job contacts IANA, so no push depends on it), and the skip
+# check's of the release check scripts (#29).
 cheap_gates:
   - Rscript data-raw/check-floor-drift.R --self-test
   - Rscript -e 'n <- 0L; for (l in list(lintr::lint_package(), lintr::lint("scripts/check-news-version.R"))) if (length(l)) { print(l); n <- n + length(l) }; if (n) quit(status = 1)'
@@ -57,6 +58,7 @@ cheap_gates:
   - sh scripts/check-readme-drift.sh
   - Rscript scripts/check-news-version.R
   - Rscript data-raw/check-registry-upstream.R --self-test
+  - Rscript data-raw/check-packages.R --self-test
 
 # The gate runs R CMD check with NOT_CRAN=true, so skip_on_cran() no longer
 # keeps these out of it. T2 runs both, as osv-audit and security-audit; the

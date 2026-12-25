@@ -7,7 +7,7 @@
 #   Rscript data-raw/check-floor-drift.R
 #
 # WHY THIS EXISTS. Two declared floors are measured and both hold:
-# `R (>= 4.0.0)` by data-raw/check-r-floor.sh (RADD-dcquzofl) and
+# `R (>= 4.1.0)` by data-raw/check-r-floor.sh (RADD-dcquzofl) and
 # `vctrs (>= 0.7.0)` at exactly 0.7.0 by data-raw/check-dep-floor.sh
 # (RADD-lfjdkynn). Nothing connected either measurement to the number it
 # measures. Raise a floor in DESCRIPTION, or add an entry to Imports, and both
@@ -21,12 +21,12 @@
 # closure -- it reads five files and compares strings, and it cannot tell you a
 # floor is CORRECT. It tells you the transcript on disk was produced against
 # the numbers now declared. A green run is a claim about provenance, not about
-# R 4.0.0.
+# R 4.1.0.
 #
 # WHAT IT CANNOT MECHANIZE, stated so RADD-olitgnsw is not read as discharged.
 # Two of that issue's four triggers are file state and are now code: a raised
 # floor, and a new Imports entry. Two are not. A dependency release that drops
-# support for R 4.0.0 invalidates the floor without changing one byte of this
+# support for R 4.1 invalidates the floor without changing one byte of this
 # repository, and a CRAN resubmission is an act rather than a state. Both need
 # the network or a person, and the issue stays open carrying them.
 #
@@ -35,20 +35,19 @@
 # sign why. Every extraction below fails loudly on zero matches and on two, so
 # re-formatting a transcript breaks this script rather than blinding it.
 #
-# THE R FLOOR MOVED TO THE CI FLOOR LEG (2026-10-03, SEOR-lavybtkr). The
+# THE R FLOOR IS CHECKED TWICE. In CI (2026-10-03, SEOR-lavybtkr), the
 # fleet standard declares the oldest R minor its arm64 CI runner can test,
 # which is 4.1 (rocker publishes no arm64 image for any R 4.0.x), and the
 # floor leg in .gitlab-ci.yml checks the package there weekly: the
 # `deep-check:floor` job until the fleet-ci migration, `x-floor` since
 # (SEOR-aukvuvtw), each with its image on one `  image: rocker/r-ver:X.Y.Z`
-# line. So the declared R floor is now compared with that leg's image tag, at
-# minor precision. The fleet-ci local gate's full tier runs this script as a
-# cheap gate (.fleet-ci.yml), which is why docs/r-floor-check.md and
-# docs/dep-floor-check.md are on its docs_exclude. The two docker transcripts
-# under docs/ were taken on R 4.0.0, below the new floor; they still carry the
-# Imports floor measurements, so they must record an R at or below the
-# declared floor, and each docker script's image must match the R its
-# transcript records.
+# line, compared with the declared floor at minor precision. And by the two
+# docker scripts, whose transcripts must record exactly the declared version.
+# Until #29 a transcript below the floor passed, so both scripts stayed on
+# R 4.0.0 for months after raddr could no longer be installed there. The
+# fleet-ci local gate's full tier runs this script as a cheap gate
+# (.fleet-ci.yml), which is why docs/r-floor-check.md and
+# docs/dep-floor-check.md are on its docs_exclude.
 #
 # WHY EQUALITY AND NOT `>=` ON THE IMPORTS FLOORS. RADD-lfjdkynn's own finding:
 # an earlier script asserted `>=`, installed vctrs 0.7.2, and produced something
@@ -144,46 +143,35 @@ check_anchor <- function(label, expected, root, key, pattern, missing = NULL) {
 
 # The R floor appears in several places and every one of them is a number a
 # human typed. The CI floor leg must test the declared minor. The transcripts
-# must have been taken at or below it, and the docker image tags must match
-# the R their transcript records: check-dep-floor.sh builds on the image
-# check-r-floor.sh leaves behind, so a bump that reaches only one of the two
-# scripts produces a dependency transcript taken on the wrong R.
+# must have been taken on the declared version, and the docker image tags must
+# name it: check-dep-floor.sh builds on the image check-r-floor.sh leaves
+# behind, so a bump that reaches only one of the two scripts produces a
+# dependency transcript taken on the wrong R.
 minor_of <- function(version) sub("^([0-9]+[.][0-9]+).*$", "\\1", version)
 
-at_or_below <- function(label, r_floor, root, key) {
-  measured <- anchor(
-    read_file(root, key), "^R version ([0-9.]+) ", paths[[key]]
-  )
-  ok <- package_version(measured) <= package_version(r_floor)
-  expected <- sprintf("at or below %s", r_floor)
-  check(label, expected, if (ok) expected else measured, paths[[key]])
-}
-
 r_floor_checks <- function(root, r_floor) {
-  measured <- anchor(
-    read_file(root, "r_doc"), "^R version ([0-9.]+) ", paths[["r_doc"]]
-  )
   list(
     check_anchor(
       "R floor CI leg", minor_of(r_floor), root, "ci",
       "^  image: rocker/r-ver:([0-9]+[.][0-9]+)[.][0-9]+$"
     ),
-    at_or_below("R floor transcript taken at or below it", r_floor, root,
-      "r_doc"
-    ),
-    at_or_below("dependency run taken at or below it", r_floor, root,
-      "dep_doc"
+    check_anchor(
+      "R floor measured", r_floor, root, "r_doc", "^R version ([0-9.]+) "
     ),
     check_anchor(
-      "R floor image base", measured, root, "r_script",
+      "dependency run taken at the R floor", r_floor, root, "dep_doc",
+      "^R version ([0-9.]+) "
+    ),
+    check_anchor(
+      "R floor image base", r_floor, root, "r_script",
       "^FROM rocker/r-ver:(.+)$"
     ),
     check_anchor(
-      "R floor image tag", measured, root, "r_script",
+      "R floor image tag", r_floor, root, "r_script",
       "^IMAGE=raddr-rfloor:(.+)$"
     ),
     check_anchor(
-      "R floor image reused", measured, root, "dep_script",
+      "R floor image reused", r_floor, root, "dep_script",
       "^BASE=\\$\\{BASE:-raddr-rfloor:(.+)\\}$"
     )
   )
@@ -379,6 +367,14 @@ self_test <- function(root) {
       function(x) {
         mutate(x, "ci", sprintf("rocker/r-ver:%s.", minor_of(r_floor)),
           sprintf("rocker/r-ver:%s.", minor_of(next_minor))
+        )
+      }
+    ),
+    list(
+      "a transcript taken below the R floor", FALSE,
+      function(x) {
+        mutate(x, "r_doc", sprintf("R version %s ", r_floor),
+          "R version 4.0.0 "
         )
       }
     ),

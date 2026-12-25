@@ -43,8 +43,7 @@
 #                            gate runs in a Linux container.
 #   ubuntu / oldrel-1, -2    SKIPPED deliberately. AGENTS.md records that these
 #                            "only probe toward the floor without reaching it",
-#                            and the floor itself is measured at R 4.0.0 with
-#                            Status OK by data-raw/check-r-floor.sh
+#                            and the floor itself is measured by data-raw/check-r-floor.sh
 #                            (docs/r-floor-check.md). Two rows between a covered
 #                            floor and a covered release earn little.
 #   windows-latest / release UNREACHABLE. Recorded as an open gap. Not
@@ -60,8 +59,8 @@
 #
 # The conclusion for THIS script is the opposite choice, and it is deliberate
 # rather than lazy: neither container row pins a date. check-r-floor.sh pins
-# because live CRAN cannot satisfy R 4.0 at all (glue 1.8.1 declares R >= 4.1),
-# so pinning is the exception forced by the floor, not the default. Here the
+# because current packages do not all build on its old toolchain, so pinning is
+# the exception forced by the floor, not the default. Here the
 # rows ask about platform and about upcoming R, and both questions are only
 # meaningful against packages as they are now. Each row therefore takes its
 # image's own current repository -- p3m binaries for the release row, CRAN
@@ -76,6 +75,10 @@
 # is recorded as blocked and the other rows still run; `set -eu` is in force but
 # every docker and check invocation captures its own exit status.
 #
+# SKIPPED TESTS. Each row lists the tests it skipped, and the script exits 1,
+# after the whole transcript, when data-raw/check-packages.R does not expect one
+# of them or a row never reached its tests. NOT_CRAN stays unset, as on CRAN.
+#
 # Requires Docker and R. The two images it builds --- raddr-matrix:ubuntu-release
 # and raddr-matrix:ubuntu-devel --- are left on the machine on purpose, so that
 # re-running skips the dependency install stage; `docker rmi` them to reclaim the
@@ -85,9 +88,13 @@
 # "non-standard things in the check directory" NOTE.
 
 set -eu
+unset NOT_CRAN
 
 cd "$(dirname "$0")/.."
 REPO=$(pwd)
+
+# Every package DESCRIPTION declares, for the two container rows.
+PACKAGES=$(Rscript data-raw/check-packages.R list | tr '\n' ' ')
 
 RELEASE_IMAGE=rocker/r-ver:latest
 DEVEL_IMAGE=rocker/r-ver:devel
@@ -169,6 +176,14 @@ env_or_log() {
     fi
 }
 
+# A row's skipped tests, and whether every one of them is expected.
+skips_of() {
+    cat "$WORK/$1.skips" 2> /dev/null || echo "(no skip list: the row did not get that far)"
+}
+skips_ok() {
+    grep -qx "Every skip is expected." "$WORK/$1.skips" 2> /dev/null
+}
+
 # A short human phrase for the wall time a row took.
 elapsed() {
     M=$(( $1 / 60 ))
@@ -194,12 +209,14 @@ container_row() {
 
     {
         echo "FROM $ROW_IMAGE"
+        echo "ENV RADDR_PACKAGES=\"$PACKAGES\""
         cat <<'DOCKERFILE'
 
 # pandoc so the vignettes really re-build instead of being skipped;
 # libhunspell-dev and libxml2-dev for spelling, which tests/spelling.R runs and
 # which reaches hunspell and xml2 through its own Imports; qpdf for the PDF
-# checks --as-cran performs.
+# checks --as-cran performs; the curl and OpenSSL headers for curl and openssl,
+# which rosv needs; locales for the step after this one.
 #
 # libuv1-dev is the one entry here that was discovered rather than anticipated,
 # and it is worth naming because it stands for a whole class of difference
@@ -214,17 +231,24 @@ container_row() {
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       pandoc libhunspell-dev libxml2-dev libuv1-dev qpdf \
+      libcurl4-openssl-dev libssl-dev locales \
  && rm -rf /var/lib/apt/lists/*
+
+# The locales tests/testthat/test-literal-input.R reads literals under. It skips
+# one that is missing.
+RUN localedef -i en_US -f ISO-8859-1 en_US.ISO8859-1 \
+ && localedef -i ja_JP -f EUC-JP ja_JP.eucJP \
+ && localedef -i zh_CN -f GBK zh_CN.GBK \
+ && { localedef -c -i ja_JP -f SHIFT_JIS ja_JP.SJIS || [ $? -eq 1 ]; } \
+ && locale -a
 
 # The image's own repository is used as it ships -- no date pin. See the header
 # for why that is the right answer for these two rows and the wrong one for
 # data-raw/check-r-floor.sh.
 #
-# Every Suggests package is installed deliberately, for the reason the workflow
-# gives: a check that skips is not a check that passed.
-# tests/testthat/test-hedgehog.R skips whole when hedgehog is absent, and the
-# bignum, bit64 and digest paths do the same.
-RUN Rscript -e 'p <- c("rlang", "vctrs", "bignum", "bit64", "digest", "hedgehog", "knitr", "rmarkdown", "spelling", "testthat"); install.packages(p, Ncpus = 4); ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE); print(ok); if (!all(ok)) quit(status = 1)'
+# Every declared package is installed, read from DESCRIPTION by
+# data-raw/check-packages.R: a check that skips is not a check that passed.
+RUN Rscript -e 'p <- scan(text = Sys.getenv("RADDR_PACKAGES"), what = ""); install.packages(p, Ncpus = 4); ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE); print(ok); if (!all(ok)) quit(status = 1)'
 
 # Asserted rather than assumed, because vctrs is the one dependency whose
 # version has already produced a wrong conclusion. vctrs < 0.7.0 modifies
@@ -306,6 +330,9 @@ echo '@@@RADDR:check'
 CHECK_RC=0
 R CMD check --as-cran --no-manual raddr_*.tar.gz 2>&1 || CHECK_RC=$?
 [ "$CHECK_RC" -eq 0 ] || echo "R CMD check exited $CHECK_RC"
+
+echo '@@@RADDR:skips'
+Rscript data-raw/check-packages.R skips raddr.Rcheck 2>&1 || true
 INNER
 
     echo "$ROW_RC" > "$WORK/$ROW_OUT.rc"
@@ -345,6 +372,9 @@ host_row() {
     ( cd "$WORK/out" && R CMD check --as-cran --no-manual raddr_*.tar.gz ) \
         > "$WORK/$ROW_OUT.check" 2>&1 || CHECK_RC=$?
     [ "$CHECK_RC" -eq 0 ] || echo "R CMD check exited $CHECK_RC" >> "$WORK/$ROW_OUT.check"
+
+    Rscript "$REPO/data-raw/check-packages.R" skips "$WORK/out/raddr.Rcheck" \
+        > "$WORK/$ROW_OUT.skips" 2>&1 || true
 
     echo "$CHECK_RC" > "$WORK/$ROW_OUT.rc"
     echo 0 > "$WORK/$ROW_OUT.image-rc"
@@ -430,6 +460,14 @@ if [ "$REL_IMAGE_RC" -ne 0 ] || [ "$DEV_IMAGE_RC" -ne 0 ]; then
     VERDICT="$VERDICT At least one container row was blocked on infrastructure
 before it could check anything."
 fi
+SKIPS_RC=0
+for ROW in host ubuntu-release ubuntu-devel; do
+    skips_ok "$ROW" || SKIPS_RC=1
+done
+if [ "$SKIPS_RC" -ne 0 ]; then
+    VERDICT="$VERDICT At least one row skipped a test it should have run, or
+never reached its tests."
+fi
 
 # ---------------------------------------------------------------------------
 # The transcript
@@ -467,9 +505,8 @@ buys and what it does not.
 | \`verify\` job (lintr, spelling) | fleet image | covered elsewhere: the pre-push gate's full tier (\`.fleet-ci.yml\`) |
 
 One row that is not in the matrix belongs in the same table, because it is what makes
-two of the skips defensible: R 4.0.0, the floor \`DESCRIPTION\` declares, is covered
-elsewhere by \`data-raw/check-r-floor.sh\`, transcript \`docs/r-floor-check.md\`,
-Status OK.
+two of the skips defensible: the R floor \`DESCRIPTION\` declares is covered
+elsewhere by \`data-raw/check-r-floor.sh\`, transcript \`docs/r-floor-check.md\`.
 
 ## What this is, and what it is not
 
@@ -531,12 +568,10 @@ devel-only finding is not necessarily a bug in the package.
 
 **\`ubuntu-latest\` / \`oldrel-1\` and \`oldrel-2\` — deliberately skipped.** The
 reason is recorded in \`AGENTS.md\` and in the workflow's own comment: these two rows
-"only probe toward the floor without reaching it". They cannot reach it in CI either,
-because \`setup-r-dependencies\` resolves against current CRAN, where \`rappdirs\` and
-\`glue\` declare \`R (>= 4.1)\` and so cannot install on 4.0 at all. Meanwhile the floor
-itself *is* measured: \`data-raw/check-r-floor.sh\` checks the package under R 4.0.0
-with pinned snapshots and reports Status OK, 0 errors, 0 warnings, 0 notes
-(\`docs/r-floor-check.md\`). With a covered floor below them and a covered release
+"only probe toward the floor without reaching it". The floor itself *is* measured:
+\`data-raw/check-r-floor.sh\` checks the package under exactly the R version
+\`DESCRIPTION\` declares (\`docs/r-floor-check.md\`), and CI's \`x-floor\` runs that
+minor weekly. With a covered floor below them and a covered release
 above them, two intermediate R versions earn little for two more slow emulated image
 builds. This is a judgment call, not a fact, and it is the one most worth revisiting
 if a version-sensitive bug ever appears.
@@ -585,9 +620,8 @@ binaries built against R-devel, and dropping an R 4.6 binary into R-devel would 
 any resulting failure unattributable.
 
 **Why this is the opposite choice to \`check-r-floor.sh\`, and why that is
-consistent.** That script pins because live CRAN cannot satisfy R 4.0 at all — vctrs
-needs glue, and glue 1.8.1 declares \`R (>= 4.1)\`. Pinning there is an exception forced
-by the floor. It is not the default, and applying it here would import the confound
+consistent.** That script pins because current packages do not all build on the
+floor's old toolchain. Pinning there is an exception forced by the floor. It is not the default, and applying it here would import the confound
 without buying anything.
 
 **What the reader still cannot attribute, stated rather than glossed.** The release
@@ -699,6 +733,10 @@ ${HOST_STATUS}
 ${HOST_FINDINGS}
 \`\`\`
 
+\`\`\`
+$(skips_of host)
+\`\`\`
+
 ### \`ubuntu-latest\` / \`release\`
 
 \`\`\`
@@ -709,6 +747,10 @@ ${REL_STATUS}
 ${REL_FINDINGS}
 \`\`\`
 
+\`\`\`
+$(skips_of ubuntu-release)
+\`\`\`
+
 ### \`ubuntu-latest\` / \`devel\`
 
 \`\`\`
@@ -717,6 +759,10 @@ ${DEV_STATUS}
 
 \`\`\`
 ${DEV_FINDINGS}
+\`\`\`
+
+\`\`\`
+$(skips_of ubuntu-devel)
 \`\`\`
 
 ## Row 1 raw output — \`macos-latest\` / \`release\`, on the host
@@ -791,3 +837,5 @@ $(cat "$WORK/ubuntu-devel.build" 2> /dev/null || echo "(no build block: the row 
 $(cat "$WORK/ubuntu-devel.check" 2> /dev/null || echo "(no check block: the row did not get that far)")
 \`\`\`
 EOF
+
+exit "$SKIPS_RC"
