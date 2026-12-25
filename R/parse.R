@@ -703,9 +703,10 @@ parse_key <- function(x) {
   input <- field(x, "input")
   flagged <- unreadable_rows(x)
   spelling <- input
-  spelling[flagged] <- NA_character_
-  # enc2utf8() can turn an unmarked high byte in the C locale into literal
-  # text like "<ff>". Detect conversion failures before vctrs sees them.
+  # Text that has no UTF-8 form is compared by its bytes below. `iconv()` finds
+  # it, but not on Windows in the C locale. enc2utf8() would write literal text
+  # like "<ff>" instead.
+  spelling[flagged | untranslatable(input)] <- NA_character_
   spelling <- iconv(spelling, to = "UTF-8")
   kind <- as.integer(is.na(spelling))
   kind[flagged] <- 2L

@@ -284,6 +284,38 @@ test_that("a missing or wrongly typed block is refused", {
   expect_true(addr_within_any(a, factor("10.0.0.0/8")))
 })
 
+# A stray byte once stopped R itself, with an error that was not raddr's (#31).
+# a0 and b1 are a space and a 1 once Windows drops their top bit (#30).
+expect_refuses_not_ascii <- function() {
+  a <- addr_pton("10.0.0.1")
+  latin1 <- "10.0.0.0/8\xa0"
+  Encoding(latin1) <- "latin1"
+  bytes <- "10.0.0.0/8\xa0"
+  Encoding(bytes) <- "bytes"
+  bad <- c("10.0.0.0/8\xa0", "10.0.0.0/\xb1", "\xb10.0.0.0/8", "\x80",
+           latin1, bytes, "10.0.0.0/8\u00a0", "\uff11\uff10.0.0.0/8")
+  for (block in bad) {
+    blocks <- c("10.0.0.0/8", block, "\u00e9")
+    calls <- list(
+      function() addr_within_any(a, blocks),
+      function() addr_within(a, blocks),
+      function() addr_nat64_embeddings(a, block)
+    )
+    for (i in seq_along(calls)) {
+      error <- expect_error(calls[[i]](), class = "raddr_error_block")
+      expect_identical(error$row, c(2L, 2L, 1L)[[i]])
+      named <- c("`blocks`", "`blocks`", "`prefix`")[[i]]
+      expect_match(conditionMessage(error), named, fixed = TRUE)
+    }
+  }
+}
+
+for (locale in list(utf8_locales, "C")) {
+  test_that(sprintf("a block outside ASCII is refused, %s", locale[[1L]]), {
+    with_ctype(locale, expect_refuses_not_ascii())
+  })
+}
+
 test_that("the address argument is checked like every other one", {
   expect_error(
     addr_within_any("10.0.0.1", "10.0.0.0/8"),

@@ -11,6 +11,25 @@
 # Same constraint as R/classify.R and for the same reason: no `bitwAnd`
 # anywhere. See R/address.R.
 
+# No CIDR block has a character outside ASCII. This looks at the bytes, before
+# anything reads them as text: a stray byte stops R's own regex functions with
+# an error that is not raddr's, and names no row (#31).
+check_ascii_blocks <- function(blocks, arg) {
+  at <- grep("[\\x80-\\xff]", blocks, perl = TRUE, useBytes = TRUE)
+  if (length(at)) {
+    i <- at[[1L]]
+    abort(
+      c(
+        sprintf("`%s` contains a block with a character outside ASCII.", arg),
+        x = sprintf("%s.", quote_text(blocks[[i]])),
+        i = "Look for a space or a digit that is not the plain one."
+      ),
+      class = "raddr_error_block",
+      row = i
+    )
+  }
+}
+
 # The one reader of block text, for a caller's blocks and for raddr's own tables
 # alike (#17). It returns a prefix table as the matcher knows one: the space
 # each block lives in, its prefix length, and the four words of its base
@@ -37,6 +56,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     )
   }
 
+  check_ascii_blocks(blocks, arg)
   blocks <- trimws(blocks)
   if (anyNA(blocks)) {
     abort(

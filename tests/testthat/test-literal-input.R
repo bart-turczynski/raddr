@@ -379,6 +379,97 @@ test_that("an unreadable element as wide as an address is not one", {
   }
 })
 
+# In these sessions Windows drops the top bit of an unmarked byte when it
+# converts it, so that b1 is the digit 1 and a0 a space (#30). Linux and macOS
+# cannot show the fault, and have no locale of the second name.
+for_each_ascii_session <- function(check) {
+  old <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  for (locale in c("C", "English_United States.20127")) {
+    if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", locale)))) {
+      check()
+    }
+  }
+}
+
+test_that("no byte above 7f is a digit or a space in an ASCII session", {
+  bits <- strrep("0", 31L)
+  for_each_ascii_session(function() {
+    for (code in 128:255) {
+      byte <- rawToChar(as.raw(code))
+      expect_silent(read <- list(
+        integer_to_addr(paste0("1", byte), "v4"),
+        hex_to_addr(paste0("7f00000", byte)),
+        hex_to_addr(paste0("7f000001", byte)),
+        binary_to_addr(paste0(bits, byte))
+      ))
+      expect_true(all(vapply(read, is.na, NA)), info = as.character(code))
+    }
+  })
+})
+
+test_that("a stray byte beside marked text refuses only its own element", {
+  for_each_ascii_session(function() {
+    x <- c(paste0("1.2.3.", rawToChar(as.raw(0xb1))), "\u00e9", "1.2.3.1")
+    for (dialect in all_dialects) {
+      expect_identical(is.na(dialect_fn(dialect)(x)), c(TRUE, TRUE, FALSE))
+    }
+  })
+})
+
+test_that("inputs that differ in one stray byte stay distinct", {
+  x <- c("1.2.3.4 1", paste0("1.2.3.4 ", rawToChar(as.raw(0xb1))))
+  for_each_ascii_session(function() {
+    p <- addr_parse(x)
+    expect_false(p[1] == p[2])
+    expect_identical(unique(p), p)
+    expect_identical(duplicated(vctrs::vec_c(p, p[2])), c(FALSE, FALSE, TRUE))
+  })
+})
+
+# The same fault on any platform: conversions that drop the top bit of unmarked
+# text, as Windows does in these sessions, and leave marked text alone.
+as_on_windows <- function(code) {
+  real <- iconv
+  convert <- function(x) {
+    unmarked <- which(!is.na(x) & Encoding(x) == "unknown")
+    x[unmarked] <- vapply(x[unmarked], function(text) {
+      rawToChar(charToRaw(text) & as.raw(0x7f))
+    }, "", USE.NAMES = FALSE)
+    real(x, "UTF-8", "UTF-8")
+  }
+  old <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  Sys.setlocale("LC_CTYPE", "C")
+  testthat::with_mocked_bindings(
+    code,
+    iconv = function(x, from = "", to = "", ...) {
+      if (identical(to, "UTF-8")) convert(x) else real(x, from, to, ...)
+    },
+    enc2utf8 = convert,
+    .package = "base"
+  )
+}
+
+test_that("a session that drops the top bit is found and worked around", {
+  stray <- rawToChar(as.raw(0xb1))
+  x <- c(NA, "1", stray, "\u00e9")
+  got <- as_on_windows({
+    list(
+      drops = drops_top_bit(),
+      converted = iconv(stray, "", "UTF-8"),
+      text = decoder_text(x),
+      number = is.na(integer_to_addr(paste0("1", stray), "v4")),
+      kind = parse_key(addr_parse(x))$kind
+    )
+  })
+  expect_true(got$drops)
+  expect_identical(got$converted, "1")
+  expect_identical(got$text, c(NA, "1", NA, "\u00e9"))
+  expect_true(got$number)
+  expect_identical(got$kind, c(NA, 0L, 1L, 0L))
+})
+
 test_that("a Unicode space still groups digits in a UTF-8 locale", {
   # Which characters are spaces is the platform's business, so ask it. Ubuntu
   # 20.04's C.UTF-8 knows only the ASCII ones, its en_US.UTF-8 all of them.
@@ -386,6 +477,16 @@ test_that("a Unicode space still groups digits in a UTF-8 locale", {
     skip_if_not(grepl("[[:space:]]", "\u3000"))
     x <- c("7f00\u30000001", "c0000201", rawToChar(as.raw(255)))
     expect_identical(format(hex_to_addr(x)), c("127.0.0.1", "192.0.2.1", NA))
+  })
+})
+
+test_that("unmarked text in a charset without an e acute is still read", {
+  # Shift-JIS is no ASCII session, though it lacks many letters (#30). 81 40 is
+  # its wide space, between the halves of 127.0.0.1.
+  with_ctype("ja_JP.SJIS", {
+    skip_if_not(grepl("[[:space:]]", "\u3000"))
+    x <- paste0("7f00", rawToChar(as.raw(c(0x81, 0x40))), "0001")
+    expect_identical(format(hex_to_addr(x)), "127.0.0.1")
   })
 })
 
