@@ -31,7 +31,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     abort(
       sprintf(
         "`%s` must be a character vector of CIDR blocks, not %s.",
-        arg, class(blocks)[[1L]]
+        arg, encodeString(class(blocks)[[1L]])
       ),
       class = "raddr_error_type"
     )
@@ -55,7 +55,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     abort(
       c(
         sprintf("`%s` needs a prefix length on every block.", arg),
-        x = sprintf('"%s" has none.', blocks[[i]]),
+        x = sprintf("%s has none.", quote_text(blocks[[i]])),
         i = "A single address is a host route: write `/32` or `/128`."
       ),
       class = "raddr_error_block",
@@ -78,7 +78,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     abort(
       c(
         sprintf("`%s` contains a block whose address does not parse.", arg),
-        x = sprintf('"%s".', blocks[[i]]),
+        x = sprintf("%s.", quote_text(blocks[[i]])),
         i = paste(
           "Blocks are read by the RFC grammar, as `addr_strict()` reads an",
           "address: no leading zeros, no octal, no short form."
@@ -102,7 +102,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     abort(
       c(
         sprintf("`%s` contains a prefix length that is not one.", arg),
-        x = sprintf('"%s".', blocks[[i]]),
+        x = sprintf("%s.", quote_text(blocks[[i]])),
         i = sprintf(
           "An %s prefix length is 0 to %d.",
           if (space[[i]] == "v4") "IPv4" else "IPv6", width[[i]]
@@ -134,7 +134,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     abort(
       c(
         sprintf("`%s` contains a block with host bits set.", arg),
-        x = sprintf('"%s".', blocks[[i]]),
+        x = sprintf("%s.", quote_text(blocks[[i]])),
         i = sprintf(
           'Did you mean "%s/%d"?', addr_format(suggestion), len[[i]]
         )

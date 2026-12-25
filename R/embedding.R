@@ -413,7 +413,7 @@ nat64_prefix <- function(prefix, arg = "prefix") {
     abort(
       c(
         sprintf("`%s` must be an IPv6 prefix.", arg),
-        x = sprintf('"%s" is IPv4.', prefix),
+        x = sprintf("%s is IPv4.", quote_text(prefix)),
         i = "A NAT64 prefix is the IPv6 side: RFC 6052 section 2.2."
       ),
       class = "raddr_error_block"
@@ -425,7 +425,7 @@ nat64_prefix <- function(prefix, arg = "prefix") {
     abort(
       c(
         sprintf("`%s` is not a permitted NAT64 prefix length.", arg),
-        x = sprintf('"%s" is a /%d.', prefix, len),
+        x = sprintf("%s is a /%d.", quote_text(prefix), len),
         i = sprintf(
           "RFC 6052 section 2.2 permits %s, and no others.",
           paste0("/", nat64_prefix_lengths, collapse = ", ")
@@ -450,7 +450,9 @@ nat64_prefix <- function(prefix, arg = "prefix") {
       abort(
         c(
           sprintf("`%s` has a non-zero reserved u-byte.", arg),
-          x = sprintf('"%s" has bits 64-71 set to %d.', prefix, u_byte),
+          x = sprintf(
+            "%s has bits 64-71 set to %d.", quote_text(prefix), u_byte
+          ),
           i = paste(
             "RFC 6052 section 2.2 reserves those bits and says they MUST be",
             "set to zero. At /96 they are part of the prefix."

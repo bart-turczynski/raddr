@@ -288,6 +288,10 @@ integer_digits <- function(x) {
 #' @export
 addr_to_integer <- function(x, output = c("character", "double", "bignum")) {
   check_raddr_address(x)
+  # rlang quotes a value it refuses as it was written; see quote_text().
+  if (is.character(output)) {
+    output <- encodeString(output, na.encode = FALSE)
+  }
   output <- arg_match0(output, c("character", "double", "bignum"))
   family <- field(x, "family")
   n <- length(family)
@@ -384,7 +388,7 @@ integer_family <- function(family) {
     abort(
       sprintf(
         "`family` must be a character vector or factor, not %s.",
-        class(family)[[1L]]
+        encodeString(class(family)[[1L]])
       ),
       class = "raddr_error_type"
     )
@@ -398,7 +402,7 @@ integer_family <- function(family) {
           "`family` must be one of %s.",
           toString(sprintf('"%s"', addr_families))
         ),
-        i = sprintf('Got "%s".', family[which(unknown)[[1L]]])
+        i = sprintf("Got %s.", quote_text(family[which(unknown)[[1L]]]))
       ),
       class = "raddr_error_type"
     )

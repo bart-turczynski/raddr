@@ -1,0 +1,163 @@
+# Text from outside is escaped wherever raddr shows it, and returned as written
+# everywhere else (#27).
+
+# ESC, newline, carriage return, DEL and a C1 control. The C1 control shows as
+# `\u0085` or `<U+0085>`, depending on the locale.
+hostile <- c("a\033[31mb", "a\nb", "a\rb", "a\177b", "a\u0085b")
+escaped <- c(
+  "a\\\\033\\[31mb", "a\\\\nb", "a\\\\rb", "a\\\\177b",
+  "a(\\\\u0085|<U\\+0085>)b"
+)
+
+has_control <- function(x) {
+  code <- utf8ToInt(enc2utf8(x))
+  any(code < 32L | (code >= 127L & code < 160L))
+}
+
+# `lines` holds no control character, and `pattern` shows what stood for it.
+expect_escaped <- function(lines, pattern) {
+  for (line in lines) {
+    expect_false(has_control(line))
+  }
+  expect_match(lines, pattern, all = FALSE)
+}
+
+expect_prints_escaped <- function() {
+  for (i in seq_along(hostile)) {
+    literal <- paste0("fe80::1%", hostile[[i]])
+    parsed <- addr_parse(literal)
+    address <- addr_reading(parsed, "pton")
+    shown <- paste0("fe80::1%", escaped[[i]])
+
+    lines <- capture.output(print(parsed))
+    expect_escaped(lines, paste0("^  pton    ", shown, " <"))
+    expect_escaped(lines, paste0("^\\[1\\] \"", shown, "\"$"))
+    expect_escaped(capture.output(print(address)), shown)
+    expect_escaped(capture.output(utils::str(address)), shown)
+
+    # What comes back is the text as written.
+    expect_identical(addr_zone(address), hostile[[i]])
+    expect_identical(addr_format(address), literal)
+    expect_identical(as.character(address), literal)
+    expect_identical(addr_input(parsed), literal)
+  }
+}
+
+expect_messages_escaped <- function() {
+  one <- addr_strict("::1")
+  for (i in seq_along(hostile)) {
+    text <- hostile[[i]]
+    calls <- list(
+      function() addr_within(one, text),
+      function() addr_within(one, sprintf("%s/8", text)),
+      function() addr_within(one, sprintf("::/%s", text)),
+      function() addr_nat64_embeddings(one, sprintf("%s/96", text)),
+      function() raddr_address(0L, 0L, 0L, 1L, text),
+      function() integer_to_addr("1", text),
+      function() addr_reading(addr_parse("::1"), text),
+      function() addr_to_integer(one, output = text),
+      # A class name can come from a file someone else wrote.
+      function() addr_zone(structure(1, class = text)),
+      function() addr_status(structure(1, class = text)),
+      function() addr_within(one, structure(1, class = text)),
+      function() integer_to_addr("1", structure(1, class = text)),
+      function() bytes_to_addr(structure(1, class = text))
+    )
+    for (call in calls) {
+      message <- conditionMessage(expect_error(call()))
+      # The message's own bullets start new lines.
+      expect_escaped(strsplit(message, "\n", fixed = TRUE)[[1L]], escaped[[i]])
+    }
+  }
+
+  # A prefix that parses can still carry the whitespace around it.
+  prefixes <- c("\r10.0.0.0/8", "\r2001:db8::/33", "\r64:ff9b:0:0:100::/96")
+  for (prefix in prefixes) {
+    message <- conditionMessage(expect_error(
+      addr_nat64_embeddings(one, prefix),
+      class = "raddr_error_block"
+    ))
+    expect_escaped(strsplit(message, "\n", fixed = TRUE)[[1L]], "\"\\\\r")
+  }
+}
+
+for (locale in list(utf8_locales, "C")) {
+  test_that(sprintf("printing escapes a zone, %s", locale[[1L]]), {
+    with_ctype(locale, expect_prints_escaped())
+  })
+
+  test_that(sprintf("messages escape quoted text, %s", locale[[1L]]), {
+    with_ctype(locale, expect_messages_escaped())
+  })
+}
+
+# --- An address column in a tibble (#28) -------------------------------------
+#
+# pillar prints a tibble. Without it, raddr has nothing to show there.
+
+skip_without_pillar <- function() {
+  skip_if_not_installed("pillar", "1.5.1")
+}
+
+# pillar prints this class itself, so the tests do not need tibble.
+address_tibble <- function(address) {
+  structure(
+    list(a = address, last = rep("end", length(address))),
+    row.names = seq_along(address),
+    class = c("tbl_df", "tbl", "data.frame")
+  )
+}
+
+expect_tibble_escaped <- function() {
+  for (i in seq_along(hostile)) {
+    column <- address_tibble(addr_pton(paste0("fe80::1%", hostile[[i]])))
+    shown <- paste0("fe80::1%", escaped[[i]])
+    expect_escaped(format(column, width = 80), paste0("^1 ", shown, " end"))
+    expect_escaped(
+      capture.output(pillar::glimpse(column, width = 80)),
+      paste0("> ", shown, "$")
+    )
+  }
+}
+
+for (locale in list(utf8_locales, "C")) {
+  test_that(sprintf("a tibble escapes a zone, %s", locale[[1L]]), {
+    skip_without_pillar()
+    with_ctype(locale, expect_tibble_escaped())
+  })
+}
+
+test_that("a tibble column is as wide as the text it shows", {
+  skip_without_pillar()
+  address <- addr_pton(c("::1", "fe80::1%a\nb", NA))
+  shown <- format(address_tibble(address), width = 80)
+  # Right-aligned, a missing address included.
+  expect_identical(
+    utils::tail(shown, 3L),
+    c("1          ::1 end  ", "2 fe80::1%a\\nb end  ", "3           NA end  ")
+  )
+
+  # 38 characters as written and 128 as shown: at 100 the column has no room,
+  # and pillar names it below instead of cutting an address short.
+  local_reproducible_output(width = 160L)
+  address <- addr_pton(paste0("fe80::1%", strrep("\033", 30L)))
+  narrow <- format(address_tibble(address), width = 100)
+  expect_true(all(nchar(narrow) <= 100L))
+  expect_false(any(grepl("fe80", narrow, fixed = TRUE)))
+  expect_match(narrow, "a <addr>", fixed = TRUE, all = FALSE)
+  wide <- format(address_tibble(address), width = 160)
+  expect_match(wide, strrep("\\033", 30L), fixed = TRUE, all = FALSE)
+
+  # glimpse() does cut a line, after escaping.
+  cut <- capture.output(pillar::glimpse(address_tibble(address), width = 40))
+  expect_false(any(vapply(cut, has_control, logical(1L))))
+  expect_true(all(nchar(cut) <= 40L))
+})
+
+test_that("a tibble shows harmless addresses as pillar would by itself", {
+  skip_without_pillar()
+  address <- addr_pton(c("192.0.2.1", "2001:db8::1", NA, "fe80::1%eth0"))
+  bare <- pillar::new_pillar_shaft_simple(format(address), align = "right")
+  expect_identical(pillar::pillar_shaft(address), bare)
+  expect_identical(pillar::format_glimpse(address), format(address))
+})

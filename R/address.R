@@ -96,7 +96,7 @@ raddr_address <- function(w1 = integer(),
     abort(
       c(
         "`family` must be one of \"v4\", \"v6\" or \"v6_4in6\".",
-        x = sprintf("Unknown value: \"%s\".", family[unknown][[1]])
+        x = sprintf("Unknown value: %s.", quote_text(family[unknown][[1]]))
       ),
       class = "raddr_error_family"
     )
@@ -184,7 +184,7 @@ check_raddr_address <- function(x, arg = "x") {
       sprintf(
         "`%s` must be a <raddr_address> vector, not %s.",
         arg,
-        class(x)[[1L]]
+        encodeString(class(x)[[1L]])
       ),
       class = "raddr_error_type"
     )
@@ -394,6 +394,14 @@ vec_proxy_compare.raddr_address <- function(x, ...) {
 
 # --- Printing ----------------------------------------------------------------
 
+# Text from outside, a zone included, is escaped as print() escapes a string
+# before raddr writes it with cat() or puts it in a message. Written raw, its
+# control characters would reach the terminal (#27). Only what is shown is
+# escaped: format() and as.character() return the zone as written.
+quote_text <- function(x) {
+  encodeString(x, quote = "\"")
+}
+
 # The canonical rendering lives in R/format.R.
 #' @export
 format.raddr_address <- function(x, ...) {
@@ -407,6 +415,25 @@ obj_print_data.raddr_address <- function(x, ...) {
   }
   print(format(x), quote = FALSE)
   invisible(x)
+}
+
+# A tibble writes what format() returns as it is, so its two views of a column
+# get the escaped text from here (#28). Otherwise they match pillar's defaults:
+# right-aligned, and never shortened. pillar is only suggested; both methods are
+# registered when it loads.
+#' @exportS3Method pillar::pillar_shaft
+pillar_shaft.raddr_address <- function(x, ...) {
+  pillar::new_pillar_shaft_simple(escaped_format(x), align = "right")
+}
+
+#' @exportS3Method pillar::format_glimpse
+format_glimpse.raddr_address <- function(x, ...) {
+  escaped_format(x)
+}
+
+# A missing address stays NA, for pillar to style in a column.
+escaped_format <- function(x) {
+  encodeString(format(x), na.encode = FALSE)
 }
 
 #' @export
