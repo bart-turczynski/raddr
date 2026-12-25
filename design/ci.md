@@ -52,7 +52,8 @@ stage with `needs: []`, so a red run skips neither `coverage` nor the audits.
 2. Run `sh data-raw/check-matrix.sh > docs/check-matrix.md` on the Mac. Its
    host row is the only macOS check left: the former `verify` hook ran
    `R CMD check --as-cran` on the macOS host before every push, and the
-   gate now runs in a Linux container.
+   gate now runs in a Linux container. Where Docker is missing or too slow,
+   `data-raw/check-row.sh` runs one row a call natively; its header says how.
 3. The R-hub amd64 run, win-builder and the dependency-floor re-measurement,
    as `docs/verification-gates.md` gives them (*Linux amd64 is checked at
    release*, *Dependency floors are re-measured at release*).
