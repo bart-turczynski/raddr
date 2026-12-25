@@ -1,6 +1,7 @@
 #!/usr/bin/env Rscript
-# What the release check scripts (check-matrix.sh, check-r-floor.sh and
-# check-dep-floor.sh) install, and which test skips they accept (#29).
+# What the release check scripts (check-matrix.sh, check-r-floor.sh,
+# check-dep-floor.sh and check-row.sh) install, and which test skips they accept
+# (#29).
 #
 #   Rscript data-raw/check-packages.R list          one declared package a line
 #   Rscript data-raw/check-packages.R skips DIR     the skips of one R CMD check

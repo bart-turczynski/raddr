@@ -88,6 +88,8 @@ Two cautions travel with a re-run. `check-dep-floor.sh` moves R and vctrs to the
 
 Both scripts and `data-raw/check-matrix.sh` install every package `DESCRIPTION` declares, list the tests that skipped, and exit 1 on a skip that `data-raw/check-packages.R` does not expect (#29). A new expected skip goes there, by reason and test file.
 
+`data-raw/check-row.sh` runs the same rows without Docker, one a call, on x86-64 Ubuntu 24.04, and the macOS row on a Mac. The sections it prints for one commit are put together in `docs/check-rows.md`. It answers for raddr on native amd64, but takes the system libraries from the machine and not from an image, so it does not replace the two floor transcripts, which `data-raw/check-floor-drift.R` reads.
+
 Don't re-run the scripts when no trigger fired. A green re-run against an unchanged premise is not evidence.
 
 ## Dependency vulnerability audit
