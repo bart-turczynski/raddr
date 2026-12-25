@@ -341,7 +341,7 @@ bytes_to_addr <- function(x) {
     abort(
       sprintf(
         "`x` must be a list of <raw> vectors, not %s.",
-        class(x)[[1L]]
+        encodeString(class(x)[[1L]])
       ),
       class = "raddr_error_type"
     )

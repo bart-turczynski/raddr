@@ -289,7 +289,7 @@ check_raddr_parse <- function(x, arg = "x") {
       sprintf(
         "`%s` must be a <raddr_parse> vector, not %s.",
         arg,
-        class(x)[[1L]]
+        encodeString(class(x)[[1L]])
       ),
       class = "raddr_error_type"
     )

@@ -1,6 +1,6 @@
 # raddr 0.1.2.9000
 
-* Printing an `addr_parse()` result, and errors that quote a block, prefix or family, now escape control characters; an `ESC` in a zone ID reached the terminal (#27).
+* Printing an `addr_parse()` result, and errors that quote an argument, now escape control characters; an `ESC` in a zone ID reached the terminal (#27).
 * `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now reject a long number with an invalid digit anywhere; `example` plus 34 zeros was read as `0.0.0.0` (#10).
 * `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now wrap a part of a dotted literal at 64 bits, as Apple does: `1.18446744073709551617` is `1.0.0.1`, not `NA` (#24).
 * `addr_curl()` now rejects whitespace anywhere in an address, with code `whitespace`, as real curl does; `127.0.0.1 x` was read as `127.0.0.1` (#14).

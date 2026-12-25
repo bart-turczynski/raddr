@@ -184,7 +184,7 @@ check_raddr_address <- function(x, arg = "x") {
       sprintf(
         "`%s` must be a <raddr_address> vector, not %s.",
         arg,
-        class(x)[[1L]]
+        encodeString(class(x)[[1L]])
       ),
       class = "raddr_error_type"
     )

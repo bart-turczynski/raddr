@@ -31,7 +31,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
     abort(
       sprintf(
         "`%s` must be a character vector of CIDR blocks, not %s.",
-        arg, class(blocks)[[1L]]
+        arg, encodeString(class(blocks)[[1L]])
       ),
       class = "raddr_error_type"
     )

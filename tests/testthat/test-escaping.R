@@ -54,7 +54,14 @@ expect_messages_escaped <- function() {
       function() addr_nat64_embeddings(one, sprintf("%s/96", text)),
       function() raddr_address(0L, 0L, 0L, 1L, text),
       function() integer_to_addr("1", text),
-      function() addr_reading(addr_parse("::1"), text)
+      function() addr_reading(addr_parse("::1"), text),
+      function() addr_to_integer(one, output = text),
+      # A class name can come from a file someone else wrote.
+      function() addr_zone(structure(1, class = text)),
+      function() addr_status(structure(1, class = text)),
+      function() addr_within(one, structure(1, class = text)),
+      function() integer_to_addr("1", structure(1, class = text)),
+      function() bytes_to_addr(structure(1, class = text))
     )
     for (call in calls) {
       message <- conditionMessage(expect_error(call()))
