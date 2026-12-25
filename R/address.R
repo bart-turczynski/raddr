@@ -431,7 +431,7 @@ format_glimpse.raddr_address <- function(x, ...) {
   escaped_format(x)
 }
 
-# A missing address stays NA, which pillar styles itself.
+# A missing address stays NA, for pillar to style in a column.
 escaped_format <- function(x) {
   encodeString(format(x), na.encode = FALSE)
 }
