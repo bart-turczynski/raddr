@@ -352,8 +352,9 @@ untranslatable <- function(x) {
 
 # Text for the decoders in R/encoding.R and R/integer.R: NA where it cannot be
 # read, and the rest all in UTF-8, so that no element changes how R's regex
-# functions read another (#26). The readers above cannot use this, because a
-# zone ID keeps its own bytes.
+# functions read another (#26). In the C locale on Linux and macOS an unmarked
+# high byte becomes its escape, "<ff>", which no decoder accepts. The readers
+# above cannot use this, because a zone ID keeps its own bytes.
 decoder_text <- function(x) {
   # ASCII is almost all real input and needs none of this.
   at <- grep("[\\x80-\\xff]", x, perl = TRUE, useBytes = TRUE)

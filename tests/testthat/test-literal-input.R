@@ -408,7 +408,7 @@ test_that("no byte above 7f is a digit or a space in an ASCII session", {
   })
 })
 
-test_that("a reader keeps a stray byte beside marked text", {
+test_that("a stray byte beside marked text refuses only its own element", {
   for_each_ascii_session(function() {
     x <- c(paste0("1.2.3.", rawToChar(as.raw(0xb1))), "\u00e9", "1.2.3.1")
     for (dialect in all_dialects) {
@@ -425,6 +425,49 @@ test_that("inputs that differ in one stray byte stay distinct", {
     expect_identical(unique(p), p)
     expect_identical(duplicated(vctrs::vec_c(p, p[2])), c(FALSE, FALSE, TRUE))
   })
+})
+
+# The same fault on any platform: conversions that drop the top bit of unmarked
+# text, as Windows does in these sessions, and leave marked text alone.
+as_on_windows <- function(code) {
+  real <- iconv
+  convert <- function(x) {
+    unmarked <- which(!is.na(x) & Encoding(x) == "unknown")
+    x[unmarked] <- vapply(x[unmarked], function(text) {
+      rawToChar(charToRaw(text) & as.raw(0x7f))
+    }, "", USE.NAMES = FALSE)
+    real(x, "UTF-8", "UTF-8")
+  }
+  old <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  Sys.setlocale("LC_CTYPE", "C")
+  testthat::with_mocked_bindings(
+    code,
+    iconv = function(x, from = "", to = "", ...) {
+      if (identical(to, "UTF-8")) convert(x) else real(x, from, to, ...)
+    },
+    enc2utf8 = convert,
+    .package = "base"
+  )
+}
+
+test_that("a session that drops the top bit is found and worked around", {
+  stray <- rawToChar(as.raw(0xb1))
+  x <- c(NA, "1", stray, "\u00e9")
+  got <- as_on_windows({
+    list(
+      drops = drops_top_bit(),
+      converted = iconv(stray, "", "UTF-8"),
+      text = decoder_text(x),
+      number = is.na(integer_to_addr(paste0("1", stray), "v4")),
+      kind = parse_key(addr_parse(x))$kind
+    )
+  })
+  expect_true(got$drops)
+  expect_identical(got$converted, "1")
+  expect_identical(got$text, c(NA, "1", NA, "\u00e9"))
+  expect_true(got$number)
+  expect_identical(got$kind, c(NA, 0L, 1L, 0L))
 })
 
 test_that("a Unicode space still groups digits in a UTF-8 locale", {
