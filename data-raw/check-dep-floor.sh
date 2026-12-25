@@ -4,12 +4,12 @@
 #
 #     sh data-raw/check-dep-floor.sh > docs/dep-floor-check.md
 #
-# data-raw/check-r-floor.sh measured the R floor and left the dependency floor
-# unmeasured. `Imports: vctrs (>= 0.7.0)` is a declaration and not a
-# measurement: no run has ever installed 0.7.0. The existing floor script
-# installs vctrs 0.7.2 and asserts `>= 0.7.0`, which proves the constraint is
-# SATISFIABLE and not that the declared minimum works. This script is the
-# measurement.
+# Exits 1 when an Imports entry is not at its declared floor, when R CMD check
+# fails, or when a test skips that data-raw/check-packages.R does not expect.
+#
+# data-raw/check-r-floor.sh installs a later vctrs and asserts `>= 0.7.0`, which
+# proves the constraint is SATISFIABLE and not that the declared minimum works.
+# This script is the measurement.
 #
 # That gap matters more here than it would in most packages. RADD-vppmbsia was
 # a dependency-version bug, not a platform or R-version bug: vctrs < 0.7.0
@@ -21,39 +21,37 @@
 #
 # TWO AXES MOVE HERE AT ONCE, AND THAT IS DELIBERATE BUT NOT FREE.
 #
-# This runs on R 4.0.0, the declared R floor, rather than on a current R. The
-# case for it: DESCRIPTION promises `R (>= 4.0.0)` AND `vctrs (>= 0.7.0)`
+# This runs on R 4.1.0, the declared R floor, rather than on a current R. The
+# case for it: DESCRIPTION promises `R (>= 4.1.0)` AND `vctrs (>= 0.7.0)`
 # jointly, so their conjunction is a configuration a user can really have, and
 # it is the weakest one the package claims to support. Nothing else checks it.
 #
 # The case against it, which is the same confound data-raw/check-r-floor.sh
-# warns about at length: a failure here does not attribute. It could be R 4.0,
+# warns about: a failure here does not attribute. It could be R 4.1,
 # it could be vctrs 0.7.0, it could be the pair. Read a failure as "something in
 # the declared minimum configuration", never as "vctrs 0.7.0 is broken".
 #
-# ATTRIBUTION FALLBACK, if this run fails. Re-run with BASE set to an image
-# carrying a current R and the same vctrs downgrade:
+# ATTRIBUTION FALLBACK, if this run fails. Build the same closure on a current
+# R, by running a copy of check-r-floor.sh with another R in its FROM and IMAGE
+# lines, then point BASE at that image:
 #
-#     BASE=rocker/r-ver:4.4.2 sh data-raw/check-dep-floor.sh
+#     BASE=raddr-rfloor:4.4.2 sh data-raw/check-dep-floor.sh
 #
-# A pass there and a failure here isolates the fault to R 4.0 or to the pair; a
+# A pass there and a failure here isolates the fault to R 4.1 or to the pair; a
 # failure in both isolates it to vctrs 0.7.0. Run it before editing DESCRIPTION.
 #
-# WHY THIS BUILDS ON THE EXISTING FLOOR IMAGE. raddr-rfloor:4.0.0 already
-# carries the whole R 4.0 closure from two pinned snapshots, including bignum
-# built under a raised C++ standard -- R 4.0 defaults to C++11 and the BH
-# headers bignum needs require C++14, which is a ninety-line problem that image
-# already solves. Rebuilding it here would duplicate that and drift from it.
-# Run data-raw/check-r-floor.sh first if the image is absent; this script says
-# so rather than silently building something subtly different.
+# WHY THIS BUILDS ON THE EXISTING FLOOR IMAGE. raddr-rfloor:4.1.0 already
+# carries every package DESCRIPTION declares, with the system libraries they
+# need, from one pinned snapshot. Rebuilding it here would drift from it. Run
+# data-raw/check-r-floor.sh first if the image is absent; this script says so.
+# It also fails when the image lacks a package DESCRIPTION has gained since.
 #
 # WHY THE CRAN ARCHIVE RATHER THAN A THIRD SNAPSHOT DATE. A dated snapshot
 # names a moment, not a version, so pinning vctrs 0.7.0 by date means finding
 # the window between its release and 0.7.1 -- and re-finding it whenever the
 # snapshot host prunes. The archive tarball names the version directly, which is
-# the thing actually under test. The cost is a source build, which is why cpp11
-# is installed first: the 0.7.2 in the base image arrived as a Posit binary and
-# left no LinkingTo toolchain behind it.
+# the thing actually under test. rlang needs no such step: the base image's
+# snapshot has it at its floor, which is checked below like every other floor.
 #
 # Requires Docker, as data-raw/check-r-floor.sh and oracle-libc-linux.sh do.
 
@@ -65,8 +63,11 @@ cd "$(dirname "$0")/.."
 # together or the transcript stops meaning anything.
 VCTRS_TARGET=0.7.0
 
-BASE=${BASE:-raddr-rfloor:4.0.0}
+BASE=${BASE:-raddr-rfloor:4.1.0}
 IMAGE=raddr-depfloor:$VCTRS_TARGET
+# Two steps, so that `set -e` sees Rscript fail; the second joins the lines.
+PACKAGES=$(Rscript data-raw/check-packages.R list)
+PACKAGES=$(echo "$PACKAGES" | tr '\n' ' ')
 
 if ! docker image inspect "$BASE" >/dev/null 2>&1; then
     echo "base image $BASE is absent." >&2
@@ -80,11 +81,6 @@ fi
 docker build --platform linux/amd64 -t "$IMAGE" --build-arg BASE="$BASE" - >&2 <<DOCKERFILE
 ARG BASE
 FROM \$BASE
-
-# cpp11 is LinkingTo for vctrs and is absent from the base image, where vctrs
-# arrived as a compiled binary. Installed from the repository the base image
-# already configured in Rprofile.site, so no new snapshot date enters here.
-RUN Rscript -e 'install.packages("cpp11"); if (!requireNamespace("cpp11", quietly = TRUE)) quit(status = 1)'
 
 # The downgrade, asserted with EXACT equality rather than a floor comparison.
 # A '>=' assert is what left this gap in the first place: it passes on 0.7.2 and
@@ -108,7 +104,8 @@ RUN Rscript -e 'v <- "$VCTRS_TARGET"; \
 # dependency of testthat and of the vignette toolchain, so a downgrade that
 # satisfies raddr can still strand something the CHECK needs -- and that failure
 # would otherwise surface later disguised as a test error.
-RUN Rscript -e 'p <- c("rlang", "vctrs", "testthat", "bignum", "bit64", "digest", "hedgehog", "knitr", "rmarkdown", "spelling"); ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE); print(ok); if (!all(ok)) quit(status = 1)'
+ENV RADDR_PACKAGES="$PACKAGES"
+RUN Rscript -e 'p <- scan(text = Sys.getenv("RADDR_PACKAGES"), what = ""); ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE); print(ok); if (!all(ok)) quit(status = 1)'
 DOCKERFILE
 
 # Stage two: build and check the tarball inside the container. Quoted heredoc --
@@ -118,6 +115,8 @@ docker run --rm -i --platform linux/amd64 \
 set -eu
 mkdir -p /work && cd /work
 tar -C /src -cf - --exclude=.git --exclude=_scratch --exclude=.fp . | tar -xf -
+# A tarball or check directory left in the clone must not pass for this run's.
+rm -rf raddr_*.tar.gz ./*.Rcheck
 
 echo '## Environment'
 echo
@@ -136,18 +135,15 @@ echo
 echo '## What the declared floors actually resolve to'
 echo
 echo '```'
-# rlang carries NO floor in DESCRIPTION, so its effective minimum is whatever
-# vctrs drags in. Printing both makes the inherited constraint visible instead
-# of leaving it to be rediscovered, which is half of what RADD-lfjdkynn asks.
+# Every Imports entry at exactly the floor DESCRIPTION declares, or no
+# transcript: a run above a floor says nothing about it.
 Rscript -e '
-  vd <- packageDescription("vctrs");
-  cat("vctrs installed:      ", as.character(packageVersion("vctrs")), "\n", sep = "");
-  cat("vctrs Imports:        ", gsub("\\s+", " ", vd$Imports), "\n", sep = "");
-  cat("vctrs Depends:        ", gsub("\\s+", " ", vd$Depends), "\n", sep = "");
-  cat("rlang installed:      ", as.character(packageVersion("rlang")), "\n", sep = "");
-  cat("\nraddr imports from rlang: abort, arg_match0, is_string (NAMESPACE).\n");
-  cat("raddr DESCRIPTION declares no rlang floor, so the number above is\n");
-  cat("inherited from vctrs rather than asserted by raddr.\n")'
+  field <- strsplit(read.dcf("DESCRIPTION", "Imports")[[1]], ",")[[1]]
+  name <- trimws(sub("[(].*", "", field))
+  floor <- gsub("^[^(]*[(]>= *|[)].*$", "", field)
+  got <- vapply(name, function(p) as.character(packageVersion(p)), "")
+  cat(sprintf("%s: declared >= %s, installed %s\n", name, floor, got), sep = "")
+  if (!identical(unname(got), floor)) quit(status = 1)'
 echo '```'
 echo
 echo '## R CMD build'
@@ -165,6 +161,21 @@ echo '```'
 # gitlab.com path ending in /issues, which the work-items migration ended; the
 # host chain already records it. Neither omission is dependency-sensitive; this
 # transcript is evidence about the declared floors, not a CRAN gate.
-_R_CHECK_CRAN_INCOMING_=false R CMD check --as-cran --no-manual raddr_*.tar.gz 2>&1
+# _R_CHECK_SYSTEM_CLOCK_ is off because it asks a web service for the time, and
+# adds a NOTE when that does not answer.
+CHECK_RC=0
+_R_CHECK_CRAN_INCOMING_=false _R_CHECK_SYSTEM_CLOCK_=false \
+    R CMD check --as-cran --no-manual raddr_*.tar.gz 2>&1 || CHECK_RC=$?
 echo '```'
+echo
+echo '## Skipped tests'
+echo
+echo '```'
+SKIP_RC=0
+Rscript data-raw/check-packages.R skips raddr.Rcheck 2>&1 || SKIP_RC=$?
+echo '```'
+if [ "$CHECK_RC" -ne 0 ] || [ "$SKIP_RC" -ne 0 ]; then
+    echo "R CMD check or the skip check failed: see the transcript" >&2
+    exit 1
+fi
 INNER

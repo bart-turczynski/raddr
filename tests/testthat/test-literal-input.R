@@ -380,8 +380,9 @@ test_that("an unreadable element as wide as an address is not one", {
 })
 
 test_that("a Unicode space still groups digits in a UTF-8 locale", {
-  with_ctype(utf8_locales, {
-    # Which characters are spaces is the platform's business, so ask it.
+  # Which characters are spaces is the platform's business, so ask it. Ubuntu
+  # 20.04's C.UTF-8 knows only the ASCII ones, its en_US.UTF-8 all of them.
+  with_ctype(c("en_US.UTF-8", utf8_locales), {
     skip_if_not(grepl("[[:space:]]", "\u3000"))
     x <- c("7f00\u30000001", "c0000201", rawToChar(as.raw(255)))
     expect_identical(format(hex_to_addr(x)), c("127.0.0.1", "192.0.2.1", NA))
