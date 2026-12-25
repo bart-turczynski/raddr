@@ -625,9 +625,9 @@ obj_print_footer.raddr_parse <- function(x, ...) {
     return(invisible(x))
   }
   shown <- at[seq_len(min(length(at), divergence_cap))]
-  # Escaped as print() escapes a string, so a byte that is not a character in
-  # the session reading the record is shown as an escape, not written raw.
-  input <- encodeString(field(x, "input")[shown], quote = "\"")
+  # A byte that is not a character in the session reading the record is shown as
+  # an escape too.
+  input <- quote_text(field(x, "input")[shown])
   for (k in seq_along(shown)) {
     i <- shown[[k]]
     cat(sprintf("\n[%d] %s\n", i, input[[k]]))
@@ -649,7 +649,8 @@ describe_reading <- function(x, dialect, i) {
   outcome <- as.character(field(x, "outcome")[[dialect]][[i]])
   codes <- field(x, "codes")[[dialect]][[i]]
   if (identical(outcome, "ok")) {
-    reading <- addr_format(vec_slice(field(x, dialect), i))
+    # The zone is the caller's text; see quote_text().
+    reading <- encodeString(addr_format(vec_slice(field(x, dialect), i)))
     if (!length(codes)) {
       return(reading)
     }

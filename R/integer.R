@@ -398,7 +398,7 @@ integer_family <- function(family) {
           "`family` must be one of %s.",
           toString(sprintf('"%s"', addr_families))
         ),
-        i = sprintf('Got "%s".', family[which(unknown)[[1L]]])
+        i = sprintf("Got %s.", quote_text(family[which(unknown)[[1L]]]))
       ),
       class = "raddr_error_type"
     )
