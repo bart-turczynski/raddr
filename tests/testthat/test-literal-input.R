@@ -379,6 +379,54 @@ test_that("an unreadable element as wide as an address is not one", {
   }
 })
 
+# In these sessions Windows drops the top bit of an unmarked byte when it
+# converts it, so that b1 is the digit 1 and a0 a space (#30). Linux and macOS
+# cannot show the fault, and have no locale of the second name.
+for_each_ascii_session <- function(check) {
+  old <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  for (locale in c("C", "English_United States.20127")) {
+    if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", locale)))) {
+      check()
+    }
+  }
+}
+
+test_that("no byte above 7f is a digit or a space in an ASCII session", {
+  bits <- strrep("0", 31L)
+  for_each_ascii_session(function() {
+    for (code in 128:255) {
+      byte <- rawToChar(as.raw(code))
+      expect_silent(read <- list(
+        integer_to_addr(paste0("1", byte), "v4"),
+        hex_to_addr(paste0("7f00000", byte)),
+        hex_to_addr(paste0("7f000001", byte)),
+        binary_to_addr(paste0(bits, byte))
+      ))
+      expect_true(all(vapply(read, is.na, NA)), info = as.character(code))
+    }
+  })
+})
+
+test_that("a reader keeps a stray byte beside marked text", {
+  for_each_ascii_session(function() {
+    x <- c(paste0("1.2.3.", rawToChar(as.raw(0xb1))), "\u00e9", "1.2.3.1")
+    for (dialect in all_dialects) {
+      expect_identical(is.na(dialect_fn(dialect)(x)), c(TRUE, TRUE, FALSE))
+    }
+  })
+})
+
+test_that("inputs that differ in one stray byte stay distinct", {
+  x <- c("1.2.3.4 1", paste0("1.2.3.4 ", rawToChar(as.raw(0xb1))))
+  for_each_ascii_session(function() {
+    p <- addr_parse(x)
+    expect_false(p[1] == p[2])
+    expect_identical(unique(p), p)
+    expect_identical(duplicated(vctrs::vec_c(p, p[2])), c(FALSE, FALSE, TRUE))
+  })
+})
+
 test_that("a Unicode space still groups digits in a UTF-8 locale", {
   # Which characters are spaces is the platform's business, so ask it. Ubuntu
   # 20.04's C.UTF-8 knows only the ASCII ones, its en_US.UTF-8 all of them.
@@ -386,6 +434,16 @@ test_that("a Unicode space still groups digits in a UTF-8 locale", {
     skip_if_not(grepl("[[:space:]]", "\u3000"))
     x <- c("7f00\u30000001", "c0000201", rawToChar(as.raw(255)))
     expect_identical(format(hex_to_addr(x)), c("127.0.0.1", "192.0.2.1", NA))
+  })
+})
+
+test_that("unmarked text in a charset without an e acute is still read", {
+  # Shift-JIS is no ASCII session, though it lacks many letters (#30). 81 40 is
+  # its wide space, between the halves of 127.0.0.1.
+  with_ctype("ja_JP.SJIS", {
+    skip_if_not(grepl("[[:space:]]", "\u3000"))
+    x <- paste0("7f00", rawToChar(as.raw(c(0x81, 0x40))), "0001")
+    expect_identical(format(hex_to_addr(x)), "127.0.0.1")
   })
 })
 

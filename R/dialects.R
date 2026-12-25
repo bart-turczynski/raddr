@@ -332,16 +332,35 @@ mask_unreadable <- function(x, unreadable = unreadable_text(x)) {
   x
 }
 
+# Does R drop the top bit of an unmarked byte above 0x7f in this session? In
+# the C locale, and in code page 20127, Windows does, in `iconv()` and
+# `enc2utf8()`, so that b1 becomes the digit 1 (#30). Every other session gives
+# `NA` or a character that is not ASCII. The same test is in pslr (pslr#27).
+drops_top_bit <- function() {
+  identical(iconv(rawToChar(as.raw(0xb1)), from = "", to = "UTF-8"), "1")
+}
+
+# The elements such a session must not convert: unmarked, with a byte that
+# stands for no character there. Ask before the conversion, never after it.
+untranslatable <- function(x) {
+  if (!drops_top_bit()) {
+    return(logical(length(x)))
+  }
+  Encoding(x) == "unknown" &
+    grepl("[\\x80-\\xff]", x, perl = TRUE, useBytes = TRUE)
+}
+
 # Text for the decoders in R/encoding.R and R/integer.R: NA where it cannot be
 # read, and the rest all in UTF-8, so that no element changes how R's regex
-# functions read another (#26). In the C locale an unmarked high byte becomes
-# its escape, "<ff>", which no decoder accepts. The readers above cannot use
-# this, because a zone ID keeps its own bytes.
+# functions read another (#26). The readers above cannot use this, because a
+# zone ID keeps its own bytes.
 decoder_text <- function(x) {
   # ASCII is almost all real input and needs none of this.
   at <- grep("[\\x80-\\xff]", x, perl = TRUE, useBytes = TRUE)
   if (length(at)) {
-    x[at] <- enc2utf8(mask_unreadable(x[at]))
+    text <- x[at]
+    unreadable <- unreadable_text(text) | untranslatable(text)
+    x[at] <- enc2utf8(mask_unreadable(text, unreadable))
   }
   x
 }
