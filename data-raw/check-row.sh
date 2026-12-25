@@ -9,14 +9,17 @@
 # there is no Docker (#29). `host` is the macOS row and uses the installed R.
 #
 # THE OTHER ROWS NEED UBUNTU 24.04 ON X86-64. They unpack Posit's build of R into
-# a temporary directory, so they need no root. The system libraries come from the
-# machine, not from an image: that, and gcc 13 for gcc 9 at the floor, is how a
-# row differs from its container. Two things the machine may lack are supplied:
-# the locales the tests read literals under, and qpdf, without which R CMD check
-# gives a WARNING.
+# a temporary directory, so they need no root. How a row differs from its
+# container: R is Posit's build and not rocker's, the system libraries are the
+# machine's, the floor rows install p3m's binaries where the container compiles,
+# and devel runs on 24.04 and not 26.04. Two things the machine may lack are
+# supplied: the locales the tests read literals under, and qpdf, without which
+# R CMD check gives a WARNING.
 #
+# COMMIT=<sha> names the commit in the section, for a tree without .git.
 # LEAVE_OUT=<package> removes one package before the check, to show that the skip
-# check stops on it. Exits 1 when R CMD check fails or a test skips that
+# check stops on it; not for `host`, whose library is the user's own. Exits 1 on
+# an ERROR, a WARNING, no Status line, or a skipped test that
 # data-raw/check-packages.R does not expect.
 
 set -euo pipefail
@@ -37,7 +40,10 @@ case $ROW in
     release) R_VERSION=$RELEASE REPO=$P3M/latest ;;
     # Source packages: there are no binaries built against R-devel.
     devel) R_VERSION=devel REPO=https://cloud.r-project.org ;;
-    host) ;;
+    host)
+        [ "$(uname)" = Darwin ] || { echo "host is the macOS row" >&2; exit 2; }
+        [ -z "${LEAVE_OUT:-}" ] || { echo "LEAVE_OUT is not for host" >&2; exit 2; }
+        ;;
     *) echo "unknown row: $ROW" >&2; exit 2 ;;
 esac
 
@@ -51,7 +57,8 @@ make_locale() {
 }
 
 unpack_qpdf() {
-    mkdir "$WORK/qpdf" && cd "$WORK/qpdf"
+    mkdir "$WORK/qpdf"
+    cd "$WORK/qpdf"
     LIB=$(apt-cache depends qpdf | sed -n 's/.*Depends: \(libqpdf[^ ]*\)/\1/p')
     apt-get download qpdf "$LIB"
     for DEB in *.deb; do dpkg-deb -x "$DEB" .; done
@@ -74,6 +81,10 @@ unpack_r() {
     export RHOME=$PREFIX/lib/R PATH=$WORK/bin:$PREFIX/lib/R/bin:$PATH
     mkdir "$WORK/lib" "$WORK/bin" "$WORK/locale"
     export R_LIBS=$WORK/lib R_LIBS_SITE=/nonexistent R_LIBS_USER=/nonexistent
+    # The user's own startup files could name another library or repository.
+    unset R_ENVIRON R_PROFILE
+    export R_ENVIRON_USER=/dev/null R_PROFILE_USER=/dev/null R_MAKEVARS_USER=/dev/null
+    export R_CHECK_ENVIRON=/dev/null R_BUILD_ENVIRON=/dev/null
     # p3m picks its binaries by the user agent.
     cat >> "$RHOME/etc/Rprofile.site" <<R
 options(repos = c(CRAN = "$REPO"), HTTPUserAgent = sprintf("R/%s R (%s)",
@@ -81,19 +92,31 @@ options(repos = c(CRAN = "$REPO"), HTTPUserAgent = sprintf("R/%s R (%s)",
 R
 }
 
+assert_r() {
+    Rscript -e '
+      a <- commandArgs(TRUE)
+      stopifnot(normalizePath(.libPaths()[1]) == normalizePath(a[1]),
+                a[2] == "devel" || getRversion() == a[2])' "$WORK/lib" "$R_VERSION"
+}
+
+declared_load() {
+    Rscript -e '
+      ok <- vapply(readLines(commandArgs(TRUE)), requireNamespace, logical(1), quietly = TRUE)
+      print(ok)
+      if (!all(ok) || packageVersion("vctrs") < "0.7.0") quit(status = 1)' "$WORK/packages"
+}
+
 install_packages() {
     Rscript data-raw/check-packages.R list > "$WORK/packages"
     Rscript -e '
       p <- readLines(commandArgs(TRUE))
-      install.packages(p, lib = Sys.getenv("R_LIBS"), Ncpus = 4)
-      ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE)
-      print(ok)
-      if (!all(ok) || packageVersion("vctrs") < "0.7.0") quit(status = 1)' "$WORK/packages"
+      install.packages(p, lib = .libPaths()[1], Ncpus = 4)' "$WORK/packages"
+    declared_load
     if [ "$ROW" = dep-floor ]; then
         Rscript -e '
           v <- commandArgs(TRUE)
           u <- sprintf("https://cran.r-project.org/src/contrib/Archive/vctrs/vctrs_%s.tar.gz", v)
-          install.packages(u, repos = NULL, type = "source", lib = Sys.getenv("R_LIBS"))
+          install.packages(u, repos = NULL, type = "source", lib = .libPaths()[1])
           if (as.character(packageVersion("vctrs")) != v) quit(status = 1)
           # Every Imports entry at exactly its declared floor, or no transcript.
           field <- strsplit(read.dcf("DESCRIPTION", "Imports")[[1]], ",")[[1]]
@@ -101,6 +124,7 @@ install_packages() {
           floor <- gsub("^[^(]*[(]>= *|[)].*$", "", field)
           got <- vapply(name, function(p) as.character(packageVersion(p)), "")
           if (!identical(unname(got), floor)) quit(status = 1)' "$VCTRS_FLOOR"
+        declared_load
     fi
 }
 
@@ -109,6 +133,8 @@ if [ "$ROW" != host ]; then
     {
         unpack_r
         command -v qpdf > /dev/null || unpack_qpdf
+        assert_r
+        unset LC_ALL LC_CTYPE LANGUAGE
         export LOCPATH=$WORK/locale LANG=en_US.UTF-8
         make_locale en_US UTF-8 en_US.utf8
         make_locale en_US ISO-8859-1 en_US.ISO8859-1
@@ -118,7 +144,7 @@ if [ "$ROW" != host ]; then
         install_packages
     } >&2
     if [ -n "${LEAVE_OUT:-}" ]; then
-        Rscript -e 'remove.packages(commandArgs(TRUE), lib = Sys.getenv("R_LIBS"))' "$LEAVE_OUT" >&2
+        Rscript -e 'remove.packages(commandArgs(TRUE), lib = .libPaths()[1])' "$LEAVE_OUT" >&2
         # Without this R CMD check stops before the tests.
         export _R_CHECK_FORCE_SUGGESTS_=false
     fi
@@ -137,18 +163,28 @@ BUILD_RC=0
 R CMD build "$WORK/src" > build.txt 2>&1 || BUILD_RC=$?
 CHECK_RC=0
 R CMD check --as-cran --no-manual raddr_*.tar.gz > check.txt 2>&1 || CHECK_RC=$?
+# R CMD check exits 0 on a WARNING.
+STATUS=$(grep '^Status:' check.txt || echo "No Status line")
+STATUS_RC=0
+case $STATUS in
+    *ERROR* | *WARNING* | "No Status line") STATUS_RC=1 ;;
+esac
 SKIP_RC=0
 Rscript "$SRC/data-raw/check-packages.R" skips raddr.Rcheck > skips.txt 2>&1 || SKIP_RC=$?
 
 {
     echo "## $ROW${LEAVE_OUT:+, without $LEAVE_OUT}"
     echo
-    echo "$(grep '^Status:' check.txt || echo 'No Status line'). Build exit $BUILD_RC, check exit $CHECK_RC, skip check exit $SKIP_RC."
+    echo "$STATUS. Build exit $BUILD_RC, check exit $CHECK_RC, skip check exit $SKIP_RC."
     echo
     echo '```'
     # shellcheck disable=SC2016
-    Rscript -e 'cat(R.version.string, "\n", "platform: ", R.version$platform, "\n", "packages: ", getOption("repos")[["CRAN"]], "\n", sep = "")'
+    Rscript -e 'cat(R.version.string, "\n", "platform: ", R.version$platform, "\n", "locale:   ", Sys.getlocale("LC_CTYPE"), "\n", sep = "")'
     echo "R from:   $R_URL"
+    if [ "$ROW" != host ]; then
+        echo "packages: $REPO$([ "$ROW" != dep-floor ] || echo ", vctrs $VCTRS_FLOOR from CRAN's archive")"
+    fi
+    echo "commit:   ${COMMIT:-$(git -C "$SRC" rev-parse HEAD 2> /dev/null || echo "not given")}"
     echo "system:   $(uname -srm)$(sed -n 's/^PRETTY_NAME=/, /p' /etc/os-release 2> /dev/null || true)"
     echo "date:     $(date -u +%Y-%m-%d)"
     echo
@@ -171,4 +207,4 @@ Rscript "$SRC/data-raw/check-packages.R" skips raddr.Rcheck > skips.txt 2>&1 || 
     echo
 } | sed 's/[[:space:]]*$//'
 
-[ "$BUILD_RC" -eq 0 ] && [ "$CHECK_RC" -eq 0 ] && [ "$SKIP_RC" -eq 0 ]
+[ "$BUILD_RC" -eq 0 ] && [ "$CHECK_RC" -eq 0 ] && [ "$STATUS_RC" -eq 0 ] && [ "$SKIP_RC" -eq 0 ]
