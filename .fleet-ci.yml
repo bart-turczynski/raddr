@@ -70,6 +70,16 @@ exclude_tests:
   - path: tests/testthat/test-security.R
     why: queries Sonatype Guide (the OSS Index compatibility endpoint) with credentials the gate does not have; the security-audit job runs it in T2
 
+# test-literal-input.R reads literals under these encodings and skips a locale
+# that is missing. en_US.UTF-8 is the image's own: once this list is set, the
+# container finds only the locales on it and C.UTF-8.
+locales:
+  - en_US.UTF-8
+  - en_US.ISO8859-1
+  - ja_JP.SJIS
+  - ja_JP.eucJP
+  - zh_CN.GBK
+
 # Every skip R CMD check's test run may report; any other fails the gate.
 allowed_skips:
   - reason: docs/architecture.md is not in the tarball
