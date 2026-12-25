@@ -191,7 +191,7 @@ test_that("no code outside the registry ever escapes", {
 
 # --- Coverage: the classify layer, and the gap that has now closed -----------
 #
-# Same discipline, and it is now unconditional. Three of the eight codes were
+# Same discipline, and it is now unconditional. Three of the codes were
 # registered ahead of the extractor and could not be emitted at all, which this
 # file carried as a written-out pending list so the gap stayed a recorded fact
 # rather than a silently thinner corpus. Epic J closed it: every classify code
@@ -255,6 +255,51 @@ test_that("no code is undocumented", {
 
 test_that("no documented code is an orphan", {
   expect_true(all(architecture_codes() %in% addr_codes_registry()$code))
+})
+
+# The pages a user reads, held to the registry the same way (#21). The source
+# tree is read when it is there, so a help page that was not regenerated fails;
+# otherwise the installed help and vignette are.
+
+help_page <- function(topic) {
+  file <- paste0(topic, ".Rd")
+  path <- testthat::test_path("..", "..", "man", file)
+  if (file.exists(path)) {
+    return(paste(readLines(path, encoding = "UTF-8"), collapse = "\n"))
+  }
+  page <- tools::Rd_db("raddr")[[file]]
+  skip_if(is.null(page), "raddr is installed without its help")
+  paste(as.character(page), collapse = "")
+}
+
+# The codes a page gives an entry of its own; one named in passing is not
+# explained there.
+help_codes <- function(topic) {
+  page <- help_page(topic)
+  found <- gregexpr("\\\\item *\\{?\\\\code\\{[a-z0-9_]+\\} \\(", page)
+  sub(".*\\{([a-z0-9_]+)\\}.*", "\\1", regmatches(page, found)[[1L]])
+}
+
+vignette_codes <- function() {
+  path <- testthat::test_path("..", "..", "vignettes", "reason-codes.Rmd")
+  if (!file.exists(path)) {
+    path <- system.file("doc", "reason-codes.Rmd", package = "raddr")
+  }
+  skip_if_not(file.exists(path), "raddr is installed without its vignettes")
+  lines <- readLines(path, encoding = "UTF-8")
+  sub("^### `([^`]+)`.*$", "\\1", grep("^### `", lines, value = TRUE))
+}
+
+test_that("the registry's help has an entry for every code", {
+  expect_setequal(help_codes("addr_codes_registry"), addr_codes_registry()$code)
+})
+
+test_that("addr_classify()'s help has an entry for every classify code", {
+  expect_setequal(help_codes("addr_classify"), classify_code_levels)
+})
+
+test_that("the reason-codes vignette has a section for every code", {
+  expect_setequal(vignette_codes(), addr_codes_registry()$code)
 })
 
 # --- The 31-code ceiling on the bit mask (RADD-ggzaedxe) ---------------------

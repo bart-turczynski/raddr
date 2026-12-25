@@ -23,6 +23,9 @@ test_that("narrowing inverts widening, including 0x80000000", {
 
   expect_identical(narrow_word(4294967295), -1L)
   expect_identical(narrow_word(numeric()), integer())
+  # A missing value is the word of a missing row, beside any other.
+  expect_silent(mixed <- narrow_word(c(NA, 5, 2147483648, 4294967295)))
+  expect_identical(mixed, c(NA, 5L, NA, -1L))
 })
 
 # --- read_bits() -------------------------------------------------------------

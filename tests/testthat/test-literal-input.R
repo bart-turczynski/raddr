@@ -254,6 +254,154 @@ test_that("a change of locale keeps stored readings and guards reparsing", {
   with_ctype("C", expect_unreadable_rows(fresh, 2L))
 })
 
+# --- Mixed encodings (#25) ---------------------------------------------------
+#
+# One element marked UTF-8 used to make R read the whole vector as UTF-8, where
+# the C locale's unmarked high byte is an error.
+
+# An address with its zone's bytes and mark, which `==` does not compare.
+spelled_reading <- function(a) {
+  zone <- addr_zone(a)
+  data.frame(
+    family = as.character(addr_family(a)),
+    hex = addr_to_hex(a),
+    zone = vapply(zone, function(z) {
+      paste(charToRaw(z), collapse = "")
+    }, character(1L), USE.NAMES = FALSE),
+    mark = Encoding(zone)
+  )
+}
+
+mixed_encodings <- function() {
+  high <- rawToChar(as.raw(255))
+  latin1 <- rawToChar(as.raw(233))
+  suffixes <- c(high, rawToChar(as.raw(c(195, 169))), "\u00e9", latin1, "x")
+  marks <- c("unknown", "unknown", "UTF-8", "latin1", "unknown")
+  prefixes <- c("1.2.3.4 ", "fe80::1%", "::1", "1.2.3.", "")
+  x <- unlist(lapply(prefixes, function(prefix) {
+    vapply(seq_along(suffixes), function(i) {
+      text <- rawToChar(c(charToRaw(prefix), charToRaw(suffixes[[i]])))
+      Encoding(text) <- marks[[i]]
+      text
+    }, character(1L))
+  }))
+  c(x, unreadable_corpus(), "127.0.0.1", "::1", NA)
+}
+
+expect_neighbors_ignored <- function() {
+  x <- mixed_encodings()
+  # Both orders, since the first element could be what sets the encoding.
+  for (at in list(seq_along(x), rev(seq_along(x)))) {
+    y <- x[at]
+    expect_silent(p <- addr_parse(y))
+    alone <- lapply(y, addr_parse)
+    expect_identical(p, do.call(vctrs::vec_c, alone))
+    expect_identical(format(p), vapply(alone, format, character(1L)))
+    for (dialect in all_dialects) {
+      read <- dialect_fn(dialect)
+      expect_silent(a <- read(y))
+      one <- do.call(rbind, lapply(y, function(e) spelled_reading(read(e))))
+      expect_identical(spelled_reading(a), one, info = dialect)
+      expect_identical(
+        spelled_reading(addr_reading(p, dialect)), one, info = dialect
+      )
+      expect_identical(
+        addr_codes(p, dialect),
+        unlist(lapply(alone, addr_codes, dialect), recursive = FALSE),
+        info = dialect
+      )
+      expect_identical(
+        addr_outcome(p, dialect),
+        do.call(c, lapply(alone, addr_outcome, dialect)),
+        info = dialect
+      )
+    }
+  }
+}
+
+test_that("each literal answers as it does alone, in the C locale", {
+  with_ctype("C", {
+    x <- c(paste0("1.2.3.4 ", rawToChar(as.raw(255))), "1.2.3.4 \u00e9")
+    expect_identical(format(addr_aton(x)), c("1.2.3.4", "1.2.3.4"))
+    expect_identical(format(addr_curl(x)), c(NA_character_, NA_character_))
+    expect_neighbors_ignored()
+  })
+})
+
+test_that("each literal answers as it does alone, in a UTF-8 locale", {
+  with_ctype(utf8_locales, expect_neighbors_ignored())
+})
+
+test_that("each literal answers as it does alone, in a Latin-1 locale", {
+  with_ctype(
+    c("en_US.ISO8859-1", "en_US.ISO-8859-1", "en_US.iso88591"),
+    expect_neighbors_ignored()
+  )
+})
+
+# One test per locale, because a missing locale skips the test it is in.
+for (locale in c("ja_JP.SJIS", "ja_JP.eucJP", "zh_CN.GBK")) {
+  test_that(sprintf("each literal answers as it does alone, in %s", locale), {
+    with_ctype(locale, {
+      expect_neighbors_ignored()
+      p <- addr_parse(c("::1", paste0("1.2.3.4 ", rawToChar(as.raw(255)))))
+      expect_unreadable_rows(p, 2L)
+    })
+  })
+}
+
+# --- The decoders (#26) -------------------------------------------------------
+
+expect_decoders_ignore_neighbors <- function() {
+  decoders <- list(
+    list(read = hex_to_addr, good = c("7f000001", "0xC000 0201", "7f0")),
+    list(read = binary_to_addr, good = c(strrep("01", 16L), strrep("0", 31L))),
+    list(
+      read = function(x) integer_to_addr(x, "v6"), good = c("1", " 12 ", "-1")
+    )
+  )
+  for (decoder in decoders) {
+    # The corpus' prefixes are no digits, so take its bare suffixes and put
+    # them after a readable value as well.
+    x <- c(mixed_encodings(), decoder$good, paste0(decoder$good, "\u2003"))
+    expect_silent(alone <- lapply(x, decoder$read))
+    for (at in list(seq_along(x), rev(seq_along(x)))) {
+      expect_silent(a <- decoder$read(x[at]))
+      expect_identical(a, do.call(c, alone[at]))
+    }
+    expect_true(is.na(decoder$read(rawToChar(as.raw(255)))))
+    expect_false(is.na(decoder$read(decoder$good[[1L]])))
+  }
+}
+
+for (locale in list("C", utf8_locales, "ja_JP.SJIS")) {
+  test_that(sprintf("a decoder answers each element alone, %s", locale[[1L]]), {
+    with_ctype(locale, expect_decoders_ignore_neighbors())
+  })
+}
+
+test_that("an unreadable element as wide as an address is not one", {
+  # The scan failed on this element and so found nothing wrong with it, and its
+  # 32 bytes read as 128.0.0.0.
+  wide <- paste0(rawToChar(as.raw(255)), strrep("0", 31L))
+  for (locale in c("C", "ja_JP.SJIS")) {
+    with_ctype(locale, {
+      expect_silent(a <- binary_to_addr(c(wide, "\u00e9", strrep("0", 32L))))
+      expect_identical(format(a), c(NA, NA, "0.0.0.0"))
+      expect_true(is.na(binary_to_addr(wide)))
+    })
+  }
+})
+
+test_that("a Unicode space still groups digits in a UTF-8 locale", {
+  with_ctype(utf8_locales, {
+    # Which characters are spaces is the platform's business, so ask it.
+    skip_if_not(grepl("[[:space:]]", "\u3000"))
+    x <- c("7f00\u30000001", "c0000201", rawToChar(as.raw(255)))
+    expect_identical(format(hex_to_addr(x)), c("127.0.0.1", "192.0.2.1", NA))
+  })
+})
+
 # --- One entrance (#11) -------------------------------------------------------
 #
 # What each kind of input is to all 14 readers and to `addr_parse()`: text to

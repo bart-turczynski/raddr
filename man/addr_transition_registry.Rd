@@ -26,11 +26,21 @@ addresses embedded in them.
 \section{Why an overlay exists at all}{
 
 
-IANA records \verb{Globally Reachable} as \code{N/A} for Teredo (\verb{2001::/32}) and 6to4
-(\verb{2002::/16}) -- see \code{\link[=addr_registry]{addr_registry()}}. That is not an omission: reachability
-follows the \strong{embedded} IPv4 address, which no prefix table can express.
-IANA is marking the point where table lookup stops being sufficient, and this
-overlay is what raddr uses past that point.
+IANA records \verb{Globally Reachable} as \code{N/A} for 6to4 (\verb{2002::/16}) and Teredo
+(\verb{2001::/32}) -- see \code{\link[=addr_registry]{addr_registry()}}. Neither is an omission, and the two
+have different reasons:
+
+\describe{
+\item{6to4}{Reachability follows the \strong{embedded} IPv4 address, which no
+prefix table can express. This overlay says where those bits are.}
+\item{Teredo}{RFC 4380 section 5 makes relay advertisement voluntary and
+per-deployment, so nothing in the address answers it. The overlay
+describes the addresses embedded in a Teredo address, and does not settle
+the \code{N/A}.}
+}
+
+The other prefixes name further mechanisms. All but \verb{192.88.99.0/24} can
+carry an IPv4 address, and IANA's table does not say where it is.
 }
 
 \section{Separately stamped}{

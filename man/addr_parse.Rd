@@ -18,10 +18,11 @@ the derived \code{status}.
 }
 \description{
 \code{addr_parse()} is raddr's primary answer. It reads each literal under all
-four dialect primitives and reports every reading, the outcome of each, and
-the reason codes behind each rejection -- rather than picking one reading and
-discarding the rest. One code, \code{zone_fold_host_dependent}, marks an accepted
-reading instead; see \code{\link[=addr_codes]{addr_codes()}}.
+four dialect primitives (\code{strict}, \code{whatwg}, \code{pton} and \code{aton}) and reports
+every reading, the outcome of each, and the reason codes behind each
+rejection -- rather than picking one reading and discarding the rest. One
+code, \code{zone_fold_host_dependent}, marks an accepted reading instead; see
+\code{\link[=addr_codes]{addr_codes()}}.
 }
 \section{Why the outcome is per-dialect}{
 
@@ -42,12 +43,14 @@ every choice is a lie about the other two.
 \describe{
 \item{\code{ok}}{Every primitive with a say accepts, and they yield the same
 address.}
-\item{\code{divergent}}{They are not unanimous -- on the value, or on whether to
-accept at all. \code{"4294967296"} is \code{divergent}.}
+\item{\code{divergent}}{They are not unanimous: the input is an address to some
+systems only, and those may read different addresses in it.
+\code{"4294967296"} is \code{divergent}, and so is \code{"0177.0.0.1"}, which is
+\verb{127.0.0.1} to \code{whatwg} and \verb{177.0.0.1} to \code{pton}.}
 \item{\code{not_an_address}}{No primitive treats the input as an attempt at an
 address. \code{"example.com"} is \code{not_an_address}.}
 \item{\code{malformed}}{At least one primitive treats it as an attempt, and none
-accepts.}
+accepts. \code{"999.1.1.1"} is \code{malformed}.}
 }
 
 "With a say" is doing work in the first of those. \code{inet_aton} is \code{AF_INET} by
@@ -59,6 +62,42 @@ the other three do not, which is the class where \code{inet_aton} reaches a host
 browser will not dial.
 
 Whenever the answer matters, read the per-dialect outcome instead.
+}
+
+\section{What counts as an attempt at an address}{
+
+
+raddr says what a text looks like. What that means for your data is for you
+to decide. A dialect treats a text as an attempt at an address when:
+\itemize{
+\item its last dot-separated piece is a number, in decimal or with a \verb{0x} prefix
+(one dot at the very end is ignored first); or
+\item it has a colon anywhere, for a dialect that reads IPv6. The \code{aton} dialects
+do not, so to them a text with a colon is never an attempt.
+}
+
+So \code{"file.2"} and \code{"12:30"} are attempts, and \code{"1.2.3.x"} is not, however
+close it looks.
+
+A dialect that accepts a text overrides the rule. The last piece of
+\code{"1.2.3.4 junk"} is not a number, but \code{aton} reads \verb{1.2.3.4} in it. The text
+is then an address to somebody, so \code{strict}, \code{whatwg} and \code{pton} are
+\code{"rejected"} there and not \code{"not_an_address"}.
+
+The \code{getaddrinfo} and \code{curl} dialects also reject any text with whitespace
+outside a zone ID, whether or not it looks like an address, and Apple's
+\code{curl} rejects whitespace inside one too.
+
+Three things follow for the status:
+\itemize{
+\item \code{divergent} includes plain numbers. \code{"2024"} is \verb{0.0.7.232} and \code{"3.14"} is
+\verb{3.0.0.14} to \code{whatwg} and \code{aton}, and neither is an address to \code{strict} or
+\code{pton}.
+\item \code{malformed} says nothing about what the author meant. \code{"file.2"} and
+\code{"12:30"} are both \code{malformed}.
+\item \code{not_an_address} does not say that the text is a valid name, or a harmless
+one. It says only that nothing here looked like an address.
+}
 }
 
 \section{What is not in the record}{
@@ -126,6 +165,17 @@ addr_parse("0177.0.0.1")
 p <- addr_parse("4294967296")
 addr_status(p)
 addr_codes(p)
+
+# Attempts that failed, a text that is no attempt, and numbers that are
+# addresses to some systems
+literals <- c("file.2", "12:30", "1.2.3.x", "1.2.3.4 junk", "2024", "3.14")
+p <- addr_parse(literals)
+data.frame(
+  input = literals,
+  status = addr_status(p),
+  whatwg = addr_format(addr_reading(p, "whatwg")),
+  aton = addr_format(addr_reading(p, "aton"))
+)
 
 # Agreement prints quietly
 addr_parse(c("127.0.0.1", "::1"))

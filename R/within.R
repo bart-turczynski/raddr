@@ -1,38 +1,28 @@
 # Containment: is this address inside that block? See docs/architecture.md
 # section 6.3.
 #
-# The matcher is the one in R/classify.R asked a smaller question.
-# `prefix_match()` has to answer *which* block -- longest-prefix-match over the
-# IANA registry -- and a denylist only asks "any at all".
-#
-# Both group the blocks by prefix length, because every block of the same length
-# reduces its addresses to the same key, the top `len` bits, and membership in
-# the group is one hash lookup. The number of passes stops being the number of
-# blocks and becomes the number of *distinct lengths*, which for IPv4 can never
-# exceed 32 however long the list is. Section 11.1.5 measures that against
-# `ipaddress`, which walks the list; 11.1.6 measures the registry side, where
-# the same regrouping replaced a walk of raddr's own.
-#
-# The one difference is which question the group answers: `keys_in_targets()`
-# here returns a logical, and `keys_match_targets()` there returns the row that
-# matched. Groups are visited in any order for containment and longest-first for
-# the registry, which is what makes the first hit the longest one.
+# `addr_within_any()` asks R/classify.R's matcher which block holds an address
+# and keeps only whether there is one, so there is a single search over blocks,
+# measured in sections 11.1.5 and 11.1.6. `addr_within()` compares each address
+# with its own block and searches nothing. That comparison is kept apart on
+# purpose, to hold the search against. The two share the arithmetic on a prefix,
+# which the tests check against bit strings instead (`slow_prefix_match()`).
 #
 # Same constraint as R/classify.R and for the same reason: no `bitwAnd`
-# anywhere. Section 5.1.1 makes a word a raw bit pattern in which `NA_integer_`
-# is 0x80000000, so bitwise operators read that word as missing and cannot spell
-# a /1 mask at all. Keys are integer division of unsigned doubles.
+# anywhere. See R/address.R.
 
-# One parsed block list: the space it lives in, its prefix length, and the four
-# words of its base address. `blocks` is text, because raddr has no prefix type
-# -- section 6.6 is about the function-name prefix, and a `raddr_prefix` is not
-# in v0.1.
+# The one reader of block text, for a caller's blocks and for raddr's own tables
+# alike (#17). It returns a prefix table as the matcher knows one: the space
+# each block lives in, its prefix length, and the four words of its base
+# address. `blocks` is text, because raddr has no prefix type -- section 6.6 is
+# about the function-name prefix, and a `raddr_prefix` is not in v0.1.
 #
 # Everything here errors rather than returning NA, which is the opposite of what
 # the decoders in R/encoding.R do, and deliberately. A block is not data being
 # read, it is the *question being asked*: a denylist entry that silently matches
 # nothing is a hole in the denylist, and the caller has no way to notice. A
-# missing address is still a missing answer -- that part is unchanged.
+# missing address is still a missing answer -- that part is unchanged. The
+# condition carries the number of the first bad row as `row`.
 parse_within_blocks <- function(blocks, arg = "blocks") {
   if (is.factor(blocks)) {
     blocks <- as.character(blocks)
@@ -54,20 +44,22 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
         sprintf("`%s` must not contain missing values.", arg),
         i = "A block is the question being asked, so it cannot be unknown."
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = which(is.na(blocks))[[1L]]
     )
   }
 
   at <- regexpr("/", blocks, fixed = TRUE)
   if (any(at == -1L)) {
-    bad <- blocks[[which(at == -1L)[[1L]]]]
+    i <- which(at == -1L)[[1L]]
     abort(
       c(
         sprintf("`%s` needs a prefix length on every block.", arg),
-        x = sprintf('"%s" has none.', bad),
+        x = sprintf('"%s" has none.', blocks[[i]]),
         i = "A single address is a host route: write `/32` or `/128`."
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
@@ -82,17 +74,18 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
   # is written in the first place.
   base <- addr_strict(text)
   if (anyNA(base)) {
-    bad <- blocks[[which(is.na(base))[[1L]]]]
+    i <- which(is.na(base))[[1L]]
     abort(
       c(
         sprintf("`%s` contains a block whose address does not parse.", arg),
-        x = sprintf('"%s".', bad),
+        x = sprintf('"%s".', blocks[[i]]),
         i = paste(
           "Blocks are read by the RFC grammar, as `addr_strict()` reads an",
           "address: no leading zeros, no octal, no short form."
         )
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
@@ -115,14 +108,12 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
           if (space[[i]] == "v4") "IPv4" else "IPv6", width[[i]]
         )
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(nm) widen_word(field(base, nm))
-  )
+  words <- address_words(base)
 
   # Host bits set is refused rather than masked away. `192.168.1.1/24` is either
   # a typo for the network or a host someone meant to write `/32`, and guessing
@@ -148,11 +139,19 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
           'Did you mean "%s/%d"?', addr_format(suggestion), len[[i]]
         )
       ),
-      class = "raddr_error_block"
+      class = "raddr_error_block",
+      row = i
     )
   }
 
-  list(space = space, len = len, words = words)
+  list(
+    space = space,
+    prefix_len = len,
+    w1 = field(base, "w1"),
+    w2 = field(base, "w2"),
+    w3 = field(base, "w3"),
+    w4 = field(base, "w4")
+  )
 }
 
 # The base address with everything below the prefix cleared, as unsigned
@@ -161,7 +160,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
 # Vectorized over rows whose spaces differ, because a denylist holds both
 # families at once. IPv4 lives in `w4` alone (section 5.1), so an IPv4 row's
 # first three words are outside its prefix arithmetic entirely and are left
-# alone -- `addr_pton()` has already made them zero.
+# alone -- the reader has already made them zero.
 mask_words <- function(words, len, space) {
   is_v4 <- space == "v4"
   out <- vector("list", 4L)
@@ -172,58 +171,6 @@ mask_words <- function(words, len, space) {
     out[[k]] <- (words[[k]] %/% divisor) * divisor
   }
   out
-}
-
-# The blocks regrouped for matching: one entry per (space, prefix length), each
-# carrying the word/divisor plan those blocks share and the target keys of every
-# block that has that length.
-within_index <- function(parsed) {
-  key <- paste(parsed$space, parsed$len)
-  groups <- split(seq_along(key), key)
-
-  lapply(unname(groups), function(rows) {
-    space <- parsed$space[[rows[[1L]]]]
-    len <- parsed$len[[rows[[1L]]]]
-    plan <- prefix_word_plan(len, space)
-    targets <- lapply(plan, function(step) {
-      parsed$words[[step$word]][rows] %/% step$divisor
-    })
-    list(space = space, plan = plan, targets = targets, rows = rows)
-  })
-}
-
-# Whether each key row appears among the target rows. One column is the common
-# case and the fast one -- every IPv4 plan has exactly one word, whatever the
-# prefix length -- so it skips the data frame entirely.
-keys_in_targets <- function(keys, targets) {
-  if (!length(keys)) {
-    # A /0 covers its whole space and has no words to compare.
-    return(TRUE)
-  }
-  if (length(keys) == 1L) {
-    return(match(keys[[1L]], targets[[1L]], nomatch = 0L) > 0L)
-  }
-  names(keys) <- paste0("k", seq_along(keys))
-  names(targets) <- paste0("k", seq_along(targets))
-  vec_in(new_data_frame(keys), new_data_frame(targets))
-}
-
-# The address words as unsigned doubles, plus the space each address searches.
-within_addresses <- function(x) {
-  family <- field(x, "family")
-  known <- !is.na(family)
-  list(
-    n = length(family),
-    known = known,
-    # v6 and v6_4in6 both search the IPv6 half, exactly as in `prefix_match()`:
-    # `::ffff:127.0.0.1` is an IPv6 address in `::ffff:0:0/96`, and that its
-    # embedded address is loopback is a separate fact reported by `embeddings`.
-    is_v4 = known & family == "v4",
-    words = lapply(
-      c("w1", "w2", "w3", "w4"),
-      function(nm) widen_word(field(x, nm))
-    )
-  )
 }
 
 #' Is an address inside a block?
@@ -289,30 +236,8 @@ within_addresses <- function(x) {
 addr_within_any <- function(x, blocks) {
   check_raddr_address(x)
   parsed <- parse_within_blocks(blocks)
-  addr <- within_addresses(x)
-
-  out <- rep(NA, addr$n)
-  if (addr$n == 0L || !length(parsed$len)) {
-    out[addr$known] <- FALSE
-    return(out)
-  }
-  out[addr$known] <- FALSE
-
-  in_space <- list(v4 = addr$is_v4, v6 = addr$known & !addr$is_v4)
-  for (group in within_index(parsed)) {
-    # Only addresses in the right space, and only those not already matched:
-    # "any" is done with an address the moment one block contains it.
-    sel <- in_space[[group$space]] & (is.na(out) | !out)
-    if (!any(sel)) {
-      next
-    }
-    hit <- keys_in_targets(
-      prefix_keys(addr$words, group$plan, sel),
-      group$targets
-    )
-    out[sel] <- out[sel] | hit
-  }
-
+  out <- !is.na(prefix_match_index(x, build_prefix_index(parsed)))
+  out[is.na(field(x, "family"))] <- NA
   out
 }
 
@@ -327,36 +252,34 @@ addr_within <- function(x, blocks) {
   # indices are recycled rather than the values, so neither side is copied.
   recycled <- vec_recycle_common(
     x = seq_along(x),
-    blocks = seq_along(parsed$len)
+    blocks = seq_along(parsed$prefix_len)
   )
   xi <- recycled$x
   bi <- recycled$blocks
 
-  addr <- within_addresses(x)
+  family <- field(x, "family")[xi]
   out <- rep(NA, length(xi))
   if (!length(xi)) {
     return(out)
   }
-  out[addr$known[xi]] <- FALSE
-  addr_space <- ifelse(addr$is_v4, "v4", "v6")
+  out[!is.na(family)] <- FALSE
+  # An address of the other family is FALSE, not an error: see @section.
+  in_space <- family_masks(family)
+  words <- address_words(x)
+  block_words <- table_words(parsed)
 
   # One pass per distinct block, which is one pass in total for the common call
   # of many addresses against a single block.
   for (row in unique(bi)) {
-    at <- bi == row
-    # An address of the other family is FALSE, not an error: see @section.
-    sel <- at & addr$known[xi] & addr_space[xi] == parsed$space[[row]]
-    if (!any(sel)) {
-      next
+    space <- parsed$space[[row]]
+    at <- which(bi == row & in_space[[space]])
+    inside <- rep(TRUE, length(at))
+    for (step in prefix_word_plan(parsed$prefix_len[[row]], space)) {
+      base <- block_words[[step$word]][[row]] %/% step$divisor
+      inside <- inside &
+        words[[step$word]][xi[at]] %/% step$divisor == base
     }
-    plan <- prefix_word_plan(parsed$len[[row]], parsed$space[[row]])
-    targets <- lapply(plan, function(step) {
-      parsed$words[[step$word]][[row]] %/% step$divisor
-    })
-    out[sel] <- keys_in_targets(
-      prefix_keys(addr$words, plan, xi[sel]),
-      targets
-    )
+    out[at] <- inside
   }
 
   out

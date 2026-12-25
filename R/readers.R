@@ -180,10 +180,34 @@ fill_reading <- function(out, at, later, codes) {
 }
 
 # A dialect over text.
+#
+# One element marked UTF-8 or latin1 can make R's regex functions read the whole
+# vector as UTF-8. That breaks on an unmarked high byte where the session cannot
+# translate it, as in the C locale, so those elements are read by themselves
+# and each literal answers as it would alone (#25).
 read_dialect <- function(text, dialect, codes = FALSE) {
+  apart <- unmarked_beside_marked(text)
+  if (!length(apart)) {
+    return(read_uniform(text, dialect, codes))
+  }
+  out <- read_uniform(replace(text, apart, NA_character_), dialect, codes)
+  fill_reading(out, apart, read_uniform(text[apart], dialect, codes), codes)
+}
+
+read_uniform <- function(text, dialect, codes) {
   combine_readings(dialect, text, function(grammar, at) {
     read_grammar(if (is.null(at)) text else text[at], grammar, codes)
   }, codes)
+}
+
+# Which elements hold a non-ASCII byte and no encoding mark, when some other
+# element carries a mark. None in the usual case of no mark at all.
+unmarked_beside_marked <- function(text) {
+  marked <- Encoding(text) != "unknown"
+  if (!any(marked)) {
+    return(integer())
+  }
+  which(!marked & grepl("[\\x80-\\xff]", text, perl = TRUE, useBytes = TRUE))
 }
 
 # A dialect over the readings a record already holds, so nothing is parsed.
@@ -232,12 +256,14 @@ stops_at_space <- function(dialect) {
 }
 
 # Does the dialect have a grammar for the family each literal is spelled in? An
-# AF_INET-only one has none for a literal with a colon.
+# AF_INET-only one has none for a literal with a colon. By bytes, because the
+# text may mix encodings.
 dialect_applies <- function(dialect, text) {
   has_v6 <- vapply(dialect_table[[dialect]]$order, function(grammar) {
     !is.null(grammars[[grammar]]$v6)
   }, NA)
-  any(has_v6) | is.na(text) | !grepl(":", text, fixed = TRUE)
+  any(has_v6) | is.na(text) |
+    !grepl(":", text, fixed = TRUE, useBytes = TRUE)
 }
 
 # `inet_aton` stops at the first whitespace character, so it finds an address in
@@ -285,15 +311,18 @@ reading_outcome <- function(reading, input) {
 # no "%", so there it covers everything.
 #
 # Only ASCII whitespace matters. Scan bytes so a change of locale cannot break
-# the gate or let a stored aton acceptance through it.
+# the gate or let a stored aton acceptance through it. PCRE, because every
+# literal is scanned and it is several times faster here than TRE; neither
+# pattern can backtrack, however long the literal.
 gate_whitespace <- function(input, gate) {
   if (gate == "none") {
     return(logical(length(input)))
   }
   pattern <- c(
-    address = "^[^%]*[ \t\r\n\v\f]", literal = "[ \t\r\n\v\f]"
+    address = "^[^% \t\r\n\v\f]*[ \t\r\n\v\f]",
+    literal = "[ \t\r\n\v\f]"
   )[[gate]]
-  grepl(pattern, input, useBytes = TRUE) & !is.na(input)
+  grepl(pattern, input, perl = TRUE, useBytes = TRUE) & !is.na(input)
 }
 
 # `a` can be one of the record's OWN stored fields, so this is only safe because
@@ -326,7 +355,7 @@ blank_address <- function(a, at) {
 # 3.5). An explicit zone ID still wins; the hextet is cleared either way.
 gai_extract_scope <- function(a) {
   family <- field(a, "family")
-  w1 <- widen_word(field(a, "w1"))
+  w1 <- address_word(a, 1L)
   link_local <- !is.na(family) & family == "v6" & in_link_local_block(w1)
   scope <- w1 %% 65536
   at <- which(link_local & scope != 0)
@@ -337,12 +366,7 @@ gai_extract_scope <- function(a) {
   zone[at] <- ifelse(is.na(zone[at]), as.character(scope[at]), zone[at])
   w1[at] <- w1[at] - scope[at]
 
-  new_raddr_address(
-    w1 = ipv4_word(w1),
-    w2 = field(a, "w2"),
-    w3 = field(a, "w3"),
-    w4 = field(a, "w4"),
-    family = family,
-    zone = zone
-  )
+  field(a, "w1") <- narrow_word(w1)
+  field(a, "zone") <- zone
+  a
 }

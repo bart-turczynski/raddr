@@ -412,8 +412,8 @@ judge_ipv6_zones <- function(w1, zone, spoiled, mask, rows, rules, codes) {
 #' @param codes Whether to collect reason codes. See `parse_ipv4_addr()`.
 #'
 #' @return A list with `w1`-`w4` (doubles in `[0, 2^32)`), `zone` (character,
-#'   `NA` where the literal carried none), `four_in_six` (logical), `ok`, and
-#'   `mask` (integer, the packed reason codes).
+#'   `NA` where the literal carried none), `ok`, and `mask` (integer, the packed
+#'   reason codes).
 #'
 #' @noRd
 parse_ipv6_addr <- function(x, rules, codes = FALSE) {
@@ -421,7 +421,6 @@ parse_ipv6_addr <- function(x, rules, codes = FALSE) {
   out <- list(
     w1 = numeric(n), w2 = numeric(n), w3 = numeric(n), w4 = numeric(n),
     zone = rep(NA_character_, n),
-    four_in_six = logical(n),
     ok = logical(n),
     mask = integer(n)
   )
@@ -482,23 +481,14 @@ parse_ipv6_addr <- function(x, rules, codes = FALSE) {
   out$w3[good] <- w3[keep]
   out$w4[good] <- w4[keep]
   out$zone[good] <- zone[good]
-  # The 4-in-6 family is decided by the bits, exactly as Go's net/netip decides
-  # it: an IPv6 literal in ::ffff:0:0/96, however it was spelled (section 5.1).
-  out$four_in_six[good] <- w1[keep] == 0 & w2[keep] == 0 & w3[keep] == 65535
   out$ok[good] <- TRUE
   out
 }
 
 ipv6_address <- function(parsed) {
-  family <- rep(NA_character_, length(parsed$ok))
-  ok <- which(parsed$ok)
-  family[ok] <- ifelse(parsed$four_in_six[ok], "v6_4in6", "v6")
-  new_raddr_address(
-    w1 = ipv4_word(parsed$w1),
-    w2 = ipv4_word(parsed$w2),
-    w3 = ipv4_word(parsed$w3),
-    w4 = ipv4_word(parsed$w4),
-    family = factor(family, levels = addr_families),
-    zone = ifelse(parsed$ok, parsed$zone, NA_character_)
+  words_to_addr(
+    parsed[c("w1", "w2", "w3", "w4")],
+    bits = ifelse(parsed$ok, 128L, NA_integer_),
+    zone = parsed$zone
   )
 }

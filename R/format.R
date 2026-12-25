@@ -14,10 +14,7 @@
 # words are widened first, because a word holding 0x80000000 is NA_integer_ at
 # the R level and means the bit pattern, not missingness (section 5.1.1).
 addr_hextets <- function(x) {
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(f) widen_word(field(x, f))
-  )
+  words <- address_words(x)
   n <- length(words[[1L]])
   h <- matrix(0, nrow = 8L, ncol = n)
   for (k in seq_len(4L)) {
@@ -179,7 +176,7 @@ addr_format <- function(x) {
   is_v6 <- known & family == "v6"
 
   if (any(is_v4) || any(is_4in6)) {
-    quad <- format_v4(widen_word(field(x, "w4")))
+    quad <- format_v4(address_word(x, 4L))
   }
   if (any(is_v4)) {
     out[is_v4] <- quad[is_v4]
@@ -211,12 +208,12 @@ addr_expand <- function(x) {
   family <- field(x, "family")
   out <- rep(NA_character_, length(family))
 
-  known <- !is.na(family)
-  is_v4 <- known & family == "v4"
-  is_v6 <- known & !is_v4
+  wide <- family_masks(family)
+  is_v4 <- wide$v4
+  is_v6 <- wide$v6
 
   if (any(is_v4)) {
-    out[is_v4] <- format_v4(widen_word(field(x, "w4")))[is_v4]
+    out[is_v4] <- format_v4(address_word(x, 4L))[is_v4]
   }
   if (any(is_v6)) {
     h <- addr_hextets(x)[, is_v6, drop = FALSE]

@@ -615,9 +615,10 @@ The committed zoned rows inside the block all start at `fe80`. The upper bound
 was run by hand on macOS 26.7.1 **[verified 2026-12-13]**: `febf::1%lo0` gives
 `febf:1::1` and `febf:abcd::1%1` gives `febf::1`, while `fe7f:abcd::1%lo0` and
 `fec0:abcd::1%lo0` are unchanged. The same run showed that an **empty** zone
-clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. raddr keeps `abcd` there
-and marks nothing, so that difference goes unreported. No fixture holds these
-rows.
+clears the hextet too, `fe80:abcd::1%` giving `fe80::1`. raddr does the same: an
+empty zone needs no interface lookup, so `addr_pton("fe80:abcd::1%")` is `fe80::1`
+with an empty zone and no code. `apple-empty-zone.csv` holds the empty-zone rows;
+no fixture holds the others.
 
 **On glibc and musl the fold cannot arise, because `inet_pton` takes no zone ID
 at all [verified 2026-07-29].** Any literal containing a `%` is a rejection
@@ -1164,7 +1165,7 @@ to ship only the MUST rules:
 
 Shipping only the MUSTs would collapse a spectrum into a binary — the move raddr
 exists to refuse. So a weaker rule is still reported, and the *grade* is what
-says not to act on it as though it were a MUST. It is `NA` for all 16 parse
+says not to act on it as though it were a MUST. It is `NA` for all 19 parse
 codes, and that is the honest value rather than a filler: those describe what a
 parser **did** with a literal, not what a specification mandates about an
 address. A `stopifnot` in `R/codes.R` makes the two layers divide exactly on it.
@@ -1200,10 +1201,11 @@ Three codes were registered ahead of the rule that emits them — the two
 MUST-drop rules and Teredo's conditional MUST each need the embedded IPv4
 extracted and classified. They were registered early because adding a code is an
 API addition, so landing the extractor must not also be a re-versioning, and it
-was not: **all eight are emitted as of Epic J [implemented 2026-07-27]**, and
+was not: **all eight of that time are emitted as of Epic J [implemented
+2026-07-27]**, `nat64_u_byte_nonzero` has since made nine, and
 `test-codes.R` names one input per code rather than carrying a pending list.
 
-Five rules need nothing but the address, and three of those are decided by
+Six rules need nothing but the address, and three of those are decided by
 prefix alone — one longest-prefix-match pass over a five-row table in
 `R/codes.R` answers all three. `fe80::/64` is in that table carrying **no code**:
 it exists only to shadow `fe80::/10`, so that longest-prefix-match lands on the
@@ -1889,7 +1891,7 @@ dialect out of an existing `raddr_parse`, use `addr_reading(p, dialect)`.
 `addr_reading()`'s `dialect` argument is a view selector on output, not a
 leniency knob on input, so P3 is unaffected. It admits **every** dialect name;
 `raddr_parse` stores only the four primitives. The two compositions are resolved
-from those on request (§3.2), and the six Linux dialects from `input` (§5.2.1).
+from those on request (§3.2), and the eight Linux dialects from `input` (§5.2.1).
 
 **P2 is scoped to `addr_parse()`, deliberately.** The single-dialect parsers
 return a bare `raddr_address`, so a rejected input comes back as `NA` — which is
@@ -2037,6 +2039,12 @@ position, recycling as any pair of vctrs arguments does; `addr_within_any()`
 tests every address against every block and answers whether *any* contains it.
 The second is the denylist question and the one with the performance target
 (§11.1.5).
+
+There is one search over blocks, and it is `addr_classify()`'s: it finds which
+block holds an address, and `addr_within_any()` keeps whether there is one (#19).
+`addr_within()` keeps its own comparison and searches nothing, so there is
+something to hold the search against. The two share the prefix arithmetic, which
+the tests check against bit strings instead.
 
 **A block is the question being asked, so a bad block errors.** This is the one
 place raddr's decoders do not return `NA` for input they cannot read, and the
@@ -3359,9 +3367,9 @@ early return, and asks `vctrs` only for the groups that have rows.
 Two details in the shipped version are not in the sketch above. The positions
 are `sort(unique(at))` rather than `names(split())`, so the scatter does not
 round-trip integer positions through the character names of a factor level; and
-it does not depend on `at` being ascending even though `order_in_element` makes
-it so, because an invariant that decides *which address gets which embedding*
-should not be held implicitly by a neighboring sort.
+it does not depend on `at` being ascending even though the builder's own sort
+makes it so, because an invariant that decides *which address gets which
+embedding* should not be held implicitly by a neighboring sort.
 
 **What is left is real work.** `extract_embeddings()` is now 0.028 s on the
 random corpus and 2.215 s on the inside-blocks one, and that spread is the

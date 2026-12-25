@@ -83,17 +83,20 @@ codes_by_dialect <- function(literal) {
 *Meaning.* A dot-separated part is not a number in any radix this dialect
 reads.
 
-*Why it is a signal.* It is the ordinary "that is not an address" answer, and
-its value is mostly that it is *not* one of the interesting codes below. A
-literal that fails this way fails everywhere, so there is no divergence to
-reason about.
+*Why it is a signal.* It is the ordinary "that is not an address" answer. The
+last words matter, though: *this dialect* reads. `0x7f` is a number to `whatwg`
+and `aton` and not to `strict` and `pton`, so the code can sit beside a reading
+of `127.0.0.1`.
 
-*Detection and precision.* Raised on the first part that fails to parse.
-A code fires once per part, first match wins, so a part that is not a number
-does not also report the range its garbage value happened to land outside of.
+*Detection and precision.* Each part is judged by itself and the first reason
+that fits it wins, so a part that is not a number does not also report the range
+its garbage value happened to land outside of. A literal carries the code once,
+however many parts failed that way.
 
 ```{r}
 codes_by_dialect("1.2.a.4")
+codes_by_dialect("0x7f.1")
+addr_whatwg("0x7f.1")
 ```
 
 ### `leading_zero`
@@ -141,11 +144,12 @@ the last, treating it as zero, and WHATWG has no such carve-out — a bare `0x`
 is simply zero there. It is a small, real difference between two widely
 deployed number parsers.
 
-*Detection and precision.* Of the dialects below only `aton` raises it, and only
-in the final part; `0x.1` and `0x.0x.0` parse without complaint. `aton_glibc` and
-`aton_musl` raise it in any part. The other dialects reach a
-different objection to the same text, which is why the example below shows
-three different sets of codes for one literal.
+*Detection and precision.* It comes from `aton`, and only for the final part;
+`0x.1` and `0x.0x.0` parse without complaint. `aton_glibc` and `aton_musl` raise
+it in any part. The dialects that fall back to `aton`, or start from it, report
+every reason they met, so `getaddrinfo` and `curl` show the code too. `strict`
+and `pton` read no hex at all and object to something else, and `whatwg` accepts
+the literal.
 
 ```{r}
 codes_by_dialect("0x")
@@ -164,11 +168,14 @@ at logs.
 four parts the final part is bounded by `256^(5-k) - 1`, so `127.16777215` is
 fine and `127.16777216` is not. With one part there is no check at all and the
 value is truncated modulo 2^32 — which is why `4294967296` is `0.0.0.0` under
-`aton`. That is Apple's; the glibc and musl dialects raise this code on it.
+`aton`. Apple also wraps a part of a dotted literal at 64 bits *before* it checks
+the range, so `1.18446744073709551617` is `1.0.0.1`. The glibc and musl dialects
+wrap nothing and raise this code on both.
 
 ```{r}
 codes_by_dialect("256.1.1.1")
 addr_aton(c("127.16777215", "127.16777216", "4294967296"))
+addr_aton("1.18446744073709551617")
 ```
 
 ### `wrong_part_count`
@@ -196,10 +203,11 @@ addr_whatwg("1.2.3")
 spelling, so it turns up whenever host text has been through a DNS-shaped code
 path.
 
-*Detection and precision.* `whatwg` is the odd one out: it drops a single
-trailing dot before parsing, so it alone has no objection. Every other dialect
-raises the code. Do not read this as "harmless" — it is the WHATWG parser
-accepting a literal the others reject.
+*Detection and precision.* `whatwg` drops a single trailing dot before parsing,
+so it never raises the code. `curl_musl`, whose curl reads numbers through
+c-ares, accepts `1.2.3.4.` too, but lists the code when it refuses a literal such
+as `999.1.1.1.`. Every other dialect objects to the dot itself. Do not read this
+as "harmless" — it is two parsers accepting a literal the others reject.
 
 ```{r}
 codes_by_dialect("1.2.3.4.")
@@ -528,6 +536,27 @@ classify_view("2001:0:4136:e378:8000:63bf:f5ff:fffe")
 addr_embeddings(addr_pton("2001:0:4136:e378:8000:63bf:f5ff:fffe"))
 ```
 
+### `nat64_u_byte_nonzero` — `must`
+
+*Meaning.* Bits 64 to 71 of an IPv6 address that carries an IPv4 address are
+reserved and MUST be zero, and here they are not.
+
+*Why it is a signal.* RFC 6052 §2.2 reserves that byte, so a translator that
+follows it never writes an address like this one. Something else did, by hand or
+by mistake.
+
+*Detection and precision.* It reports a malformed container, **not a wrong
+reading**: the reserved byte is skipped when the embedded address is read, so
+both addresses below carry the same `192.0.2.33`. Only `64:ff9b:1::/48` can raise
+it. Under `64:ff9b::/96` those bits are part of the prefix, and always zero.
+
+```{r}
+classify_view(c("64:ff9b:1:c000:ff02:2100::", "64:ff9b:1:c000:2:2100::"))
+addr_embeddings(
+  addr_pton(c("64:ff9b:1:c000:ff02:2100::", "64:ff9b:1:c000:2:2100::"))
+)
+```
+
 ### `link_local_outside_fe80_64` — `must`
 
 *Meaning.* The address is inside the `fe80::/10` reservation but outside
@@ -624,7 +653,7 @@ classify_view(c("fc00::1", "fd00::1"))
 Three habits are worth keeping.
 
 **A parse code is not a rejection.** It belongs to one dialect. `leading_zero`
-on `strict` sits beside two other dialects that read the literal as two
+on `strict` sits beside three other dialects that read the literal as two
 different addresses. Always ask which dialect raised it:
 
 ```{r}

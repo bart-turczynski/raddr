@@ -110,41 +110,10 @@ vec_ptype_full.raddr_embedding <- function(x, ...) {
 # `addr_transition_registry("embeddings")`. Nothing below spells a bit position:
 # the geometry is data, and this is the machine that reads it.
 #
-# --- and again, no bitwise operator ------------------------------------------
-#
-# R/classify.R's header applies here word for word, and harder. A field is read
-# by shifting and masking, which is `bitwShiftR()` and `bitwAnd()` in any other
-# language -- and both are unusable on a word that may hold `0x80000000`, which
-# R stores as `NA_integer_` (section 5.1.1). Teredo makes that concrete rather
-# than theoretical: the client field is stored complemented, so a client at
-# `127.255.255.255` is `0x80000000` on the wire, and `2001::7f00:0:0` is an
-# address a bitwise extractor reads as missing.
-#
-# So the words are widened to unsigned doubles and the field is read with
-# integer division and modulo. Doubles are exact to 2^53 and every intermediate
-# here is below 2^32, so the arithmetic is exact.
-
-# The value of bits [offset, offset + len) of each address selected by `at`,
-# most significant bit of the 128-bit address being bit 0.
-#
-# A field may straddle a word boundary -- 6to4's V4ADDR is bits 16-47 and
-# RFC 6052's /64 segment is bits 72-103 -- so this walks the words the field
-# touches, most significant first, and accumulates.
-read_bits <- function(words, offset, len, at) {
-  first <- offset %/% 32L
-  last <- (offset + len - 1L) %/% 32L
-
-  value <- numeric(length(at))
-  for (w in first:last) {
-    lo <- max(offset, 32L * w)
-    hi <- min(offset + len, 32L * (w + 1L))
-    # Drop the bits below the field, then the bits above it. Never
-    # bitwShiftR()/bitwAnd(): see the header.
-    part <- (words[[w + 1L]][at] %/% 2^(32L * (w + 1L) - hi)) %% 2^(hi - lo)
-    value <- value * 2^(hi - lo) + part
-  }
-  value
-}
+# `read_bits()` in R/address.R does the arithmetic, on unsigned doubles and
+# never with a bitwise operator, which would read `0x80000000` as missing.
+# Teredo makes that concrete: the client field is stored complemented, so a
+# client at `127.255.255.255` is `0x80000000` on the wire.
 
 # The geometry rows for one `embedded_kind`, in table order.
 #
@@ -205,7 +174,20 @@ read_embedded <- function(words, segments, at) {
   value
 }
 
-# --- the extractor (sections 5.3.5 and 8.1) ----------------------------------
+# One mechanism's reading of the addresses `at`: one block per role, in the
+# order of the geometry table, which is the RFC's. The table lists server before
+# client for Teredo.
+read_mechanism <- function(words, at, kind, geometry) {
+  lapply(unique(geometry$role), function(role) {
+    segments <- geometry[geometry$role == role, , drop = FALSE]
+    list(
+      at = at, kind = kind, role = role,
+      value = read_embedded(words, segments, at)
+    )
+  })
+}
+
+# --- the builder (sections 5.3.5 and 8.1) ------------------------------------
 #
 # One element per address, holding zero, one or two rows. The outer record stays
 # `vctrs` size-stable: rows multiply only when a caller unnests.
@@ -224,84 +206,34 @@ read_embedded <- function(words, segments, at) {
 # `192.88.99.0/24`, and that prefix has no geometry (section 5.3.7) -- so the
 # inner call finds no kind, extracts nothing, and stops.
 #
-# Returns the column and, separately, whether each role's extracted address is
-# global. The three MUST rules of section 5.2.2 are stated about the embedded
-# address rather than the outer one, so the code layer needs an answer the
-# `raddr_embedding` record does not carry -- see `embedded_unicast_global()`.
-extract_embeddings <- function(x, kind) {
-  n <- vec_size(x)
+# `blocks` are what `read_mechanism()` returns, for `n` addresses. Beside the
+# column, the result has one entry per row in `at`, `role` and `class`, the
+# extracted address's own classification.
+build_embeddings <- function(n, blocks) {
   empty <- empty_raddr_embedding()
-  # Kept as a plain list as well as a `list_of`, because the scatter at the end
-  # of the function writes into it rather than rebuilding it.
   slots <- rep(list(empty), n)
-  out <- list(
-    embeddings = new_list_of(slots, ptype = empty),
-    global = stats::setNames(
-      rep(list(rep(NA, n)), length(raddr_embedding_roles)),
-      raddr_embedding_roles
-    )
-  )
-
-  kind <- as.character(kind)
-  mechanisms <- unique(kind[!is.na(kind)])
-  if (length(mechanisms) == 0L) {
-    return(out)
-  }
-
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(nm) widen_word(field(x, nm))
-  )
-
-  # One block per (mechanism, role), each covering every address of that
-  # mechanism at once. `rank` is the role's position in the geometry table, and
-  # it is what puts an element's rows in the RFC's order once they are sorted.
-  blocks <- list()
-  for (mechanism in mechanisms) {
-    at <- which(!is.na(kind) & kind == mechanism)
-    geometry <- embedding_geometry(mechanism)
-    roles <- unique(geometry$role)
-
-    for (rank in seq_along(roles)) {
-      segments <- geometry[geometry$role == roles[[rank]], , drop = FALSE]
-      blocks[[length(blocks) + 1L]] <- list(
-        at = at,
-        kind = mechanism,
-        role = roles[[rank]],
-        rank = rank,
-        w4 = narrow_word(read_embedded(words, segments, at))
-      )
-    }
-  }
-
-  sizes <- vapply(blocks, function(block) length(block$at), integer(1L))
-  column <- function(name, ptype) {
-    rep(vapply(blocks, `[[`, ptype, name), sizes)
-  }
   at <- unlist(lapply(blocks, `[[`, "at"), use.names = FALSE)
-  w4 <- unlist(lapply(blocks, `[[`, "w4"), use.names = FALSE)
-  order_in_element <- order(at, column("rank", integer(1L)))
+  if (!length(at)) {
+    return(list(embeddings = new_list_of(slots, ptype = empty)))
+  }
 
-  at <- at[order_in_element]
-  address <- new_raddr_address(
-    w1 = rep(0L, length(at)),
-    w2 = rep(0L, length(at)),
-    w3 = rep(0L, length(at)),
-    w4 = w4[order_in_element],
-    family = factor(rep("v4", length(at)), levels = addr_families),
-    zone = rep(NA_character_, length(at))
-  )
-  role <- column("role", character(1L))[order_in_element]
-
-  inner <- addr_classify(address)
+  # `order()` keeps ties as they came, so an address with two rows has them in
+  # its mechanism's order.
+  sorted <- order(at)
+  at <- at[sorted]
+  sizes <- lengths(lapply(blocks, `[[`, "at"))
+  column <- function(name) {
+    rep(vapply(blocks, `[[`, character(1L), name), sizes)[sorted]
+  }
+  role <- column("role")
+  value <- unlist(lapply(blocks, `[[`, "value"), use.names = FALSE)[sorted]
+  address <- ipv4_to_addr(value)
+  class <- addr_classify(address)
   rows <- new_raddr_embedding(
-    kind = factor(
-      column("kind", character(1L))[order_in_element],
-      levels = raddr_embedding_kinds
-    ),
+    kind = factor(column("kind"), levels = raddr_embedding_kinds),
     role = factor(role, levels = raddr_embedding_roles),
     address = address,
-    category = field(inner, "category")
+    category = field(class, "category")
   )
 
   # Back into one element per outer address, with the rows that extracted
@@ -318,21 +250,42 @@ extract_embeddings <- function(x, kind) {
   # so no wall clock could show it and only the decomposition in §11.1.7 did.
   #
   # `split()` on an integer vector groups by `as.factor()`, whose levels are
-  # `sort(unique())`, so the groups arrive in ascending position order and
-  # `sort(unique(at))` names them. `at` happens to be ascending already, from
-  # `order_in_element` above, but spelling the sort makes the scatter correct
-  # whether or not it is -- the alternative reads the positions back out of
-  # `names()`, which is a round-trip through character.
+  # `sort(unique())`, so the groups arrive in ascending position order. `at` is
+  # ascending already; spelling the sort keeps the scatter correct by itself.
   groups <- unname(split(seq_along(at), at))
   slots[sort(unique(at))] <- vec_chop(rows, indices = groups)
-  out$embeddings <- new_list_of(slots, ptype = empty)
+  list(
+    embeddings = new_list_of(slots, ptype = empty),
+    at = at, role = role, class = class
+  )
+}
 
-  global <- embedded_unicast_global(inner)
-  for (name in unique(role)) {
-    out$global[[name]][at[role == name]] <- global[role == name]
+# Every address raddr finds a mechanism for on its own. Returns the column and,
+# separately, whether each role's extracted address is global. The three MUST
+# rules of section 5.2.2 are stated about the embedded address rather than the
+# outer one, so the code layer needs an answer the `raddr_embedding` record does
+# not carry -- see `embedded_unicast_global()`.
+extract_embeddings <- function(x, kind) {
+  n <- vec_size(x)
+  kind <- as.character(kind)
+  mechanisms <- unique(kind[!is.na(kind)])
+  words <- if (length(mechanisms)) address_words(x)
+  blocks <- lapply(mechanisms, function(mechanism) {
+    at <- which(kind == mechanism)
+    read_mechanism(words, at, mechanism, embedding_geometry(mechanism))
+  })
+  built <- build_embeddings(n, unlist(blocks, recursive = FALSE))
+
+  global <- stats::setNames(
+    rep(list(rep(NA, n)), length(raddr_embedding_roles)),
+    raddr_embedding_roles
+  )
+  for (name in unique(built$role)) {
+    rows <- built$role == name
+    global[[name]][built$at[rows]] <- embedded_unicast_global(built$class)[rows]
   }
 
-  out
+  list(embeddings = built$embeddings, global = global)
 }
 
 # Whether an extracted address is global UNICAST, which is the antecedent of all
@@ -467,7 +420,7 @@ nat64_prefix <- function(prefix, arg = "prefix") {
     )
   }
 
-  len <- parsed$len
+  len <- parsed$prefix_len
   if (!len %in% nat64_prefix_lengths) {
     abort(
       c(
@@ -490,7 +443,8 @@ nat64_prefix <- function(prefix, arg = "prefix") {
   # rather than grades.
   if (len == 96L) {
     u_byte <- read_bits(
-      parsed$words, nat64_u_byte[["offset"]], nat64_u_byte[["length"]], 1L
+      table_words(parsed),
+      nat64_u_byte[["offset"]], nat64_u_byte[["length"]], 1L
     )
     if (u_byte != 0) {
       abort(
@@ -594,49 +548,14 @@ addr_nat64_embeddings <- function(x, prefix) {
   check_raddr_address(x)
   len <- nat64_prefix(prefix)
 
-  n <- vec_size(x)
-  empty <- empty_raddr_embedding()
-  slots <- rep(list(empty), n)
-
   # `addr_within()` returns NA for an address that is itself NA, and an unknown
   # address embeds nothing: `which()` drops the NAs.
   at <- which(addr_within(x, prefix))
-  if (!length(at)) {
-    return(new_list_of(slots, ptype = empty))
-  }
-
-  segments <- raddr_transition_embeddings[
+  geometry <- raddr_transition_embeddings[
     raddr_transition_embeddings$kind == "nat64" &
       raddr_transition_embeddings$prefix_len == len, ,
     drop = FALSE
   ]
-  words <- lapply(
-    c("w1", "w2", "w3", "w4"),
-    function(nm) widen_word(field(x, nm))
-  )
-
-  address <- new_raddr_address(
-    w1 = rep(0L, length(at)),
-    w2 = rep(0L, length(at)),
-    w3 = rep(0L, length(at)),
-    w4 = narrow_word(read_embedded(words, segments, at)),
-    family = factor(rep("v4", length(at)), levels = addr_families),
-    zone = rep(NA_character_, length(at))
-  )
-
-  rows <- new_raddr_embedding(
-    kind = factor(
-      rep("nat64_nsp", length(at)),
-      levels = raddr_embedding_kinds
-    ),
-    role = factor(
-      rep("embedded", length(at)),
-      levels = raddr_embedding_roles
-    ),
-    address = address,
-    category = field(addr_classify(address), "category")
-  )
-
-  slots[at] <- vec_chop(rows, indices = as.list(seq_along(at)))
-  new_list_of(slots, ptype = empty)
+  blocks <- read_mechanism(address_words(x), at, "nat64_nsp", geometry)
+  build_embeddings(vec_size(x), blocks)$embeddings
 }

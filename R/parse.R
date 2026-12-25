@@ -19,10 +19,11 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #' Read an address literal under every dialect at once
 #'
 #' `addr_parse()` is raddr's primary answer. It reads each literal under all
-#' four dialect primitives and reports every reading, the outcome of each, and
-#' the reason codes behind each rejection -- rather than picking one reading and
-#' discarding the rest. One code, `zone_fold_host_dependent`, marks an accepted
-#' reading instead; see [addr_codes()].
+#' four dialect primitives (`strict`, `whatwg`, `pton` and `aton`) and reports
+#' every reading, the outcome of each, and the reason codes behind each
+#' rejection -- rather than picking one reading and discarding the rest. One
+#' code, `zone_fold_host_dependent`, marks an accepted reading instead; see
+#' [addr_codes()].
 #'
 #' @section Why the outcome is per-dialect:
 #'
@@ -40,12 +41,14 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #' \describe{
 #'   \item{`ok`}{Every primitive with a say accepts, and they yield the same
 #'     address.}
-#'   \item{`divergent`}{They are not unanimous -- on the value, or on whether to
-#'     accept at all. `"4294967296"` is `divergent`.}
+#'   \item{`divergent`}{They are not unanimous: the input is an address to some
+#'     systems only, and those may read different addresses in it.
+#'     `"4294967296"` is `divergent`, and so is `"0177.0.0.1"`, which is
+#'     `127.0.0.1` to `whatwg` and `177.0.0.1` to `pton`.}
 #'   \item{`not_an_address`}{No primitive treats the input as an attempt at an
 #'     address. `"example.com"` is `not_an_address`.}
 #'   \item{`malformed`}{At least one primitive treats it as an attempt, and none
-#'     accepts.}
+#'     accepts. `"999.1.1.1"` is `malformed`.}
 #' }
 #'
 #' "With a say" is doing work in the first of those. `inet_aton` is `AF_INET` by
@@ -57,6 +60,38 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #' browser will not dial.
 #'
 #' Whenever the answer matters, read the per-dialect outcome instead.
+#'
+#' @section What counts as an attempt at an address:
+#'
+#' raddr says what a text looks like. What that means for your data is for you
+#' to decide. A dialect treats a text as an attempt at an address when:
+#'
+#' * its last dot-separated piece is a number, in decimal or with a `0x` prefix
+#'   (one dot at the very end is ignored first); or
+#' * it has a colon anywhere, for a dialect that reads IPv6. The `aton` dialects
+#'   do not, so to them a text with a colon is never an attempt.
+#'
+#' So `"file.2"` and `"12:30"` are attempts, and `"1.2.3.x"` is not, however
+#' close it looks.
+#'
+#' A dialect that accepts a text overrides the rule. The last piece of
+#' `"1.2.3.4 junk"` is not a number, but `aton` reads `1.2.3.4` in it. The text
+#' is then an address to somebody, so `strict`, `whatwg` and `pton` are
+#' `"rejected"` there and not `"not_an_address"`.
+#'
+#' The `getaddrinfo` and `curl` dialects also reject any text with whitespace
+#' outside a zone ID, whether or not it looks like an address, and Apple's
+#' `curl` rejects whitespace inside one too.
+#'
+#' Three things follow for the status:
+#'
+#' * `divergent` includes plain numbers. `"2024"` is `0.0.7.232` and `"3.14"` is
+#'   `3.0.0.14` to `whatwg` and `aton`, and neither is an address to `strict` or
+#'   `pton`.
+#' * `malformed` says nothing about what the author meant. `"file.2"` and
+#'   `"12:30"` are both `malformed`.
+#' * `not_an_address` does not say that the text is a valid name, or a harmless
+#'   one. It says only that nothing here looked like an address.
 #'
 #' @section What is not in the record:
 #'
@@ -128,6 +163,17 @@ raddr_statuses <- c("ok", "divergent", "not_an_address", "malformed")
 #' p <- addr_parse("4294967296")
 #' addr_status(p)
 #' addr_codes(p)
+#'
+#' # Attempts that failed, a text that is no attempt, and numbers that are
+#' # addresses to some systems
+#' literals <- c("file.2", "12:30", "1.2.3.x", "1.2.3.4 junk", "2024", "3.14")
+#' p <- addr_parse(literals)
+#' data.frame(
+#'   input = literals,
+#'   status = addr_status(p),
+#'   whatwg = addr_format(addr_reading(p, "whatwg")),
+#'   aton = addr_format(addr_reading(p, "aton"))
+#' )
 #'
 #' # Agreement prints quietly
 #' addr_parse(c("127.0.0.1", "::1"))

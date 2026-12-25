@@ -415,7 +415,7 @@ mask_from_codes <- function(codes) {
 
 # --- the blocks the prefix-only classify rules are decided on ----------------
 #
-# Three of the eight classify rules need nothing but the prefix, and one
+# Three of the nine classify rules need nothing but the prefix, and one
 # longest-prefix-match pass over this table answers all three.
 #
 # `fe80::/64` carries no code. It is here ONLY to shadow `fe80::/10`, because
@@ -470,6 +470,20 @@ add_classify_code <- function(mask, code, hit) {
   mask
 }
 
+# The list of codes in the help page below, written from the registry when the
+# help is generated, so that the page cannot fall behind it.
+code_list_rd <- function(codes = raddr_codes) {
+  paste0(
+    "\\itemize{\n",
+    paste0(
+      "\\item \\code{", codes$code, "} (", codes$layer, "): ",
+      gsub("`([^`]*)`", "\\\\code{\\1}", codes$summary),
+      collapse = "\n"
+    ),
+    "\n}"
+  )
+}
+
 #' The reason-code registry
 #'
 #' Every reason code raddr can attach to a reading, with its layer, its
@@ -506,6 +520,10 @@ add_classify_code <- function(mask, code, hit) {
 #'   \item{`classify`}{Facts about a parsed address noted during
 #'     classification. Reported in the `codes` field of [addr_classify()].}
 #' }
+#'
+#' @section The codes:
+#'
+#' `r code_list_rd()`
 #'
 #' @section Why every rule is reported, not only the MUSTs:
 #'

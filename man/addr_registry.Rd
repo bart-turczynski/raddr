@@ -11,8 +11,8 @@ A data frame of 51 rows. See the sections above for the columns.
 }
 \description{
 Returns the two IANA special-purpose address registries as one data frame,
-exactly as vendored. This is the table \code{addr_classify()} will match against.
-(Not a link: \code{addr_classify()} arrives with the classification layer.)
+exactly as vendored. This is the table \code{\link[=addr_classify]{addr_classify()}} matches against
+first; \code{\link[=addr_address_space]{addr_address_space()}} answers for the addresses it does not cover.
 }
 \section{All five policy columns, never collapsed}{
 

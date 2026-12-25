@@ -107,13 +107,15 @@ statuses <- addr_parse(c("127.0.0.1", "0177.0.0.1", "example.com", "999.1.1.1"))
 addr_status(statuses)
 ```
 
-The four levels are doing real work, and none of them is `NA`:
+It comes from the four dialects above and no others, and only from those that can
+read that kind of address: `aton` reads no IPv6, so it has no say about `::1`.
+The four levels are doing real work:
 
 | status | meaning |
 |---|---|
-| `ok` | every dialect accepts, and they all yield the same address |
-| `divergent` | the dialects are not unanimous — on the value *or* on acceptance |
-| `not_an_address` | no dialect treats the input as an attempt at an IP address |
+| `ok` | every dialect with a say accepts, and they all yield the same address |
+| `divergent` | an address to some of them only, and perhaps not the same one |
+| `not_an_address` | none of them treats the input as an attempt at an IP address |
 | `malformed` | at least one treats it as an attempt; none accepts it |
 
 `example.com` and `999.1.1.1` both produce no address, and it would be easy to
@@ -126,15 +128,63 @@ addr_codes(statuses[3])
 addr_codes(statuses[4])
 ```
 
-`NA` does appear in this package, and it means one specific thing: *this dialect
-returned no address*. It is per-dialect, it sits in the reading, and it never
-propagates up into the status — because "nobody could read this" is itself a
-finding, not an absence of one.
+In a reading, `NA` means one specific thing: *this dialect returned no address*.
+It is per-dialect, and it never propagates up into the status — because "nobody
+could read this" is itself a finding, not an absence of one. The status is `NA`
+only where the input itself was `NA`.
 
 `divergent` covers disagreement about acceptance and not only about value. Under
 that definition `4294967296` is `divergent`: `aton` wraps it modulo 2^32 to
 `0.0.0.0` while both paper dialects reject it. Calling that `malformed` would
 lose the fact that something out there does accept it.
+
+## What counts as an address
+
+raddr says what a text looks like. What that means for your data is for you to
+decide.
+
+A dialect treats a text as an attempt at an address when its last dot-separated
+piece is a number, in decimal or with a `0x` prefix. One dot at the very end is
+ignored first. A dialect that reads IPv6 also treats any text with a colon as an
+attempt:
+
+```{r}
+texts <- c("file.2", "12:30", "1.2.3.x", "1.2.3.4 junk", "2024", "3.14")
+read <- addr_parse(texts)
+data.frame(
+  input = texts,
+  status = addr_status(read),
+  strict = addr_format(addr_reading(read, "strict")),
+  whatwg = addr_format(addr_reading(read, "whatwg")),
+  pton = addr_format(addr_reading(read, "pton")),
+  aton = addr_format(addr_reading(read, "aton"))
+)
+```
+
+- `file.2` ends in a number and `12:30` has a colon, so both are failed attempts:
+  `malformed`. That says nothing about what the author meant. One is probably a
+  file and the other a time.
+- `1.2.3.x` ends in a letter, so it is `not_an_address`, however close it looks.
+  That does not make it a valid name, or a harmless one.
+- `1.2.3.4 junk` breaks the rule, and `aton` reads an address in it all the same.
+  A dialect that accepts a text overrides the rule, so the row is `divergent`.
+- `2024` and `3.14` are ordinary numbers and also addresses, `0.0.7.232` and
+  `3.0.0.14`, to a browser and to `inet_aton`. `divergent` means an address to
+  some systems only. Those that read one may even read different ones, as with
+  `0177.0.0.1`.
+
+The single-dialect functions tell you none of this. They return `NA` for a failed
+address and for a text that never looked like one, and an unusual spelling comes
+back as an ordinary address with no note:
+
+```{r}
+addr_strict(c("999.1.1.1", "example.com"))
+addr_whatwg(c("0.0.7.232", "2024"))
+```
+
+Use them when you have already chosen a dialect and need only the address. When
+you need to know why there is none, or whether other systems agree, use
+`addr_parse()`.
 
 ## Why `addr_curl()` exists alongside the standards
 

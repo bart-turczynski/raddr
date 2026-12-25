@@ -171,7 +171,7 @@ group_keys <- function(words, plan, sel) {
 
 # Which target row each key row equals, or NA. One column is the common case --
 # every IPv4 plan has exactly one word whatever the prefix length -- so it skips
-# the data frame, as `keys_in_targets()` does in R/within.R.
+# the data frame, as `keys_match_targets()` does in R/classify.R.
 keys_match <- function(keys, targets) {
   if (!length(keys)) {
     # A /0 covers its whole space; no table here has one.
