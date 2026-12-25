@@ -36,7 +36,9 @@ cd "$(dirname "$0")/.."
 
 SNAPSHOT=2026-03-15
 IMAGE=raddr-rfloor:4.1.0
-PACKAGES=$(Rscript data-raw/check-packages.R list | tr '\n' ' ')
+# Two steps, so that `set -e` sees Rscript fail; the second joins the lines.
+PACKAGES=$(Rscript data-raw/check-packages.R list)
+PACKAGES=$(echo "$PACKAGES" | tr '\n' ' ')
 
 # Stage one: an image with the closure already installed, so re-running the
 # check does not re-compile seventy packages under emulation.
@@ -77,6 +79,8 @@ docker run --rm -i --platform linux/amd64 \
 set -eu
 mkdir -p /work && cd /work
 tar -C /src -cf - --exclude=.git --exclude=_scratch --exclude=.fp . | tar -xf -
+# A tarball or check directory left in the clone must not pass for this run's.
+rm -rf raddr_*.tar.gz ./*.Rcheck
 
 echo '## Environment'
 echo
@@ -118,5 +122,8 @@ echo '```'
 SKIP_RC=0
 Rscript data-raw/check-packages.R skips raddr.Rcheck 2>&1 || SKIP_RC=$?
 echo '```'
-[ "$CHECK_RC" -eq 0 ] && [ "$SKIP_RC" -eq 0 ]
+if [ "$CHECK_RC" -ne 0 ] || [ "$SKIP_RC" -ne 0 ]; then
+    echo "R CMD check or the skip check failed: see the transcript" >&2
+    exit 1
+fi
 INNER

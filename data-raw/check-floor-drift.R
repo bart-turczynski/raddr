@@ -18,7 +18,7 @@
 # in a directory git does not carry.
 #
 # WHAT THIS IS NOT. It re-runs nothing. No Docker, no network, no package
-# closure -- it reads five files and compares strings, and it cannot tell you a
+# closure -- it reads six files and compares strings, and it cannot tell you a
 # floor is CORRECT. It tells you the transcript on disk was produced against
 # the numbers now declared. A green run is a claim about provenance, not about
 # R 4.1.0.
@@ -218,16 +218,24 @@ vctrs_target_checks <- function(root, imports) {
   )
 }
 
-# A transcript that drifted into a failure is as stale as one taken against the
-# wrong number, and neither script exits non-zero on a bad status -- both are
-# redirected into their file, so the status line IS the result.
+# A transcript that records a failure is as stale as one taken against the wrong
+# number. The scripts exit 1 on one, but the file is written by then, so what it
+# says is checked here: the status of R CMD check, and that no test skipped that
+# should have run (data-raw/check-packages.R writes that line).
 status_checks <- function(root) {
+  skips <- "^(Every skip is expected)[.]$"
+  expected <- "Every skip is expected"
+  none <- "no such line"
   list(
     check_anchor(
       "R floor run passed", "OK", root, "r_doc", "^Status: (.+)$"
     ),
     check_anchor(
       "dependency floor run passed", "OK", root, "dep_doc", "^Status: (.+)$"
+    ),
+    check_anchor("R floor run's skips", expected, root, "r_doc", skips, none),
+    check_anchor(
+      "dependency floor run's skips", expected, root, "dep_doc", skips, none
     )
   )
 }
@@ -393,6 +401,12 @@ self_test <- function(root) {
     list(
       "a transcript recording a failure", FALSE,
       function(x) mutate(x, "r_doc", "Status: OK", "Status: 1 ERROR")
+    ),
+    list(
+      "a transcript with an unexpected skip", FALSE,
+      function(x) {
+        mutate(x, "dep_doc", "Every skip is expected.", "SKIP CHECK FAILED: x")
+      }
     ),
     list(
       "a transcript reformatted past an anchor", NA,

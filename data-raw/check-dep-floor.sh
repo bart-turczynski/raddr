@@ -31,10 +31,11 @@
 # it could be vctrs 0.7.0, it could be the pair. Read a failure as "something in
 # the declared minimum configuration", never as "vctrs 0.7.0 is broken".
 #
-# ATTRIBUTION FALLBACK, if this run fails. Re-run with BASE set to an image
-# carrying a current R and the same vctrs downgrade:
+# ATTRIBUTION FALLBACK, if this run fails. Build the same closure on a current
+# R, by running a copy of check-r-floor.sh with another R in its FROM and IMAGE
+# lines, then point BASE at that image:
 #
-#     BASE=rocker/r-ver:4.4.2 sh data-raw/check-dep-floor.sh
+#     BASE=raddr-rfloor:4.4.2 sh data-raw/check-dep-floor.sh
 #
 # A pass there and a failure here isolates the fault to R 4.1 or to the pair; a
 # failure in both isolates it to vctrs 0.7.0. Run it before editing DESCRIPTION.
@@ -64,7 +65,9 @@ VCTRS_TARGET=0.7.0
 
 BASE=${BASE:-raddr-rfloor:4.1.0}
 IMAGE=raddr-depfloor:$VCTRS_TARGET
-PACKAGES=$(Rscript data-raw/check-packages.R list | tr '\n' ' ')
+# Two steps, so that `set -e` sees Rscript fail; the second joins the lines.
+PACKAGES=$(Rscript data-raw/check-packages.R list)
+PACKAGES=$(echo "$PACKAGES" | tr '\n' ' ')
 
 if ! docker image inspect "$BASE" >/dev/null 2>&1; then
     echo "base image $BASE is absent." >&2
@@ -112,6 +115,8 @@ docker run --rm -i --platform linux/amd64 \
 set -eu
 mkdir -p /work && cd /work
 tar -C /src -cf - --exclude=.git --exclude=_scratch --exclude=.fp . | tar -xf -
+# A tarball or check directory left in the clone must not pass for this run's.
+rm -rf raddr_*.tar.gz ./*.Rcheck
 
 echo '## Environment'
 echo
@@ -169,5 +174,8 @@ echo '```'
 SKIP_RC=0
 Rscript data-raw/check-packages.R skips raddr.Rcheck 2>&1 || SKIP_RC=$?
 echo '```'
-[ "$CHECK_RC" -eq 0 ] && [ "$SKIP_RC" -eq 0 ]
+if [ "$CHECK_RC" -ne 0 ] || [ "$SKIP_RC" -ne 0 ]; then
+    echo "R CMD check or the skip check failed: see the transcript" >&2
+    exit 1
+fi
 INNER

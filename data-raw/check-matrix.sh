@@ -75,9 +75,10 @@
 # is recorded as blocked and the other rows still run; `set -eu` is in force but
 # every docker and check invocation captures its own exit status.
 #
-# SKIPPED TESTS. Each row lists the tests it skipped, and the script exits 1,
-# after the whole transcript, when data-raw/check-packages.R does not expect one
-# of them or a row never reached its tests. NOT_CRAN stays unset, as on CRAN.
+# SKIPPED TESTS AND THE EXIT STATUS. Each row lists the tests it skipped. The
+# script exits 1, after the whole transcript, when a row ends in an ERROR or a
+# WARNING, never reached its tests, or skipped one that data-raw/check-packages.R
+# does not expect. NOT_CRAN stays unset, as on CRAN.
 #
 # Requires Docker and R. The two images it builds --- raddr-matrix:ubuntu-release
 # and raddr-matrix:ubuntu-devel --- are left on the machine on purpose, so that
@@ -94,7 +95,9 @@ cd "$(dirname "$0")/.."
 REPO=$(pwd)
 
 # Every package DESCRIPTION declares, for the two container rows.
-PACKAGES=$(Rscript data-raw/check-packages.R list | tr '\n' ' ')
+# Two steps, so that `set -e` sees Rscript fail; the second joins the lines.
+PACKAGES=$(Rscript data-raw/check-packages.R list)
+PACKAGES=$(echo "$PACKAGES" | tr '\n' ' ')
 
 RELEASE_IMAGE=rocker/r-ver:latest
 DEVEL_IMAGE=rocker/r-ver:devel
@@ -305,6 +308,8 @@ mkdir -p /work && cd /work
 find /src -mindepth 1 -maxdepth 1 \
      ! -name .git ! -name _scratch ! -name .fp \
      -exec cp -a -t /work/ {} +
+# A tarball or check directory left in the clone must not pass for this run's.
+rm -rf raddr_*.tar.gz ./*.Rcheck
 
 echo '@@@RADDR:env'
 Rscript -e 'cat(R.version.string, "\n"); cat("platform:", R.version[["platform"]], "\n"); cat("svn rev:", R.version[["svn rev"]], "\n")'
@@ -460,14 +465,19 @@ if [ "$REL_IMAGE_RC" -ne 0 ] || [ "$DEV_IMAGE_RC" -ne 0 ]; then
     VERDICT="$VERDICT At least one container row was blocked on infrastructure
 before it could check anything."
 fi
-SKIPS_RC=0
+ROWS_RC=0
 for ROW in host ubuntu-release ubuntu-devel; do
-    skips_ok "$ROW" || SKIPS_RC=1
+    skips_ok "$ROW" || ROWS_RC=1
 done
-if [ "$SKIPS_RC" -ne 0 ]; then
+if [ "$ROWS_RC" -ne 0 ]; then
     VERDICT="$VERDICT At least one row skipped a test it should have run, or
 never reached its tests."
 fi
+for S in "$HOST_STATUS" "$REL_STATUS" "$DEV_STATUS"; do
+    case "$S" in
+        *ERROR* | *WARNING* | *"no status line"*) ROWS_RC=1 ;;
+    esac
+done
 
 # ---------------------------------------------------------------------------
 # The transcript
@@ -838,4 +848,7 @@ $(cat "$WORK/ubuntu-devel.check" 2> /dev/null || echo "(no check block: the row 
 \`\`\`
 EOF
 
-exit "$SKIPS_RC"
+if [ "$ROWS_RC" -ne 0 ]; then
+    echo "a row failed, or skipped a test it should have run: see the transcript" >&2
+fi
+exit "$ROWS_RC"
