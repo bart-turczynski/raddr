@@ -87,8 +87,8 @@ x-floor:
     - |
       Rscript -e 'options(repos = c(CRAN = Sys.getenv("FLOOR_SNAPSHOT")))
         p <- c("rlang", "vctrs", "bignum", "bit64", "curl", "digest", "hedgehog",
-          "jsonlite", "knitr", "rmarkdown", "rosv", "spelling", "testthat",
-          "rcmdcheck")
+          "jsonlite", "knitr", "pillar", "rmarkdown", "rosv", "spelling",
+          "testthat", "rcmdcheck")
         install.packages(p, Ncpus = 4L)
         ok <- vapply(p, requireNamespace, NA, quietly = TRUE)
         print(ok)

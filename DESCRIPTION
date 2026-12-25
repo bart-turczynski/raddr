@@ -39,6 +39,7 @@ Suggests:
     hedgehog,
     jsonlite,
     knitr,
+    pillar (>= 1.5.1),
     rmarkdown,
     rosv,
     spelling,

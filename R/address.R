@@ -417,6 +417,25 @@ obj_print_data.raddr_address <- function(x, ...) {
   invisible(x)
 }
 
+# A tibble writes what format() returns as it is, so its two views of a column
+# get the escaped text from here (#28). Otherwise they match pillar's defaults:
+# right-aligned, and never shortened. pillar is only suggested; both methods are
+# registered when it loads.
+#' @exportS3Method pillar::pillar_shaft
+pillar_shaft.raddr_address <- function(x, ...) {
+  pillar::new_pillar_shaft_simple(escaped_format(x), align = "right")
+}
+
+#' @exportS3Method pillar::format_glimpse
+format_glimpse.raddr_address <- function(x, ...) {
+  escaped_format(x)
+}
+
+# A missing address stays NA, which pillar styles itself.
+escaped_format <- function(x) {
+  encodeString(format(x), na.encode = FALSE)
+}
+
 #' @export
 as.character.raddr_address <- function(x, ...) {
   format(x, ...)
