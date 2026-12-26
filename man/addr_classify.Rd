@@ -10,8 +10,8 @@ addr_classify(x)
 \item{x}{A \code{raddr_address} vector.}
 }
 \value{
-A \code{raddr_class} vector, one element per address. Every field is \code{NA}
-for a missing address.
+A \code{raddr_class} vector, one element per address. For a missing
+address \code{codes} and \code{embeddings} are empty and every other field is \code{NA}.
 }
 \description{
 Reports what the IANA registries say about each address: the block that
@@ -185,6 +185,20 @@ different addresses: choosing one is a decision, and raddr makes it by
 function name rather than silently. Pick a reading with
 \code{\link[=addr_reading]{addr_reading()}}, or parse with \code{\link[=addr_strict]{addr_strict()}}, \code{\link[=addr_whatwg]{addr_whatwg()}},
 \code{\link[=addr_pton]{addr_pton()}} or \code{\link[=addr_aton]{addr_aton()}}.
+}
+
+\section{Equality and ordering}{
+
+
+Two rows are equal when every field is, the codes, the embeddings and the
+registry stamp included. A field that is \code{NA} on both sides counts as equal.
+Only the row of a missing address is itself missing: \code{is.na()} is \code{TRUE} for
+it, and comparing it gives \code{NA}. \code{unique()}, \code{duplicated()} and, from R 4.2.0
+on, \code{match()} and \code{\%in\%} follow the same rule.
+
+\code{\link[=sort]{sort()}} and \code{\link[base:order]{order()}} put equal rows together, by the text of
+the block and then of the other fields. The order means nothing more.
+\code{sort()} keeps the rows of missing addresses, and puts them last.
 }
 
 \examples{

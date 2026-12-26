@@ -628,8 +628,20 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #'
 #' @param x A `raddr_address` vector.
 #'
-#' @return A `raddr_class` vector, one element per address. Every field is `NA`
-#'   for a missing address.
+#' @section Equality and ordering:
+#'
+#' Two rows are equal when every field is, the codes, the embeddings and the
+#' registry stamp included. A field that is `NA` on both sides counts as equal.
+#' Only the row of a missing address is itself missing: `is.na()` is `TRUE` for
+#' it, and comparing it gives `NA`. `unique()`, `duplicated()` and, from R 4.2.0
+#' on, `match()` and `%in%` follow the same rule.
+#'
+#' [sort()] and [`order()`][base::order] put equal rows together, by the text of
+#' the block and then of the other fields. The order means nothing more.
+#' `sort()` keeps the rows of missing addresses, and puts them last.
+#'
+#' @return A `raddr_class` vector, one element per address. For a missing
+#'   address `codes` and `embeddings` are empty and every other field is `NA`.
 #'
 #' @seealso [addr_category()] and [addr_embeddings()] for single fields,
 #'   [addr_registry()] and [addr_address_space()] for the data behind the
@@ -1009,6 +1021,81 @@ obj_print_footer.raddr_class <- function(x, ...) {
 #' @export
 as.data.frame.raddr_class <- function(x, ...) {
   vec_data(x)
+}
+
+# --- Equality and order ------------------------------------------------------
+#
+# vctrs' own proxy is all sixteen fields. `termination_date` is NA in nearly
+# every row, so no row equalled itself, and the two list fields are empty rather
+# than NA for a missing address, so no row was missing either (#33). One key per
+# row answers all three questions the same way.
+
+#' @export
+vec_proxy_equal.raddr_class <- function(x, ...) {
+  class_key(x)
+}
+
+#' @export
+vec_proxy_compare.raddr_class <- function(x, ...) {
+  class_key(x)
+}
+
+# Ranked first, as for a `raddr_parse`: base orders text by the locale.
+#' @export
+vec_proxy_order.raddr_class <- function(x, ...) {
+  vctrs::vec_rank(class_key(x), ties = "dense", incomplete = "na")
+}
+
+#' @export
+sort.raddr_class <- function(x, decreasing = FALSE, na.last = TRUE, ...) {
+  sort.default(x, decreasing = decreasing, na.last = na.last, ...)
+}
+
+# Conditional for the reason given at `mtfrm.raddr_address`.
+#' @exportS3Method NULL
+#' @rawNamespace if (getRversion() >= "4.2.0") S3method(mtfrm, raddr_class)
+mtfrm.raddr_class <- function(x) {
+  class_key(x)
+}
+
+# Every field of a row as one string, NA for a missing address. A missing value
+# in a field gets a mark of its own, because "IANA states nothing here" is part
+# of the answer. The separators are control characters, which no registry text
+# and no code has in it.
+class_key <- function(x) {
+  fields <- lapply(vec_data(x), identity)
+  known <- !is.na(fields$registry)
+  fields$codes <- list_key(fields$codes, identity)
+  fields$embeddings <- list_key(fields$embeddings, function(rows) {
+    paste(
+      field(rows, "kind"), field(rows, "role"),
+      addr_format(field(rows, "address")), field(rows, "category"),
+      sep = "\r"
+    )
+  })
+  key <- do.call(paste, c(lapply(unname(fields), function(value) {
+    value <- as.character(value)
+    value[is.na(value)] <- "\001"
+    value
+  }), sep = "\n"))
+  key[!known] <- NA_character_
+  key
+}
+
+# One string per element of a list of vectors. The elements are joined first and
+# turned to text once, because most of them are empty.
+list_key <- function(x, to_text) {
+  sizes <- vctrs::list_sizes(x)
+  out <- rep("", length(sizes))
+  if (any(sizes > 0L)) {
+    at <- rep(seq_along(sizes), sizes)
+    text <- to_text(vctrs::list_unchop(x))
+    joined <- vapply(
+      split(text, at), paste, character(1L), collapse = "\t"
+    )
+    out[sort(unique(at))] <- unname(joined)
+  }
+  out
 }
 
 #' @export
