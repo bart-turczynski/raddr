@@ -221,7 +221,10 @@ containing whitespace outright, where bare \code{aton} would accept it.}
 the opposite precedence, which is why \verb{0177.0.0.1} is \verb{127.0.0.1} here
 and \verb{177.0.0.1} under \code{addr_getaddrinfo()}. It is an Apple
 reading. Real curl refuses a URL with whitespace anywhere in the host,
-so this rejects any literal that contains some, in a zone ID too.}
+so this rejects any literal that contains some, in a zone ID too. Any
+other zone ID follows \code{addr_getaddrinfo()}, and there curl's URL layer
+differs: curl 8.7.1 refuses an empty zone ID and one of more than 15
+characters, and reads \verb{::1\%lo0\%en0}.}
 }
 
 The asymmetry in that second fallback is not a slip. curl's URL layer

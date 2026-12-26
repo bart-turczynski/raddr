@@ -43,6 +43,7 @@
 * `hex_to_addr()` and `binary_to_addr()` give a `raddr_error_type` for the wrong type, and so do `bytes_to_addr()` and `integer_to_addr()` for an address or a data frame (#39).
 * `hex_to_addr()` reads whitespace before `0x`, a missing embedding is `NA` as text, and the zone of Apple's scope lift no longer depends on `options(scipen)` (#39).
 * `?addr_classify` shows how to write the codes and embeddings to a CSV file; `write.csv()` leaves out their text (#39).
+* `?dialects` says where `addr_curl()` differs from curl on a zone ID: an empty one, one of more than 15 characters, and two in one address (#42).
 
 # raddr 0.1.2
 

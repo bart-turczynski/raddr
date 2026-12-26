@@ -1,4 +1,5 @@
-# What Apple's curl makes of whitespace in an address (#14). Run on macOS, from
+# What Apple's curl makes of whitespace in an address (#14), and of a zone ID
+# that is empty, long or double (#42). Run on macOS, from
 # the project root, after a curl upgrade:
 #
 #     Rscript data-raw/oracle-curl-whitespace.R \
@@ -29,12 +30,19 @@ literals <- c(
   "2130706433 x", "0x7f.1", "0x7f.1 ", "4294967296", "4294967296 ",
   "::1", "::1 ", " ::1", "::1 x", ":: 1",
   "fe80::1%lo0", "fe80::1%lo0 ", "fe80::1%lo0\t", "fe80::1% lo0",
-  "fe80::1%l o0", "fe80::1 %lo0"
+  "fe80::1%l o0", "fe80::1 %lo0",
+  "fe80::1%", "::1%abcdefghijklmno", "::1%abcdefghijklmnop", "::1%lo0%en0"
 )
 
 ask <- function(literal) {
   v6 <- grepl(":", literal, fixed = TRUE)
-  host <- gsub("%", "%25", literal, fixed = TRUE)
+  # curl also takes a bare "%" here, and "%25" with nothing after it is the zone
+  # ID "25" to it, so an empty zone ID can only be written bare.
+  host <- if (endsWith(literal, "%")) {
+    literal
+  } else {
+    gsub("%", "%25", literal, fixed = TRUE)
+  }
   if (v6) {
     host <- paste0("[", host, "]")
   }

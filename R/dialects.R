@@ -154,7 +154,10 @@
 #'     the opposite precedence, which is why `0177.0.0.1` is `127.0.0.1` here
 #'     and `177.0.0.1` under `addr_getaddrinfo()`. It is an Apple
 #'     reading. Real curl refuses a URL with whitespace anywhere in the host,
-#'     so this rejects any literal that contains some, in a zone ID too.}
+#'     so this rejects any literal that contains some, in a zone ID too. Any
+#'     other zone ID follows `addr_getaddrinfo()`, and there curl's URL layer
+#'     differs: curl 8.7.1 refuses an empty zone ID and one of more than 15
+#'     characters, and reads `::1%lo0%en0`.}
 #' }
 #'
 #' The asymmetry in that second fallback is not a slip. curl's URL layer
