@@ -145,8 +145,11 @@ integer_digits <- function(x) {
     s <- format(x, notation = "dec")
   } else if (is.character(x) && !is.object(x)) {
     s <- x
-  } else if (is.numeric(x) && !is.object(x)) {
-    v <- as.numeric(x)
+  } else if (is.numeric(x) && !inherits(x, "integer64")) {
+    # With a class or without one. The text of a <hexmode> is base 16, that of
+    # an <octmode> base 8, and a round double's is "1e+05" (#36). An `integer64`
+    # keeps its bits in a double, so it goes by its text below.
+    v <- as.numeric(unclass(x))
     ok <- !is.na(v) & is.finite(v) & v >= 0 & v <= 2^53 & v == floor(v)
     s <- rep(NA_character_, length(v))
     # Adding zero is what normalizes IEEE negative zero, which `0 * -1` and
@@ -155,8 +158,8 @@ integer_digits <- function(x) {
     # "-0", which the digit scan below would then reject. Zero is zero.
     s[ok] <- sprintf("%.0f", v[ok] + 0)
   } else {
-    # Anything else that can say what its digits are, `bit64::integer64`
-    # included; its `as.character()` is exact.
+    # Anything else that can say what its digits are: a factor by its labels,
+    # and `bit64::integer64`, whose `as.character()` is exact.
     s <- as.character(x)
   }
 
@@ -256,8 +259,9 @@ integer_digits <- function(x) {
 #'
 #' @param x For `addr_to_integer()`, a `raddr_address` vector. For
 #'   `integer_to_addr()`, a character vector of decimal digits, a numeric
-#'   vector, or anything whose `as.character()` is decimal digits -- a
-#'   `bignum::biginteger()`, for instance. Not a `raw` vector; see below.
+#'   vector, whose class if any is ignored, or anything else whose
+#'   `as.character()` is decimal digits -- a `bignum::biginteger()`, for
+#'   instance. Not a `raw` vector; see below.
 #' @param output One of `"character"` (the default), `"double"` or `"bignum"`.
 #' @param family The family the number is to be read as: `"v4"`, `"v6"` or
 #'   `"v6_4in6"`, length 1 or `length(x)`. Required.

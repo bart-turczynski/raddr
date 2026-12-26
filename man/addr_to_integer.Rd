@@ -12,8 +12,9 @@ integer_to_addr(x, family)
 \arguments{
 \item{x}{For \code{addr_to_integer()}, a \code{raddr_address} vector. For
 \code{integer_to_addr()}, a character vector of decimal digits, a numeric
-vector, or anything whose \code{as.character()} is decimal digits -- a
-\code{bignum::biginteger()}, for instance. Not a \code{raw} vector; see below.}
+vector, whose class if any is ignored, or anything else whose
+\code{as.character()} is decimal digits -- a \code{bignum::biginteger()}, for
+instance. Not a \code{raw} vector; see below.}
 
 \item{output}{One of \code{"character"} (the default), \code{"double"} or \code{"bignum"}.}
 
