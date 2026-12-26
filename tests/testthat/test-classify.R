@@ -1409,3 +1409,20 @@ test_that("the u-byte rule is graded must and fires on no other mechanism", {
   )
   expect_false(any(fired))
 })
+
+test_that("a multicast address is not ISATAP, whatever its low bits (#40)", {
+  x <- addr_pton(c(
+    "ff02::5efe:7f00:1", "ff0e::200:5efe:a00:1", "ff00::5efe:7f00:1",
+    "ffff:ffff:ffff:ffff:0:5efe:7f00:1"
+  ))
+  expect_true(all(is.na(addr_embedded_kind(x))))
+  expect_identical(lengths(addr_embeddings(x)), rep(0L, 4L))
+  # The last address before ff00::/8, and unicast ones.
+  unicast <- addr_pton(c(
+    "feff:ffff:ffff:ffff:0:5efe:7f00:1", "fe80::5efe:7f00:1",
+    "2001:db8::200:5efe:7f00:1"
+  ))
+  expect_identical(
+    as.character(addr_embedded_kind(unicast)), rep("isatap", 3L)
+  )
+})

@@ -290,8 +290,12 @@ embedded_kind_of <- function(x) {
   # section 5.1.1 forbids `bitwAnd()` on a word, which reads 0x80000000 as NA.
   # `%in%` is exact on the raw pattern, and that pattern is not a permitted
   # interface identifier, so it correctly does not match.
+  #
+  # Only a unicast address has an interface identifier (RFC 4291 section 2.5.1).
+  # In ff00::/8 the same bits are part of a group ID (section 2.7) (#40).
   family <- field(x, "family")
   isatap <- is.na(kinds) & !is.na(family) & family != "v4" &
+    address_word(x, 1L) < 0xff000000 &
     field(x, "w3") %in% isatap_iid$permitted
   kinds[isatap] <- "isatap"
 
