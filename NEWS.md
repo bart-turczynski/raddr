@@ -36,6 +36,7 @@
 * `integer_to_addr()` reads a number with a class, such as `hexmode` or `I()`, by its value. It read the text, which could be another number or `NA` (#36).
 * `addr_within()` with a block per address now takes time in proportion to the rows. The time grew with the square of the rows (#35).
 * `addr_classify()` records now have one key for `==`, `<`, `sort()`, `order()`, `unique()`, `is.na()` and, from R 4.2.0, `%in%`. `sort()` dropped every row, and no missing address was `NA` (#33).
+* `?raddr_address` and `vignette("introduction")` say how to group rows by address: base `split()`, `ave()`, `table()` and `tapply()` need `format(x)` (#38).
 
 # raddr 0.1.2
 

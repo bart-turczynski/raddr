@@ -299,6 +299,22 @@ inside a function whose name says nothing about parsing — and picking a dialec
 invisibly is the failure mode raddr exists to make impossible. Take one reading
 yourself, and the choice is in your code where you can see it.
 
+## Addresses in a data frame
+
+An address vector is a column like any other for `[`, `order()`, `unique()` and
+`merge()`. Grouping in base R is the exception: `split()`, `ave()`, `table()` and
+`tapply()` read the vector as a list of its fields, and give wrong groups or an
+error. Group by the text instead:
+
+```{r}
+log <- data.frame(n = c(1, 10, 100))
+log$ip <- addr_strict(c("1.1.1.1", "2.2.2.2", "1.1.1.1"))
+tapply(log$n, format(log$ip), sum)
+```
+
+To add rows, use `vctrs::vec_rbind()` or `dplyr::bind_rows()`; base `rbind()`
+doesn't work on such a column. See `?raddr_address`.
+
 ## Facts, not verdicts
 
 raddr reports. It returns no risk score, no allow/deny decision, and no "most

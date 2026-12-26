@@ -79,3 +79,20 @@ test_that("an address matches text by its canonical spelling, without a zone", {
   # as.character() and format() keep the zone.
   expect_identical(as.character(x)[[2]], "fe80::1%en0")
 })
+
+test_that("grouping by the text is what the help says it is (#38)", {
+  df <- data.frame(n = c(1, 10, 100, 1000))
+  df$ip <- addr_strict(c("1.1.1.1", "2.2.2.2", "1.1.1.1", NA))
+  key <- format(df$ip)
+  expect_identical(
+    lapply(split(df$n, key), sum), list(`1.1.1.1` = 101, `2.2.2.2` = 10)
+  )
+  expect_identical(nrow(split(df, key)[[1L]]), 2L)
+  expect_identical(as.integer(table(key)), c(2L, 1L))
+  expect_identical(ave(df$n[-4L], key[-4L], FUN = sum), c(101, 10, 101))
+  expect_identical(vctrs::vec_rbind(df, df)$ip, c(df$ip, df$ip))
+  # Two zones are two texts and one address.
+  zoned <- addr_pton(c("fe80::1%lo0", "fe80::1%en0", "fe80::2"))
+  expect_length(split(1:3, format(zoned)), 3L)
+  expect_identical(as.integer(vctrs::vec_group_id(zoned)), c(1L, 1L, 2L))
+})
