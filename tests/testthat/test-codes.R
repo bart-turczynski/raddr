@@ -364,7 +364,8 @@ test_that("an address with a port has a group that is not a hextet (#41)", {
   p <- addr_parse(c(
     "1.2.3.4:80", "::1.2.3.4:5", "1.2:1.2.3.4", "1.2.3.4:"
   ))
-  for (dialect in setdiff(raddr_dialects, c("aton", "aton_glibc", "aton_musl"))) {
+  no_ipv6 <- c("aton", "aton_glibc", "aton_musl")
+  for (dialect in setdiff(raddr_dialects, no_ipv6)) {
     codes <- unname(addr_codes(p, dialect))
     expect_identical(codes, rep(list("bad_hextet"), 4L), info = dialect)
   }

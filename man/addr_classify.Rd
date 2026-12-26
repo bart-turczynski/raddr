@@ -202,7 +202,8 @@ Two rows are equal when every field is, the codes, the embeddings and the
 registry stamp included. A field that is \code{NA} on both sides counts as equal.
 Only the row of a missing address is itself missing: \code{is.na()} is \code{TRUE} for
 it, and comparing it gives \code{NA}. \code{unique()}, \code{duplicated()} and, from R 4.2.0
-on, \code{match()} and \code{\%in\%} follow the same rule.
+on, \code{match()} and \code{\%in\%} follow the same rule. To compare a classification
+with text, take one field of it, or its \code{format()}.
 
 \code{\link[=sort]{sort()}} and \code{\link[base:order]{order()}} put equal rows together, by the text of
 the block and then of the other fields. The order means nothing more.

@@ -12,7 +12,7 @@ integer_to_addr(x, family)
 \arguments{
 \item{x}{For \code{addr_to_integer()}, a \code{raddr_address} vector. For
 \code{integer_to_addr()}, a character vector of decimal digits, a numeric
-vector, whose class if any is ignored, or anything else whose
+vector, such as a \code{hexmode}, by its value, or anything else whose
 \code{as.character()} is decimal digits -- a \code{bignum::biginteger()}, for
 instance. Not a \code{raw} vector; see below.}
 
@@ -92,8 +92,9 @@ this reason, so the round trip is unaffected.
 two different addresses: \code{3221225985} is \verb{192.0.2.1} as IPv4, and as a
 128-bit value the deprecated IPv4-compatible \verb{::192.0.2.1} (RFC 4291 §2.5.5).
 The IPv4-mapped \verb{::ffff:192.0.2.1} is neither: its integer is
-\code{281473902969345}. Nothing in the digits says which, so raddr does not guess -- \code{ipaddress::integer_to_ip()} takes
-\code{is_ipv6 = NULL} and infers one.
+\code{281473902969345}. Nothing in the digits says which, so raddr does
+not guess -- \code{ipaddress::integer_to_ip()} takes \code{is_ipv6 = NULL} and infers
+one.
 
 \code{family} accepts \code{"v4"}, \code{"v6"} and \code{"v6_4in6"}, scalar or one per element,
 and takes the factor from \code{\link[=addr_family]{addr_family()}} directly. \code{"v6"} and \code{"v6_4in6"}
@@ -115,9 +116,10 @@ Like the other decoders in \code{\link[=addr_to_bytes]{addr_to_bytes()}}, \code{
 nothing about a \emph{value} it cannot read: the answer is a missing address, and
 \code{TRUE} and \code{FALSE} are such values, so a column of nothing but \code{NA} works. An
 address, a parse record, a data frame and a \code{raw} vector are the wrong \emph{type}
-and error. A \code{raw} vector is the case worth naming, because its \code{as.character()}
-is hexadecimal -- reading \code{as.raw(16)} as a number would silently yield
-\verb{0.0.0.10}. Bytes go to \code{\link[=bytes_to_addr]{bytes_to_addr()}}, which knows they are bytes.
+and error. A \code{raw} vector is the case worth naming, because its
+\code{as.character()} is hexadecimal -- reading \code{as.raw(16)} as a number would
+silently yield \verb{0.0.0.10}. Bytes go to \code{\link[=bytes_to_addr]{bytes_to_addr()}}, which knows they
+are bytes.
 }
 
 \examples{

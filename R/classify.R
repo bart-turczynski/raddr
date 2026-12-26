@@ -644,7 +644,8 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #' registry stamp included. A field that is `NA` on both sides counts as equal.
 #' Only the row of a missing address is itself missing: `is.na()` is `TRUE` for
 #' it, and comparing it gives `NA`. `unique()`, `duplicated()` and, from R 4.2.0
-#' on, `match()` and `%in%` follow the same rule.
+#' on, `match()` and `%in%` follow the same rule. To compare a classification
+#' with text, take one field of it, or its `format()`.
 #'
 #' [sort()] and [`order()`][base::order] put equal rows together, by the text of
 #' the block and then of the other fields. The order means nothing more.
@@ -1082,14 +1083,8 @@ mtfrm.raddr_class <- function(x) {
 class_key <- function(x) {
   fields <- lapply(vec_data(x), identity)
   known <- !is.na(fields$registry)
-  fields$codes <- list_key(fields$codes, identity)
-  fields$embeddings <- list_key(fields$embeddings, function(rows) {
-    paste(
-      field(rows, "kind"), field(rows, "role"),
-      addr_format(field(rows, "address")), field(rows, "category"),
-      sep = "\r"
-    )
-  })
+  fields$codes <- list_key(fields$codes, unlist)
+  fields$embeddings <- list_key(fields$embeddings, embedding_key)
   key <- do.call(paste, c(lapply(unname(fields), function(value) {
     value <- as.character(value)
     value[is.na(value)] <- "\001"
@@ -1099,20 +1094,40 @@ class_key <- function(x) {
   key
 }
 
-# One string per element of a list of vectors. The elements are joined first and
-# turned to text once, because most of them are empty.
+# One string per element of a list of vectors. `to_text` gets the elements that
+# are not empty as a plain list, and gives one string for each of their rows.
 list_key <- function(x, to_text) {
   sizes <- vctrs::list_sizes(x)
   out <- rep("", length(sizes))
-  if (any(sizes > 0L)) {
-    at <- rep(seq_along(sizes), sizes)
-    text <- to_text(vctrs::list_unchop(x))
-    joined <- vapply(
-      split(text, at), paste, character(1L), collapse = "\t"
-    )
-    out[sort(unique(at))] <- unname(joined)
+  filled <- which(sizes > 0L)
+  if (!length(filled)) {
+    return(out)
   }
+  text <- to_text(unclass(x)[filled])
+  at <- rep(filled, sizes[filled])
+  out[at] <- text
+  # Only a row with more than one string has anything to join.
+  several <- at %in% filled[sizes[filled] > 1L]
+  joined <- vapply(
+    split(text[several], at[several]), paste, character(1L), collapse = "\t"
+  )
+  out[as.integer(names(joined))] <- joined
   out
+}
+
+# The rows of a list of `raddr_embedding`, one string for each. The fields are
+# taken out of the records by hand: combining the records through vctrs costs a
+# method call per element, which is a minute for 100,000 of them.
+embedding_key <- function(rows) {
+  part <- function(from, name) lapply(from, .subset2, name)
+  address <- part(rows, "address")
+  fields <- c(
+    lapply(c("kind", "role", "category"), function(name) part(rows, name)),
+    lapply(c("family", "w1", "w2", "w3", "w4"), function(name) {
+      part(address, name)
+    })
+  )
+  do.call(paste, c(lapply(fields, unlist), sep = "\r"))
 }
 
 #' @export

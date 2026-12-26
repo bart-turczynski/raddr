@@ -250,8 +250,9 @@ integer_digits <- function(x) {
 #' two different addresses: `3221225985` is `192.0.2.1` as IPv4, and as a
 #' 128-bit value the deprecated IPv4-compatible `::192.0.2.1` (RFC 4291 §2.5.5).
 #' The IPv4-mapped `::ffff:192.0.2.1` is neither: its integer is
-#' `281473902969345`. Nothing in the digits says which, so raddr does not guess -- `ipaddress::integer_to_ip()` takes
-#' `is_ipv6 = NULL` and infers one.
+#' `281473902969345`. Nothing in the digits says which, so raddr does
+#' not guess -- `ipaddress::integer_to_ip()` takes `is_ipv6 = NULL` and infers
+#' one.
 #'
 #' `family` accepts `"v4"`, `"v6"` and `"v6_4in6"`, scalar or one per element,
 #' and takes the factor from [addr_family()] directly. `"v6"` and `"v6_4in6"`
@@ -271,13 +272,14 @@ integer_digits <- function(x) {
 #' nothing about a *value* it cannot read: the answer is a missing address, and
 #' `TRUE` and `FALSE` are such values, so a column of nothing but `NA` works. An
 #' address, a parse record, a data frame and a `raw` vector are the wrong *type*
-#' and error. A `raw` vector is the case worth naming, because its `as.character()`
-#' is hexadecimal -- reading `as.raw(16)` as a number would silently yield
-#' `0.0.0.10`. Bytes go to [bytes_to_addr()], which knows they are bytes.
+#' and error. A `raw` vector is the case worth naming, because its
+#' `as.character()` is hexadecimal -- reading `as.raw(16)` as a number would
+#' silently yield `0.0.0.10`. Bytes go to [bytes_to_addr()], which knows they
+#' are bytes.
 #'
 #' @param x For `addr_to_integer()`, a `raddr_address` vector. For
 #'   `integer_to_addr()`, a character vector of decimal digits, a numeric
-#'   vector, whose class if any is ignored, or anything else whose
+#'   vector, such as a `hexmode`, by its value, or anything else whose
 #'   `as.character()` is decimal digits -- a `bignum::biginteger()`, for
 #'   instance. Not a `raw` vector; see below.
 #' @param output One of `"character"` (the default), `"double"` or `"bignum"`.

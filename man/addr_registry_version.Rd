@@ -98,9 +98,9 @@ There is no \code{addr_registry_refresh()}. raddr performs no network access at
 all: the registries change about once a year and the whole vendored
 payload is 30 KB, so shipping it outright is a cleaner claim than network
 code that defaults to off. A newer IANA edit reaches you only through a newer
-raddr release. Upgrading helps when such a release exists; when it doesn't move
-the older of the two dates, \code{addr_registry_outdated()} stays \code{TRUE} after an
-upgrade, and that \code{TRUE} needs no action.
+raddr release. Upgrading helps when such a release exists; when it doesn't
+move the older of the two dates, \code{addr_registry_outdated()} stays \code{TRUE}
+after an upgrade, and that \code{TRUE} needs no action.
 }
 
 \examples{

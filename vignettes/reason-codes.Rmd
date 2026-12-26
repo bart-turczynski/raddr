@@ -133,9 +133,10 @@ here. A *trailing* dot is a different case with its own code, because the
 dialects disagree about that one.
 
 Apple's and glibc's `inet_aton()` stop at the first whitespace character, so
-`aton` and `aton_glibc` judge only what stands before it. A leading space leaves
-nothing there, which is an empty part to them: ` 1.2.3.4` gets this code. For
-the same reason `1. 2.3.4` gets `trailing_dot`.
+`aton`, `aton_glibc` and the dialects that fall back to them judge only what
+stands before it. A leading space leaves nothing there, which is an empty part
+to them: ` 1.2.3.4` gets this code. For the same reason `1. 2.3.4` gets
+`trailing_dot`.
 
 ```{r}
 codes_by_dialect(".1.2.3")

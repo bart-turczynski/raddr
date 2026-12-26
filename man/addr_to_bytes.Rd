@@ -95,7 +95,9 @@ No RFC defines a \verb{0x}-prefixed address encoding; it is a presentation
 convention, so raddr reads it and does not write it.
 
 ASCII whitespace -- \verb{c000 0201}, or a binary string spaced per octet -- is
-stripped on input by both string decoders. Nothing else is normalized away.
+stripped on input by both string decoders. Some Unicode spaces are stripped
+as well, depending on the system and the locale; don't rely on that. Nothing
+else is normalized away.
 }
 
 \examples{

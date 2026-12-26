@@ -784,7 +784,7 @@ test_that("names on the input leave no trace in the record (#34)", {
 
   other <- addr_parse("::1")
   expect_identical(addr_input(c(named, other)), c("1.2.3.4", NA, "x", "::1"))
-  expect_identical(named[1] == other, FALSE)
+  expect_false(named[1] == other)
   other[1] <- named[1]
   expect_identical(other, plain[1])
   for (dialect in c("strict", "getaddrinfo", "aton_musl", "curl_musl")) {

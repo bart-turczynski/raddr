@@ -73,7 +73,7 @@ test_that("sort() and order() keep the rows and put equal ones together", {
   sorted <- sort(cl)
   expect_length(sorted, length(cl))
   expect_identical(which(is.na(sorted)), length(cl) - 1:0)
-  expect_identical(sorted, cl[order(cl)])
+  expect_identical(sorted, cl[order(cl)]) # nolint: sort_linter. Compares both.
   expect_length(sort(cl, na.last = NA), length(cl) - 2L)
   expect_length(rle(class_ids(sorted)[1:14])$lengths, length(unique(id)) - 1L)
 
@@ -91,4 +91,16 @@ test_that("an empty classification has an empty answer", {
   expect_identical(is.na(none), logical())
   expect_identical(none == none, logical())
   expect_length(sort(none), 0L)
+})
+
+test_that("one embedding among many rows costs little", {
+  skip_on_cran()
+  skip_on_covr()
+  # Combining the embeddings through vctrs was a method call per row, empty ones
+  # included: over 15 seconds for each of these.
+  x <- rep(addr_strict("8.8.8.8"), 20000L)
+  one <- addr_classify(vctrs::vec_assign(x, 1L, addr_strict("64:ff9b::a00:1")))
+  all <- addr_classify(rep(addr_strict("64:ff9b::a00:1"), 20000L))
+  expect_lt(system.time(is.na(one))[["user.self"]], 3)
+  expect_lt(system.time(is.na(all))[["user.self"]], 5)
 })

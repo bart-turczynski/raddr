@@ -242,9 +242,9 @@ addr_address_space <- function() {
 #' all: the registries change about once a year and the whole vendored
 #' payload is 30 KB, so shipping it outright is a cleaner claim than network
 #' code that defaults to off. A newer IANA edit reaches you only through a newer
-#' raddr release. Upgrading helps when such a release exists; when it doesn't move
-#' the older of the two dates, `addr_registry_outdated()` stays `TRUE` after an
-#' upgrade, and that `TRUE` needs no action.
+#' raddr release. Upgrading helps when such a release exists; when it doesn't
+#' move the older of the two dates, `addr_registry_outdated()` stays `TRUE`
+#' after an upgrade, and that `TRUE` needs no action.
 #'
 #' @param max_age Days since IANA's last recorded edit beyond which
 #'   `addr_registry_outdated()` returns `TRUE`. Default 365.

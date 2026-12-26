@@ -1794,7 +1794,7 @@ invisible to a prefix table and raddr may only ever say `nat64_wk` or
    `0.0.0.0` or `0.0.0.1`. The threshold is a registry fact, not a heuristic, and
    both shipped in-house guards already use it.
 3. **A prefix outranks the ISATAP interface identifier.** RFC 5214 §6.1 makes
-   ISATAP a pattern that can sit under *any* `/64`, including one already
+   ISATAP a pattern that can sit under *any* unicast `/64`, including one already
    assigned to another mechanism, so `2002:c000:201:0:0:5efe:1.2.3.4` is `6to4`.
    A prefix is an assignment; an interface identifier is a convention inside one.
 
@@ -2168,7 +2168,7 @@ zone indices are strictly local to a node and nothing in the octets can carry
 one (research 08 round-trip failure 1).
 
 **Input leniency is three named things and no others.** Uppercase hex, because
-RFC 3596 §2.5 and RFC 2874 §2.2.1 print their own examples in uppercase; an
+hex digits have no case and RFC 2874 §2.2.1 prints its examples in uppercase; an
 optional `0x`, which is a presentation convention with no RFC behind it, read
 and never written; and whitespace grouping, which research 08 §4 calls cosmetic.
 Nothing else is normalized away.

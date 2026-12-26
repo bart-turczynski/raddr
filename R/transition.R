@@ -156,7 +156,7 @@ raddr_transition_embeddings <- local({
     ),
 
     # RFC 5214 section 6.1. Not a prefix at all -- an interface-identifier
-    # pattern that can sit under any /64, which is why ISATAP has an embedding
+    # pattern under any unicast /64, which is why ISATAP has an embedding
     # but no row in the prefix table. The pattern itself is `isatap_iid` below.
     transition_embedding_row("isatap", "embedded", NA_integer_, 96L, 32L),
 
@@ -210,7 +210,7 @@ isatap_iid <- list(
 # assert an extraction that does not exist.
 #
 # ISATAP has the opposite shape: a geometry with no prefix. RFC 5214 section 6.1
-# makes it an interface-identifier pattern that can sit under any /64, so it has
+# makes it an interface-identifier pattern under any unicast /64, so it has
 # no row in the prefix table and is matched by `isatap_iid` instead.
 transition_geometry_kind <- c(
   ipv4_mapped = "ipv4_mapped",
@@ -321,8 +321,8 @@ nat64_prefix_lengths <- sort(unique(
 #'     /48 and /56 the embedded address **straddles the reserved u-byte** at
 #'     bits 64-71 and arrives in two segments, most significant first.}
 #'   \item{ISATAP has an embedding but no prefix}{it is an interface-identifier
-#'     pattern (`0000:5efe` or `0200:5efe`) that can sit under any unicast `/64`.
-#'     A multicast address has no interface identifier.}
+#'     pattern (`0000:5efe` or `0200:5efe`) that can sit under any unicast
+#'     `/64`. A multicast address has no interface identifier.}
 #' }
 #'
 #' @param what Which table to return: `"prefixes"` (default) or `"embeddings"`.

@@ -54,8 +54,9 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' the same address named on two interfaces. Query [addr_zone()] when the
 #' interface matters.
 #'
-#' `unique()` and `duplicated()` of an address vector follow the same rule. So do
-#' `match()`, `%in%`, `merge()`, `setdiff()` and `intersect()` from R 4.2.0 on.
+#' `unique()` and `duplicated()` of an address vector follow the same rule. So
+#' do `match()`, `%in%`, `merge()`, `setdiff()` and `intersect()` from R 4.2.0
+#' on.
 #' **On R 4.1 their answer is wrong for every address**: base R compares the
 #' stored fields there, not the addresses. Use [vctrs::vec_in()] and
 #' [vctrs::vec_match()], which work everywhere.
@@ -158,7 +159,7 @@ raddr_address <- function(w1 = integer(),
   fields <- vec_recycle_common(w1, w2, w3, w4, family, zone)
   words <- lapply(fields[1:4], widen_word)
   family <- fields[[5L]]
-  outside <- family %in% "v4" &
+  outside <- !is.na(family) & family == "v4" &
     (words[[1L]] != 0 | words[[2L]] != 0 | words[[3L]] != 0)
   if (any(outside)) {
     abort(

@@ -72,8 +72,9 @@ does not participate}: \verb{fe80::1\%lo0} equals \verb{fe80::1\%en0}, because t
 the same address named on two interfaces. Query \code{\link[=addr_zone]{addr_zone()}} when the
 interface matters.
 
-\code{unique()} and \code{duplicated()} of an address vector follow the same rule. So do
-\code{match()}, \code{\%in\%}, \code{merge()}, \code{setdiff()} and \code{intersect()} from R 4.2.0 on.
+\code{unique()} and \code{duplicated()} of an address vector follow the same rule. So
+do \code{match()}, \code{\%in\%}, \code{merge()}, \code{setdiff()} and \code{intersect()} from R 4.2.0
+on.
 \strong{On R 4.1 their answer is wrong for every address}: base R compares the
 stored fields there, not the addresses. Use \code{\link[vctrs:vec_in]{vctrs::vec_in()}} and
 \code{\link[vctrs:vec_match]{vctrs::vec_match()}}, which work everywhere.
