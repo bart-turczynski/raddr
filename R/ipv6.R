@@ -184,16 +184,22 @@ take_ipv6_tail <- function(body, live, mask, rules, codes) {
     # newline before its final colon would keep everything from that newline on,
     # and the dot counts below would then be compared against the wrong piece.
     last <- sub("(?s)^.*:", "", body[dotted], perl = TRUE)
-    # Every dot must be inside the final piece; "::1.2.3.4:5" is not a tail.
+    # Every dot must be inside the final piece. In "::1.2.3.4:5" and
+    # "1.2.3.4:80" some group before it has the dots, so there is no tail to
+    # judge: that group is not a hextet (#41).
     dots_total <- nchar(body[dotted]) -
       nchar(gsub(".", "", body[dotted], fixed = TRUE))
     dots_last <- nchar(last) - nchar(gsub(".", "", last, fixed = TRUE))
     quad <- parse_ipv4_addr(last, rules$tail)
-    usable <- quad$ok & dots_total == dots_last
+    is_tail <- dots_total == dots_last
+    usable <- quad$ok & is_tail
     where <- which(dotted)
     live[where] <- usable
+    elsewhere <- logical(n)
+    elsewhere[where] <- !is_tail
+    mask <- mark_first(mask, elsewhere, "bad_hextet", codes)
     unusable <- logical(n)
-    unusable[where] <- !usable
+    unusable[where] <- is_tail & !quad$ok
     mask <- mark_first(mask, unusable, "bad_embedded_ipv4", codes)
     if (any(usable)) {
       keep <- where[usable]

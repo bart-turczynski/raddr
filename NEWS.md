@@ -38,6 +38,7 @@
 * `addr_classify()` records now have one key for `==`, `<`, `sort()`, `order()`, `unique()`, `is.na()` and, from R 4.2.0, `%in%`. `sort()` dropped every row, and no missing address was `NA` (#33).
 * `?raddr_address` and `vignette("introduction")` say how to group rows by address: base `split()`, `ave()`, `table()` and `tapply()` need `format(x)` (#38).
 * `addr_embedded_kind()`, `addr_embeddings()` and `addr_classify()` no longer report ISATAP for a multicast address, which has no interface identifier (#40).
+* An address with a port, such as `1.2.3.4:80`, now has code `bad_hextet`, not `bad_embedded_ipv4`. The help for `empty_part` and `trailing_dot` covers whitespace under `aton` (#41).
 
 # raddr 0.1.2
 

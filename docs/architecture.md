@@ -1128,7 +1128,7 @@ vocabulary, because its own is fixed downstream.
 | `empty_group` | `parse` | RFC 4291 §2.2 | a stray colon leaves a group empty |
 | `bad_elision` | `parse` | RFC 4291 §2.2 | more than one `::`, or a `:::` run |
 | `wrong_group_count` | `parse` | RFC 4291 §2.2 | the literal does not resolve to exactly eight groups |
-| `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail fails the dialect's own IPv4 rules |
+| `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail, after the last colon, fails the dialect's own IPv4 rules |
 | `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which the `getaddrinfo` and curl dialects refuse outright, `curl` in the zone ID too (§3.2); any other dialect, where a stored one found an address (§5.2.1) |
 | `invalid_encoding` | `parse` | RFC 3629 §3; R `Encoding()` | the element is invalid in its declared encoding or marked `"bytes"`, so no dialect reads it (§5.2.1) |
 | `nat64_wk_embedded_not_global` | `classify` | RFC 6052 §3.1 | the NAT64 well-known prefix carries a non-global embedded IPv4 |

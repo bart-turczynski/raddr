@@ -132,6 +132,11 @@ concatenation bug upstream rather than a deliberate spelling.
 here. A *trailing* dot is a different case with its own code, because the
 dialects disagree about that one.
 
+Apple's and glibc's `inet_aton()` stop at the first whitespace character, so
+`aton` and `aton_glibc` judge only what stands before it. A leading space leaves
+nothing there, which is an empty part to them: ` 1.2.3.4` gets this code. For
+the same reason `1. 2.3.4` gets `trailing_dot`.
+
 ```{r}
 codes_by_dialect(".1.2.3")
 ```
@@ -320,7 +325,9 @@ addr_reading(p, "pton")
 
 *Meaning.* A group is not one to four hexadecimal digits.
 
-*Why it is a signal.* It catches both non-hex characters and over-long groups.
+*Why it is a signal.* It catches both non-hex characters and over-long groups,
+and the most common one, an address with a port: in `1.2.3.4:80` the colon makes
+the address a group of an IPv6 literal, and it is not a hextet.
 
 *Detection and precision.* Note that `aton` raises nothing at all here, and
 that is not an oversight. `inet_aton` is an `AF_INET` parser: it has no
@@ -329,6 +336,7 @@ not a code, and it is why there is no `no_ipv6_reading` in the vocabulary.
 
 ```{r}
 codes_by_dialect("g::1")
+codes_by_dialect("1.2.3.4:80")
 addr_outcome(addr_parse("g::1"), "aton")
 ```
 
@@ -382,7 +390,7 @@ codes_by_dialect("1:2:3:4:5:6:7")
 ### `bad_embedded_ipv4`
 
 *Meaning.* The dotted-quad tail is not an address under this dialect's rules
-for one.
+for one. The tail is what stands after the last colon.
 
 *Why it is a signal.* It is the one place the two families meet, and the
 dialects don't judge the tail by one shared grammar. `strict` and `pton` use
@@ -391,8 +399,8 @@ their own IPv4 rules. `whatwg` has a stricter rule for the tail than for a host:
 
 *Detection and precision.* A tail that one dialect reads as an address can be a
 `bad_embedded_ipv4` to another — `::ffff:1.2.3.04` is fine to `pton` and not to
-`strict`. The IPv4
-codes are not repeated on the outer literal; you get this code instead.
+`strict`. The IPv4 codes are not repeated on the outer literal; you get this
+code instead.
 
 ```{r}
 codes_by_dialect("::ffff:1.2.3.999")

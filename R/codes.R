@@ -98,7 +98,11 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "empty_part", "parse", "RFC 3986 section 3.2.2",
-      "Two consecutive dots, or a leading dot, leave a part empty."
+      paste(
+        "Two consecutive dots, or a leading dot, leave a part empty. A dialect",
+        "that stops at whitespace judges only what stands before it, so a",
+        "leading space leaves everything empty."
+      )
     ),
     raddr_codes_row(
       "empty_hex", "parse", "WHATWG URL, IPv4 number parser",
@@ -114,7 +118,10 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "trailing_dot", "parse", "WHATWG URL, IPv4 parser",
-      "The literal ends in a dot that this dialect does not drop."
+      paste(
+        "The literal ends in a dot that this dialect does not drop. To a",
+        "dialect that stops at whitespace, it ends there."
+      )
     ),
     # --- IPv6 -----------------------------------------------------------------
     raddr_codes_row(
@@ -157,7 +164,10 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "bad_hextet", "parse", "RFC 4291 section 2.2",
-      "A group is not one to four hexadecimal digits."
+      paste(
+        "A group is not one to four hexadecimal digits. An IPv4 address before",
+        "a colon, as in 1.2.3.4:80, is such a group."
+      )
     ),
     raddr_codes_row(
       "empty_group", "parse", "RFC 4291 section 2.2",
@@ -173,7 +183,10 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "bad_embedded_ipv4", "parse", "RFC 4291 section 2.2",
-      "The dotted-quad tail is not an address under this dialect's IPv4 rules."
+      paste(
+        "The dotted-quad tail, after the last colon, is not an address under",
+        "this dialect's IPv4 rules."
+      )
     ),
     # An AF_INET-only dialect has no objection to a colon literal, it has no
     # reading of one -- so that is a `not_an_address` outcome and not a code.
