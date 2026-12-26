@@ -54,11 +54,15 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' the same address named on two interfaces. Query [addr_zone()] when the
 #' interface matters.
 #'
-#' `unique()` and `duplicated()` follow the same rule. So do `match()`, `%in%`,
-#' `merge()`, `setdiff()` and `intersect()` from R 4.2.0 on. On R 4.1, and in
-#' `factor()` on every version of R, base R compares the text instead, and the
-#' text has the zone in it. There, use
-#' [vctrs::vec_in()] and [vctrs::vec_match()], which work everywhere.
+#' `unique()` and `duplicated()` of an address vector follow the same rule. So do
+#' `match()`, `%in%`, `merge()`, `setdiff()` and `intersect()` from R 4.2.0 on.
+#' **On R 4.1 their answer is wrong for every address**: base R compares the
+#' stored fields there, not the addresses. Use [vctrs::vec_in()] and
+#' [vctrs::vec_match()], which work everywhere.
+#'
+#' `factor()` compares the text, and the text has the zone in it.
+#' `unique()` and `duplicated()` of a data frame with more than one column see
+#' the zone too.
 #'
 #' Compare addresses with addresses. `x %in% "fe80::1%en0"` compares with text,
 #' and an address is matched to text by its canonical spelling without a zone,

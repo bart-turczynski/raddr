@@ -91,9 +91,14 @@ percent-decodes the host, then applies domain-to-ASCII (IDNA, which also
 turns full-width digits and dots into ASCII ones), and only then looks for an
 address. \code{addr_whatwg()} does the last step alone: it
 answers \code{NA} for \verb{127.0.0.\%31}, and \verb{127.0.0.1} for the decoded host. curl
-percent-decodes a host as well, and \code{addr_curl()} doesn't. Pass both the
-host as a URL parser returns it. An \code{NA}, or the status \code{not_an_address},
-for a host that was not decoded says nothing about what it names.
+percent-decodes a host as well, and builds with IDN support also map it;
+\code{addr_curl()} does neither.
+
+So take the host out of the URL, percent-decode it once, apply IDNA, and
+remove the port and the brackets around an IPv6 address. Many URL parsers do
+only some of this: curl's returns \verb{[::1]} with its brackets. An \code{NA}, or the
+status \code{malformed} or \code{not_an_address}, for a host that was not prepared this
+way says nothing about what it names.
 }
 
 \section{In reality}{

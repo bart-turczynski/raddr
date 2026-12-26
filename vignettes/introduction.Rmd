@@ -54,12 +54,6 @@ not a degraded version of the first.
 Each is an ordinary function over a character vector, returning an address
 vector with `NA` wherever that dialect refuses:
 
-`strict`, `pton` and `aton` read the text as it stands. A browser has two steps
-before the one that `whatwg` models: it percent-decodes the host and converts it
-to ASCII (IDNA). raddr does neither, so decode the host of a URL first:
-`addr_whatwg("127.0.0.%31")` is `NA`, and the decoded host is `127.0.0.1`.
-`addr_curl()` needs a percent-decoded host too.
-
 ```{r}
 literals <- c("0177.0.0.1", "192.0.048.1", "4294967296")
 
@@ -68,6 +62,13 @@ addr_whatwg(literals)
 addr_pton(literals)
 addr_aton(literals)
 ```
+
+All of them read the text as it stands. A browser has two steps before the one
+that `whatwg` models: it percent-decodes the host and converts it to ASCII
+(IDNA). raddr does neither, so prepare the host of a URL first: decode it once,
+apply IDNA, and remove the port and the brackets of an IPv6 address.
+`addr_whatwg("127.0.0.%31")` is `NA`, and the decoded host is `127.0.0.1`. See
+`?dialects`.
 
 The dialect is chosen by calling a named function. There is deliberately no
 `strict = FALSE` argument and no mode buried in `...`, because an argument is
@@ -301,8 +302,8 @@ yourself, and the choice is in your code where you can see it.
 
 ## Addresses in a data frame
 
-An address vector is a column like any other for `[`, `order()`, `unique()` and
-`merge()`. Grouping in base R is the exception: `split()`, `ave()`, `table()` and
+An address vector is a column like any other for `[`, `order()` and a `merge()`
+by that column alone. To join by more columns, use dplyr. Grouping in base R is another exception: `split()`, `ave()`, `table()` and
 `tapply()` read the vector as a list of its fields, and give wrong groups or an
 error. Group by the text instead:
 

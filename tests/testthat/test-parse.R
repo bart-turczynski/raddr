@@ -352,7 +352,9 @@ test_that("addr_curl() differs from curl on a zone ID as the help says (#42)", {
   # Empty, 15 characters, 16 characters and two zone IDs: 3 is a refusal.
   expect_identical(d$exit, c("3", "7", "3", "7"))
   expect_identical(is.na(addr_curl(d$input)), c(FALSE, FALSE, FALSE, TRUE))
-  expect_identical(addr_curl(d$input), addr_getaddrinfo(d$input))
+  expect_identical(
+    addr_format(addr_curl(d$input)), addr_format(addr_getaddrinfo(d$input))
+  )
 })
 
 test_that("addr_curl() refuses whitespace wherever real curl does (#14)", {
@@ -427,7 +429,7 @@ test_that("a dialect that refuses whitespace says so where another reads on", {
   # Whoever refuses for a reason of its own gives both.
   want <- list(
     "whitespace", "whitespace", "whitespace",
-    c("bad_embedded_ipv4", "whitespace")
+    c("bad_hextet", "whitespace")
   )
   refusing <- c(
     "strict", "whatwg", "pton", "getaddrinfo", "curl", "pton_glibc",

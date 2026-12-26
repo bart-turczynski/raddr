@@ -561,7 +561,7 @@ test_that("the fix does not reject a literal that only looks like it", {
 
 test_that("the lifted scope is written in digits whatever the options (#39)", {
   # as.character(10000) is "1e+04" under a low scipen, and 0x2710 is 10000.
-  old <- options(scipen = -10)
+  old <- options(scipen = -9)
   on.exit(options(old))
   x <- c("fe80:2710::1", "fe80:abcd::1", "fe80:1::1")
   expect_identical(addr_zone(addr_getaddrinfo(x)), c("10000", "43981", "1"))

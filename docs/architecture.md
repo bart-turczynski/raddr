@@ -922,8 +922,9 @@ ordering and equality stay consistent: `x == y` implies `vec_compare(x, y) == 0`
 
 Base `match()`, and with it `%in%`, `merge()`, `setdiff()` and `intersect()`,
 asks neither proxy. It compares `mtfrm()`, a generic since R 4.2.0, whose raddr
-method is the canonical text without the zone. R 4.1 has no such hook, and
-`factor()` compares `as.character()` on every version; the help says so.
+method is the canonical text without the zone. R 4.1 has no such hook and
+matches the six stored fields, so its answer is wrong for every address.
+`factor()` compares `as.character()` on every version. The help says both.
 
 #### 5.1.3 Rendering — two forms, and why both are public **[verified 2026-07-27]**
 

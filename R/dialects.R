@@ -32,9 +32,14 @@
 #' turns full-width digits and dots into ASCII ones), and only then looks for an
 #' address. `addr_whatwg()` does the last step alone: it
 #' answers `NA` for `127.0.0.%31`, and `127.0.0.1` for the decoded host. curl
-#' percent-decodes a host as well, and `addr_curl()` doesn't. Pass both the
-#' host as a URL parser returns it. An `NA`, or the status `not_an_address`,
-#' for a host that was not decoded says nothing about what it names.
+#' percent-decodes a host as well, and builds with IDN support also map it;
+#' `addr_curl()` does neither.
+#'
+#' So take the host out of the URL, percent-decode it once, apply IDNA, and
+#' remove the port and the brackets around an IPv6 address. Many URL parsers do
+#' only some of this: curl's returns `[::1]` with its brackets. An `NA`, or the
+#' status `malformed` or `not_an_address`, for a host that was not prepared this
+#' way says nothing about what it names.
 #'
 #' @section In reality:
 #'
