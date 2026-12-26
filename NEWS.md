@@ -1,5 +1,6 @@
 # raddr 0.1.2.9000
 
+* `%in%`, `match()`, `merge()`, `setdiff()` and `intersect()` now compare addresses as `==` does, without the zone. This needs R 4.2.0 or later; `vctrs::vec_in()` does it on every version (#32).
 * Printing an `addr_parse()` result, and errors that quote an argument, now escape control characters; an `ESC` in a zone ID reached the terminal (#27).
 * An address column in a `tibble`, or in `pillar::glimpse()`, now escapes control characters in a zone ID too; pillar is new in `Suggests` (#28).
 * `addr_aton()`, `addr_getaddrinfo()` and `addr_curl()` now reject a long number with an invalid digit anywhere; `example` plus 34 zeros was read as `0.0.0.0` (#10).

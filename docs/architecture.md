@@ -920,6 +920,11 @@ design. Consumers who want the embedded ordering sort on `addr_embedded()`.
 Zone is excluded from the comparison proxy as well as the equality proxy, so
 ordering and equality stay consistent: `x == y` implies `vec_compare(x, y) == 0`.
 
+Base `match()`, and with it `%in%`, `merge()`, `setdiff()` and `intersect()`,
+asks neither proxy. It compares `mtfrm()`, a generic since R 4.2.0, whose raddr
+method is the canonical text without the zone. R 4.1 has no such hook, and
+`factor()` compares `as.character()` on every version; the help says so.
+
 #### 5.1.3 Rendering — two forms, and why both are public **[verified 2026-07-27]**
 
 `addr_format()` is RFC 5952 canonical and is what `format()`, `print()` and

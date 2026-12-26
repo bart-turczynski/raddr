@@ -54,6 +54,17 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' the same address named on two interfaces. Query [addr_zone()] when the
 #' interface matters.
 #'
+#' `unique()` and `duplicated()` follow the same rule. So do `match()`, `%in%`,
+#' `merge()`, `setdiff()` and `intersect()` from R 4.2.0 on. On R 4.1, and in
+#' `factor()` on every version of R, base R compares the text instead, and the
+#' text has the zone in it. There, use
+#' [vctrs::vec_in()] and [vctrs::vec_match()], which work everywhere.
+#'
+#' Compare addresses with addresses. `x %in% "fe80::1%en0"` compares with text,
+#' and an address is matched to text by its canonical spelling without a zone,
+#' so text with a zone matches nothing. Read the text first, for example with
+#' [addr_pton()].
+#'
 #' Ordering is **total**, so [sort()] and [`order()`][base::order] work on a
 #' vector mixing families: IPv4 sorts before IPv6, and the 4-in-6 form sorts
 #' with IPv6 by its full 128 bits. Ordering agrees with equality -- `x == y`
@@ -390,6 +401,18 @@ vec_proxy_equal.raddr_address <- function(x, ...) {
 #' @export
 vec_proxy_compare.raddr_address <- function(x, ...) {
   addr_proxy_compare(x)
+}
+
+# What base match() compares, and with it %in%, merge(), setdiff() and
+# intersect(): the canonical text without the zone, so that they give the answer
+# of `==` (#32). Without a method, match() compares as.character(), which writes
+# the zone. The generic is new in R 4.2.0, and registering a method for one that
+# does not exist stops the package from loading, hence the condition.
+#' @exportS3Method NULL
+#' @rawNamespace if (getRversion() >= "4.2.0") S3method(mtfrm, raddr_address)
+mtfrm.raddr_address <- function(x) {
+  field(x, "zone") <- rep(NA_character_, vec_size(x))
+  addr_format(x)
 }
 
 # --- Printing ----------------------------------------------------------------

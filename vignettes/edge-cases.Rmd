@@ -138,7 +138,9 @@ addr_zone(addr_pton("fe80::1%25lo0"))
 An RFC 4007 zone ID names an interface, not an address, so it is stored beside
 the bits and takes no part in equality. Two addresses differing only by zone are
 the same address, and `addr_zone()` is the only thing that tells them apart —
-including in a deduplication, a join, or a `unique()` call.
+including in a deduplication, a join, or a `unique()` call. Before R 4.2.0,
+base R's `%in%`, `match()` and `merge()` compare the text, zone included, and
+`factor()` does so on every version; `vctrs::vec_in()` works everywhere.
 
 The percent-encoded `%25lo0` form was RFC 6874's answer to putting a zone in a
 URI. Note the third line above: raddr reads a zone as **literal text and does

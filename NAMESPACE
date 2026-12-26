@@ -92,6 +92,7 @@ export(is_raddr_class)
 export(is_raddr_embedding)
 export(is_raddr_parse)
 export(raddr_address)
+if (getRversion() >= "4.2.0") S3method(mtfrm, raddr_address)
 importFrom(rlang,
   abort,
   arg_match0,

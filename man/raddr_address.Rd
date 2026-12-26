@@ -69,6 +69,17 @@ does not participate}: \verb{fe80::1\%lo0} equals \verb{fe80::1\%en0}, because t
 the same address named on two interfaces. Query \code{\link[=addr_zone]{addr_zone()}} when the
 interface matters.
 
+\code{unique()} and \code{duplicated()} follow the same rule. So do \code{match()}, \code{\%in\%},
+\code{merge()}, \code{setdiff()} and \code{intersect()} from R 4.2.0 on. On R 4.1, and in
+\code{factor()} on every version of R, base R compares the text instead, and the
+text has the zone in it. There, use
+\code{\link[vctrs:vec_in]{vctrs::vec_in()}} and \code{\link[vctrs:vec_match]{vctrs::vec_match()}}, which work everywhere.
+
+Compare addresses with addresses. \code{x \%in\% "fe80::1\%en0"} compares with text,
+and an address is matched to text by its canonical spelling without a zone,
+so text with a zone matches nothing. Read the text first, for example with
+\code{\link[=addr_pton]{addr_pton()}}.
+
 Ordering is \strong{total}, so \code{\link[=sort]{sort()}} and \code{\link[base:order]{order()}} work on a
 vector mixing families: IPv4 sorts before IPv6, and the 4-in-6 form sorts
 with IPv6 by its full 128 bits. Ordering agrees with equality -- \code{x == y}
