@@ -147,7 +147,8 @@ URI. Note the third line above: raddr reads a zone as **literal text and does
 not percent-decode it**, so `%25lo0` yields the zone `"25lo0"`, not `"lo0"`.
 That is the honest reading — decoding would be a URL-layer step, and raddr never
 sees a URL — but it means zone text arriving from a URI needs decoding before it
-reaches raddr, or it will silently name a different interface.
+reaches raddr, or it will silently name a different interface. The same goes for
+the rest of the host: raddr percent-decodes nothing (`?dialects`).
 
 **RFC 9844 (August 2025) completely obsoletes RFC 6874 and drops the URI syntax
 entirely**, so there is no live standard for a zone in a URI. Browsers never

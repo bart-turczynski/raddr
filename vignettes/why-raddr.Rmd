@@ -47,6 +47,11 @@ Not one list, but what a *standard* requires ("on paper") versus what an
 | reality | `pton` | Apple `inet_pton` | **platform-varying** |
 | reality | `aton` | Apple `inet_aton` | **platform-varying** |
 
+`whatwg` starts where the address begins. The host parser has two earlier steps,
+percent-decoding and domain-to-ASCII (IDNA), which are not part of it, so decode
+the host of a URL first: `addr_whatwg("127.0.0.%31")` is `NA`, and the decoded host is
+`127.0.0.1`. `addr_curl()` needs a percent-decoded host too.
+
 Two more dialects are precedence orderings over those reality primitives, not
 separate parsers:
 

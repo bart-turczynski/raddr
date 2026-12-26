@@ -17,11 +17,23 @@
 #'     octets, no leading zeros, no hex, no octal, no short form. This is what
 #'     Python's `ipaddress`, Go and Rust accept. It is **not** what
 #'     `inet_pton()` accepts, although the two are often conflated.}
-#'   \item{`addr_whatwg()`}{The WHATWG URL host parser -- what browsers do. Hex
-#'     and octal parts, one to four parts with the last filling the remainder,
-#'     and one trailing dot dropped, so `1.2.3.` is `1.2.0.3`. Values above
-#'     2^32 - 1 are rejected rather than wrapped.}
+#'   \item{`addr_whatwg()`}{The address part of the WHATWG URL host parser --
+#'     what browsers do once a host is decoded. Hex and octal parts, one to
+#'     four parts with the last filling the remainder, and one trailing dot
+#'     dropped, so `1.2.3.` is `1.2.0.3`. Values above 2^32 - 1 are rejected
+#'     rather than wrapped. See the next section for what comes before it.}
 #' }
+#'
+#' @section Decode the host of a URL first:
+#'
+#' raddr reads address literals, not URLs. The WHATWG host parser first
+#' percent-decodes the host, then applies domain-to-ASCII (IDNA, which also
+#' turns full-width digits and dots into ASCII ones), and only then looks for an
+#' address. `addr_whatwg()` does the last step alone: it
+#' answers `NA` for `127.0.0.%31`, and `127.0.0.1` for the decoded host. curl
+#' percent-decodes a host as well, and `addr_curl()` doesn't. Pass both the
+#' host as a URL parser returns it. An `NA`, or the status `not_an_address`,
+#' for a host that was not decoded says nothing about what it names.
 #'
 #' @section In reality:
 #'

@@ -74,11 +74,25 @@ function is harder to helpfully default away than an argument is.
 octets, no leading zeros, no hex, no octal, no short form. This is what
 Python's \code{ipaddress}, Go and Rust accept. It is \strong{not} what
 \code{inet_pton()} accepts, although the two are often conflated.}
-\item{\code{addr_whatwg()}}{The WHATWG URL host parser -- what browsers do. Hex
-and octal parts, one to four parts with the last filling the remainder,
-and one trailing dot dropped, so \verb{1.2.3.} is \verb{1.2.0.3}. Values above
-2^32 - 1 are rejected rather than wrapped.}
+\item{\code{addr_whatwg()}}{The address part of the WHATWG URL host parser --
+what browsers do once a host is decoded. Hex and octal parts, one to
+four parts with the last filling the remainder, and one trailing dot
+dropped, so \verb{1.2.3.} is \verb{1.2.0.3}. Values above 2^32 - 1 are rejected
+rather than wrapped. See the next section for what comes before it.}
 }
+}
+
+\section{Decode the host of a URL first}{
+
+
+raddr reads address literals, not URLs. The WHATWG host parser first
+percent-decodes the host, then applies domain-to-ASCII (IDNA, which also
+turns full-width digits and dots into ASCII ones), and only then looks for an
+address. \code{addr_whatwg()} does the last step alone: it
+answers \code{NA} for \verb{127.0.0.\%31}, and \verb{127.0.0.1} for the decoded host. curl
+percent-decodes a host as well, and \code{addr_curl()} doesn't. Pass both the
+host as a URL parser returns it. An \code{NA}, or the status \code{not_an_address},
+for a host that was not decoded says nothing about what it names.
 }
 
 \section{In reality}{

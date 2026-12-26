@@ -54,6 +54,12 @@ not a degraded version of the first.
 Each is an ordinary function over a character vector, returning an address
 vector with `NA` wherever that dialect refuses:
 
+`strict`, `pton` and `aton` read the text as it stands. A browser has two steps
+before the one that `whatwg` models: it percent-decodes the host and converts it
+to ASCII (IDNA). raddr does neither, so decode the host of a URL first:
+`addr_whatwg("127.0.0.%31")` is `NA`, and the decoded host is `127.0.0.1`.
+`addr_curl()` needs a percent-decoded host too.
+
 ```{r}
 literals <- c("0177.0.0.1", "192.0.048.1", "4294967296")
 
