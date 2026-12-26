@@ -73,12 +73,32 @@ function is harder to helpfully default away than an argument is.
 \item{\code{addr_strict()}}{The RFC dotted-quad grammar: exactly four decimal
 octets, no leading zeros, no hex, no octal, no short form. This is what
 Python's \code{ipaddress}, Go and Rust accept. It is \strong{not} what
-\code{inet_pton()} accepts, although the two are often conflated.}
-\item{\code{addr_whatwg()}}{The WHATWG URL host parser -- what browsers do. Hex
-and octal parts, one to four parts with the last filling the remainder,
-and one trailing dot dropped, so \verb{1.2.3.} is \verb{1.2.0.3}. Values above
-2^32 - 1 are rejected rather than wrapped.}
+Apple's \code{inet_pton()} accepts, although the two are often conflated.
+glibc's and musl's accept exactly this.}
+\item{\code{addr_whatwg()}}{The address part of the WHATWG URL host parser --
+what browsers do once a host is decoded. Hex and octal parts, one to
+four parts with the last filling the remainder, and one trailing dot
+dropped, so \verb{1.2.3.} is \verb{1.2.0.3}. Values above 2^32 - 1 are rejected
+rather than wrapped. See the next section for what comes before it.}
 }
+}
+
+\section{Decode the host of a URL first}{
+
+
+raddr reads address literals, not URLs. The WHATWG host parser first
+percent-decodes the host, then applies domain-to-ASCII (IDNA, which also
+turns full-width digits and dots into ASCII ones), and only then looks for an
+address. \code{addr_whatwg()} does the last step alone: it
+answers \code{NA} for \verb{127.0.0.\%31}, and \verb{127.0.0.1} for the decoded host. curl
+percent-decodes a host as well, and builds with IDN support also map it;
+\code{addr_curl()} does neither.
+
+So take the host out of the URL, percent-decode it once, apply IDNA, and
+remove the port and the brackets around an IPv6 address. Many URL parsers do
+only some of this: curl's returns \verb{[::1]} with its brackets. An \code{NA}, or the
+status \code{malformed} or \code{not_an_address}, for a host that was not prepared this
+way says nothing about what it names.
 }
 
 \section{In reality}{
@@ -203,10 +223,13 @@ reality primitives, not parsers in their own right:
 the one place the composition leaks: \code{getaddrinfo()} rejects an input
 containing whitespace outright, where bare \code{aton} would accept it.}
 \item{\code{addr_curl()}}{\code{aton}, falling back to \strong{\code{addr_getaddrinfo()}} --
-the opposite precedence, which is the whole reason \verb{192.0.048.1} reaches
-a host under curl that a browser refuses to dial. It is an Apple
+the opposite precedence, which is why \verb{0177.0.0.1} is \verb{127.0.0.1} here
+and \verb{177.0.0.1} under \code{addr_getaddrinfo()}. It is an Apple
 reading. Real curl refuses a URL with whitespace anywhere in the host,
-so this rejects any literal that contains some, in a zone ID too.}
+so this rejects any literal that contains some, in a zone ID too. Any
+other zone ID follows \code{addr_getaddrinfo()}, and there curl's URL layer
+differs: curl 8.7.1 refuses an empty zone ID and one of more than 15
+characters, and reads \verb{::1\%lo0\%en0}.}
 }
 
 The asymmetry in that second fallback is not a slip. curl's URL layer
@@ -260,7 +283,7 @@ image, libc, curl version and resolver backend in
 }
 
 \examples{
-# One string, one machine, three different hosts
+# One string, one machine, three different answers
 addr_strict("0177.0.0.1")
 addr_whatwg("0177.0.0.1")
 addr_pton("0177.0.0.1")

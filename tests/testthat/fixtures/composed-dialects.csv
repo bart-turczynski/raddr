@@ -239,12 +239,12 @@ input,dialect,address,family,outcome,codes,first
 1.2.3.4\sjunk,curl_glibc,,,rejected,whitespace,no
 1.2.3.4\sjunk,getaddrinfo_musl,,,rejected,whitespace,no
 1.2.3.4\sjunk,curl_musl,,,rejected,whitespace,no
-1.2.3.4\s:5,getaddrinfo,,,rejected,bad_embedded_ipv4 whitespace,no
-1.2.3.4\s:5,curl,,,rejected,bad_embedded_ipv4 whitespace,no
-1.2.3.4\s:5,getaddrinfo_glibc,,,rejected,bad_embedded_ipv4 whitespace,no
-1.2.3.4\s:5,curl_glibc,,,rejected,bad_embedded_ipv4 whitespace,no
-1.2.3.4\s:5,getaddrinfo_musl,,,rejected,bad_embedded_ipv4 whitespace,no
-1.2.3.4\s:5,curl_musl,,,rejected,bad_embedded_ipv4 whitespace,no
+1.2.3.4\s:5,getaddrinfo,,,rejected,bad_hextet whitespace,no
+1.2.3.4\s:5,curl,,,rejected,bad_hextet whitespace,no
+1.2.3.4\s:5,getaddrinfo_glibc,,,rejected,bad_hextet whitespace,no
+1.2.3.4\s:5,curl_glibc,,,rejected,bad_hextet whitespace,no
+1.2.3.4\s:5,getaddrinfo_musl,,,rejected,bad_hextet whitespace,no
+1.2.3.4\s:5,curl_musl,,,rejected,bad_hextet whitespace,no
 0177.1\sx,getaddrinfo,,,rejected,whitespace,no
 0177.1\sx,curl,,,rejected,whitespace,no
 0177.1\sx,getaddrinfo_glibc,,,rejected,whitespace,no
@@ -383,12 +383,12 @@ g::,curl_musl,,,rejected,bad_hextet,no
 ::1:,curl_glibc,,,rejected,empty_group,no
 ::1:,getaddrinfo_musl,,,rejected,empty_group,no
 ::1:,curl_musl,,,rejected,empty_group,no
-1.2.3.4:80,getaddrinfo,,,rejected,bad_embedded_ipv4,no
-1.2.3.4:80,curl,,,rejected,bad_embedded_ipv4,no
-1.2.3.4:80,getaddrinfo_glibc,,,rejected,bad_embedded_ipv4,no
-1.2.3.4:80,curl_glibc,,,rejected,bad_embedded_ipv4,no
-1.2.3.4:80,getaddrinfo_musl,,,rejected,bad_embedded_ipv4,no
-1.2.3.4:80,curl_musl,,,rejected,bad_embedded_ipv4,no
+1.2.3.4:80,getaddrinfo,,,rejected,bad_hextet,no
+1.2.3.4:80,curl,,,rejected,bad_hextet,no
+1.2.3.4:80,getaddrinfo_glibc,,,rejected,bad_hextet,no
+1.2.3.4:80,curl_glibc,,,rejected,bad_hextet,no
+1.2.3.4:80,getaddrinfo_musl,,,rejected,bad_hextet,no
+1.2.3.4:80,curl_musl,,,rejected,bad_hextet,no
 [::1],getaddrinfo,,,rejected,bad_hextet,no
 [::1],curl,,,rejected,bad_hextet,no
 [::1],getaddrinfo_glibc,,,rejected,bad_hextet,no

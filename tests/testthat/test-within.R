@@ -333,3 +333,43 @@ test_that("surrounding whitespace in a block is trimmed", {
   expect_true(addr_within_any(a, " 10.0.0.0/8 "))
   expect_true(addr_within_any(a, "\t10.0.0.0/8\n"))
 })
+
+test_that("one block per address is one step, not one pass per block (#35)", {
+  # The shared-block answer, asked with a different block in every position.
+  x <- addr_strict(c(
+    "10.0.0.1", "10.255.255.255", "11.0.0.0", "128.0.0.0", "2001:db8::1",
+    "::ffff:10.0.0.1", "::", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", NA
+  ))
+  blocks <- c(
+    "10.0.0.0/8", "0.0.0.0/0", "128.0.0.0/1", "10.0.0.1/32", "::/0",
+    "2001:db8::/32", "2001:db8::/33", "::ffff:0:0/96", "8000::/1",
+    "2001:db8::1/128", "::/127", "2001:db8::/64", "2001:db8::/65"
+  )
+  one <- vapply(
+    blocks, function(b) addr_within(x, b), logical(length(x)),
+    USE.NAMES = FALSE
+  )
+  xi <- rep(seq_along(x), length(blocks))
+  bi <- rep(seq_along(blocks), each = length(x))
+  expect_identical(addr_within(x[xi], blocks[bi]), as.vector(one))
+  # And one address against many blocks.
+  for (i in seq_along(x)) {
+    expect_identical(addr_within(x[i], blocks), one[i, ])
+  }
+})
+
+test_that("the comparison after parsing doesn't grow with the blocks (#35)", {
+  skip_on_cran()
+  skip_on_covr()
+  n <- 50000L
+  blocks <- sprintf(
+    "10.%d.%d.0/24", (seq_len(n) %/% 256L) %% 256L, seq_len(n) %% 256L
+  )
+  x <- addr_strict(sub("0/24$", "7", blocks))
+  # Reading the blocks is a cost of its own and grows with them, as it should.
+  # Everything beyond it was a pass over all rows per block: minutes here.
+  reading <- system.time(parse_within_blocks(blocks))[["user.self"]]
+  whole <- system.time(inside <- addr_within(x, blocks))[["user.self"]]
+  expect_true(all(inside))
+  expect_lt(whole, 3 * reading + 2)
+})

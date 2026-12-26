@@ -97,6 +97,8 @@ Three things follow for the status:
 \code{"12:30"} are both \code{malformed}.
 \item \code{not_an_address} does not say that the text is a valid name, or a harmless
 one. It says only that nothing here looked like an address.
+\item A host from a URL has to be percent-decoded and stripped of its brackets
+and port first; see "Decode the host of a URL first" in \link{dialects}.
 }
 }
 

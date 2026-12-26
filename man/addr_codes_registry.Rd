@@ -57,21 +57,21 @@ classification. Reported in the \code{codes} field of \code{\link[=addr_classify
 \itemize{
 \item \code{not_a_number} (parse): A dot-separated part is not a number in any radix this dialect reads.
 \item \code{leading_zero} (parse): A part carries a leading zero and this dialect forbids one.
-\item \code{empty_part} (parse): Two consecutive dots, or a leading dot, leave a part empty.
+\item \code{empty_part} (parse): Two consecutive dots, or a leading dot, leave a part empty. A dialect that stops at whitespace judges only what stands before it, so a leading space leaves everything empty.
 \item \code{empty_hex} (parse): A part is a digitless "0x" where this dialect requires digits.
 \item \code{out_of_range} (parse): A part exceeds the largest value its position can hold.
 \item \code{wrong_part_count} (parse): The number of dot-separated parts is not one this dialect accepts.
-\item \code{trailing_dot} (parse): The literal ends in a dot that this dialect does not drop.
+\item \code{trailing_dot} (parse): The literal ends in a dot that this dialect does not drop. To a dialect that stops at whitespace, it ends there.
 \item \code{zone_not_permitted} (parse): The literal carries a zone ID and this dialect has no zone ID at all.
 \item \code{multiple_zones} (parse): More than one "\%", so the zone ID has no single delimiter.
 \item \code{bad_zone} (parse): The zone ID is empty, contains whitespace, or is a number over 4294967295, and this dialect reads none of those.
 \item \code{zone_scope_not_permitted} (parse): The zone ID is a name and this dialect takes a name only on a link-local address or a multicast address of link scope or, under glibc, interface scope. It takes a number on any address.
 \item \code{zone_fold_host_dependent} (parse): The literal is a zoned fe80::/10 address. Apple's inet_pton() clears the second hextet and, where the zone names an interface on the host, writes that interface's index there, so the address bits it returns depend on the host. raddr accepts the literal, keeps the hextet as written and stores the zone beside the bits.
-\item \code{bad_hextet} (parse): A group is not one to four hexadecimal digits.
+\item \code{bad_hextet} (parse): A group is not one to four hexadecimal digits. An IPv4 address before a colon, as in 1.2.3.4:80, is such a group.
 \item \code{empty_group} (parse): A stray colon leaves a group empty.
 \item \code{bad_elision} (parse): More than one "::", or a ":::" run.
 \item \code{wrong_group_count} (parse): The literal does not resolve to exactly eight groups.
-\item \code{bad_embedded_ipv4} (parse): The dotted-quad tail is not an address under this dialect's IPv4 rules.
+\item \code{bad_embedded_ipv4} (parse): The dotted-quad tail, after the last colon, is not an address under this dialect's IPv4 rules.
 \item \code{whitespace} (parse): The literal contains whitespace, which this dialect rejects. A dialect other than the getaddrinfo and curl ones reports it only where inet_aton found an address in front of the whitespace.
 \item \code{invalid_encoding} (parse): The element is not readable text: its bytes are invalid in its declared encoding, or it is marked "bytes". No dialect reads it.
 \item \code{nat64_wk_embedded_not_global} (classify): The NAT64 well-known prefix carries a non-global embedded IPv4 address. Translators MUST NOT translate such packets and MUST drop them. The rule binds 64:ff9b::/96 alone -- never a network-specific prefix, and RFC 8215 section 5 says it does not reach 64:ff9b:1::/48.
@@ -92,7 +92,7 @@ classification. Reported in the \code{codes} field of \code{\link[=addr_classify
 \code{strength} records how much force the rule a code reports actually carries:
 \code{"must"}, \code{"should"}, \code{"may"} or \code{"unspecified"}. Reporting only the MUST
 rules would collapse a spectrum into a binary, which is the move raddr
-exists to refuse -- so a rule stated in weaker language is still reported,
+exists to refuse -- so a rule stated in weaker language can be reported too,
 and the grade is what says not to act on it as though it were a MUST.
 
 It is \code{NA} for every \code{parse} code, and that is the honest value rather than
@@ -107,7 +107,9 @@ Each \code{summary} says which case it is, so the grading can be checked rather
 than taken on trust.
 
 \code{"should"} has no member yet. The level is kept anyway, so that a consumer
-does not read \code{must} and \code{may} as the whole scale.
+does not read \code{must} and \code{may} as the whole scale. The list of rules is not
+complete either: RFC 6052 §2.2 says that the bits after an embedded IPv4
+address SHOULD be zero, and no code reports that they are not.
 }
 
 \examples{

@@ -363,7 +363,8 @@ gai_extract_scope <- function(a) {
     return(a)
   }
   zone <- field(a, "zone")
-  zone[at] <- ifelse(is.na(zone[at]), as.character(scope[at]), zone[at])
+  number <- sprintf("%d", as.integer(scope[at]))
+  zone[at] <- ifelse(is.na(zone[at]), number, zone[at])
   w1[at] <- w1[at] - scope[at]
 
   field(a, "w1") <- narrow_word(w1)

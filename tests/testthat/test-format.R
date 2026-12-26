@@ -139,16 +139,15 @@ test_that("5: the mixed form is the family's, not the spelling's", {
   )
 })
 
-test_that("5: the mixed form compresses its hex fields like any other", {
-  # A 4-in-6 family with a prefix other than ::ffff: is only reachable through
-  # the low-level constructor, but the renderer must not assume the prefix.
+test_that("5: the constructor can't ask for the mixed form either", {
+  # Its `family` says 32 or 128 bits, and the bits say the rest (#39).
   expect_identical(
     addr_format(raddr_address(1L, 2L, 3L, 4L, "v6_4in6")),
-    "0:1:0:2:0:3:0.0.0.4"
+    "0:1:0:2:0:3:0:4"
   )
   expect_identical(
     addr_format(raddr_address(0L, 0L, 0L, 16909060L, "v6_4in6")),
-    "::1.2.3.4"
+    "::102:304"
   )
 })
 

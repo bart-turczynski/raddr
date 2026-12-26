@@ -21,7 +21,7 @@ tools. For a hands-on tour, start with `vignette("introduction", package =
 
 ## The problem, in one string
 
-One literal, one machine, three different hosts:
+One literal, one machine, three different answers:
 
 ```
 "0177.0.0.1"
@@ -46,6 +46,11 @@ Not one list, but what a *standard* requires ("on paper") versus what an
 | paper | `whatwg` | WHATWG URL host parser; what browsers do | fixed, versioned spec |
 | reality | `pton` | Apple `inet_pton` | **platform-varying** |
 | reality | `aton` | Apple `inet_aton` | **platform-varying** |
+
+`whatwg` starts where the address begins. The host parser has two earlier steps,
+percent-decoding and domain-to-ASCII (IDNA), which are not part of it, so
+prepare the host of a URL first: `addr_whatwg("127.0.0.%31")` is `NA`, and the
+decoded host is `127.0.0.1`. `?dialects` lists the steps, for `addr_curl()` too.
 
 Two more dialects are precedence orderings over those reality primitives, not
 separate parsers:
@@ -91,7 +96,7 @@ parser rejects these two literals, and `getaddrinfo` reads `0177.0.0.1` as
 
 ### For IPv6 the disagreement inverts
 
-The two paper dialects disagree about IPv4 on six of the eight rows above. About
+The two paper dialects disagree about IPv4 on four of the eight rows above. About
 IPv6 they agree on every input measured, and all of the divergence moves to the
 reality side:
 
@@ -145,9 +150,9 @@ package.
 
 `ipaddress` is a good package and raddr does not replace it — the table above
 assigns CIDR set algebra to it permanently. But it answers a different question.
-It gives you *one* reading of a literal and is silent about the rest: it
-transforms `0177.0.0.1` into `177.0.0.1` without a word, which is exactly the
-transformation that changes which host you reach. raddr's premise is that
+It gives you *one* reading of a literal and is silent about the rest, and that
+reading is the one of the machine it runs on: measured with version 1.0.4,
+`0177.0.0.1` is `177.0.0.1` on macOS and `NA` on Linux. raddr's premise is that
 `0177.0.0.1` has several defensible answers and that you should see all of them.
 
 raddr is pure R, performs no network access, and depends on `vctrs` and `rlang`.

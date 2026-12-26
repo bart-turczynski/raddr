@@ -18,8 +18,10 @@ addr_within(x, blocks)
 platform. For \code{addr_within()} it is recycled against \code{x}.}
 }
 \value{
-A logical vector the length of \code{x}, \code{NA} where the address is
-missing.
+A logical vector, \code{NA} where the address is missing. For
+\code{addr_within_any()} it has the length of \code{x}. For \code{addr_within()} it has
+the common length of \code{x} and \code{blocks}, so one address and two blocks give
+two values.
 }
 \description{
 \code{addr_within()} tests each address against the block in the same position;

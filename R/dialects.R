@@ -16,12 +16,30 @@
 #'   \item{`addr_strict()`}{The RFC dotted-quad grammar: exactly four decimal
 #'     octets, no leading zeros, no hex, no octal, no short form. This is what
 #'     Python's `ipaddress`, Go and Rust accept. It is **not** what
-#'     `inet_pton()` accepts, although the two are often conflated.}
-#'   \item{`addr_whatwg()`}{The WHATWG URL host parser -- what browsers do. Hex
-#'     and octal parts, one to four parts with the last filling the remainder,
-#'     and one trailing dot dropped, so `1.2.3.` is `1.2.0.3`. Values above
-#'     2^32 - 1 are rejected rather than wrapped.}
+#'     Apple's `inet_pton()` accepts, although the two are often conflated.
+#'     glibc's and musl's accept exactly this.}
+#'   \item{`addr_whatwg()`}{The address part of the WHATWG URL host parser --
+#'     what browsers do once a host is decoded. Hex and octal parts, one to
+#'     four parts with the last filling the remainder, and one trailing dot
+#'     dropped, so `1.2.3.` is `1.2.0.3`. Values above 2^32 - 1 are rejected
+#'     rather than wrapped. See the next section for what comes before it.}
 #' }
+#'
+#' @section Decode the host of a URL first:
+#'
+#' raddr reads address literals, not URLs. The WHATWG host parser first
+#' percent-decodes the host, then applies domain-to-ASCII (IDNA, which also
+#' turns full-width digits and dots into ASCII ones), and only then looks for an
+#' address. `addr_whatwg()` does the last step alone: it
+#' answers `NA` for `127.0.0.%31`, and `127.0.0.1` for the decoded host. curl
+#' percent-decodes a host as well, and builds with IDN support also map it;
+#' `addr_curl()` does neither.
+#'
+#' So take the host out of the URL, percent-decode it once, apply IDNA, and
+#' remove the port and the brackets around an IPv6 address. Many URL parsers do
+#' only some of this: curl's returns `[::1]` with its brackets. An `NA`, or the
+#' status `malformed` or `not_an_address`, for a host that was not prepared this
+#' way says nothing about what it names.
 #'
 #' @section In reality:
 #'
@@ -138,10 +156,13 @@
 #'     the one place the composition leaks: `getaddrinfo()` rejects an input
 #'     containing whitespace outright, where bare `aton` would accept it.}
 #'   \item{`addr_curl()`}{`aton`, falling back to **`addr_getaddrinfo()`** --
-#'     the opposite precedence, which is the whole reason `192.0.048.1` reaches
-#'     a host under curl that a browser refuses to dial. It is an Apple
+#'     the opposite precedence, which is why `0177.0.0.1` is `127.0.0.1` here
+#'     and `177.0.0.1` under `addr_getaddrinfo()`. It is an Apple
 #'     reading. Real curl refuses a URL with whitespace anywhere in the host,
-#'     so this rejects any literal that contains some, in a zone ID too.}
+#'     so this rejects any literal that contains some, in a zone ID too. Any
+#'     other zone ID follows `addr_getaddrinfo()`, and there curl's URL layer
+#'     differs: curl 8.7.1 refuses an empty zone ID and one of more than 15
+#'     characters, and reads `::1%lo0%en0`.}
 #' }
 #'
 #' The asymmetry in that second fallback is not a slip. curl's URL layer
@@ -197,7 +218,7 @@
 #'   invalid in their declared encoding, leaving other elements unchanged.
 #'
 #' @examples
-#' # One string, one machine, three different hosts
+#' # One string, one machine, three different answers
 #' addr_strict("0177.0.0.1")
 #' addr_whatwg("0177.0.0.1")
 #' addr_pton("0177.0.0.1")
@@ -252,19 +273,20 @@ read_text <- function(x, arg = "x", call = rlang::caller_env()) {
 # class goes. Attributes are read with attr() rather than names() or dim(),
 # which a class may define for itself. Everything else is vctrs' decision: a
 # factor and an untyped `NA` convert, and a number or a list does not.
-as_text <- function(x, arg, call) {
+as_text <- function(x, arg, call, hint = not_text_hint(x, arg)) {
   if (is.null(x)) {
     return(character())
   }
   if (is.character(x) && is.object(x) && !has_shape(x) && !is_bignum(x)) {
-    labels <- attr(x, "names", exact = TRUE)
     attributes(x) <- NULL
-    names(x) <- labels
   }
-  tryCatch(
+  text <- tryCatch(
     vec_cast(x, character(), x_arg = arg),
-    vctrs_error = function(cnd) abort_not_text(cnd, x, arg, call)
+    vctrs_error = function(cnd) abort_not_text(cnd, hint, call)
   )
+  # Names kept here would be stored inside the parse record, whose fields then
+  # have two types: one with names and one without (#34).
+  unname(text)
 }
 
 has_shape <- function(x) {
@@ -279,10 +301,10 @@ is_bignum <- function(x) {
 
 # vctrs' own condition, so whoever catches its classes still does, with
 # raddr's class and what to do instead.
-abort_not_text <- function(cnd, x, arg, call) {
+abort_not_text <- function(cnd, hint, call) {
   cnd$message <- paste0(
     conditionMessage(cnd), "\n",
-    rlang::format_error_bullets(c(i = not_text_hint(x, arg)))
+    rlang::format_error_bullets(c(i = hint))
   )
   # Set here and not in vec_cast(), because a class's own cast can drop it.
   cnd$call <- rlang::error_call(call)

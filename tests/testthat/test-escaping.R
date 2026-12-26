@@ -128,6 +128,8 @@ for (locale in list(utf8_locales, "C")) {
 }
 
 test_that("a tibble column is as wide as the text it shows", {
+  # It pins how pillar lays out a table, which a new version of it may change.
+  skip_on_cran()
   skip_without_pillar()
   address <- addr_pton(c("::1", "fe80::1%a\nb", NA))
   shown <- format(address_tibble(address), width = 80)

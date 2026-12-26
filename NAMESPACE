@@ -17,12 +17,16 @@ S3method(obj_print_footer,raddr_class)
 S3method(obj_print_footer,raddr_parse)
 S3method(pillar::format_glimpse,raddr_address)
 S3method(pillar::pillar_shaft,raddr_address)
+S3method(sort,raddr_class)
 S3method(sort,raddr_parse)
 S3method(vec_cast,raddr_address.raddr_address)
 S3method(vec_proxy_compare,raddr_address)
+S3method(vec_proxy_compare,raddr_class)
 S3method(vec_proxy_compare,raddr_parse)
 S3method(vec_proxy_equal,raddr_address)
+S3method(vec_proxy_equal,raddr_class)
 S3method(vec_proxy_equal,raddr_parse)
+S3method(vec_proxy_order,raddr_class)
 S3method(vec_proxy_order,raddr_parse)
 S3method(vec_ptype2,raddr_address.raddr_address)
 S3method(vec_ptype_abbr,raddr_address)
@@ -92,6 +96,8 @@ export(is_raddr_class)
 export(is_raddr_embedding)
 export(is_raddr_parse)
 export(raddr_address)
+if (getRversion() >= "4.2.0") S3method(mtfrm, raddr_address)
+if (getRversion() >= "4.2.0") S3method(mtfrm, raddr_class)
 importFrom(rlang,
   abort,
   arg_match0,
@@ -117,7 +123,9 @@ importFrom(vctrs,
   vec_ptype2,
   vec_ptype_abbr,
   vec_ptype_full,
+  vec_recycle,
   vec_recycle_common,
   vec_size,
+  vec_size_common,
   vec_slice
 )

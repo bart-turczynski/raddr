@@ -359,3 +359,32 @@ test_that("only a rule set that models Apple's fold emits its code", {
 test_that("a 32nd code trips the ceiling", {
   expect_error(code_bits_for(paste0("code", seq_len(32L))), "31")
 })
+
+test_that("an address with a port has a group that is not a hextet (#41)", {
+  p <- addr_parse(c(
+    "1.2.3.4:80", "::1.2.3.4:5", "1.2:1.2.3.4", "1.2.3.4:"
+  ))
+  no_ipv6 <- c("aton", "aton_glibc", "aton_musl")
+  for (dialect in setdiff(raddr_dialects, no_ipv6)) {
+    codes <- unname(addr_codes(p, dialect))
+    expect_identical(codes, rep(list("bad_hextet"), 4L), info = dialect)
+  }
+  # A tail is what stands after the last colon, and is judged as before.
+  for (literal in c("::ffff:1.2.3.999", "::1.2.3", "::.", "::1.2.3.4.")) {
+    expect_identical(
+      addr_codes(addr_parse(literal), "strict"), list("bad_embedded_ipv4"),
+      info = literal
+    )
+  }
+})
+
+test_that("aton judges what stands before the first whitespace (#41)", {
+  codes <- addr_codes(addr_parse(c(" 1.2.3.4", "1. 2.3.4")), "aton")
+  expect_identical(codes, list("empty_part", "trailing_dot"))
+  registry <- addr_codes_registry()
+  for (code in c("empty_part", "trailing_dot")) {
+    expect_match(
+      registry$summary[registry$code == code], "whitespace", fixed = TRUE
+    )
+  }
+})

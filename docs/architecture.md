@@ -920,6 +920,12 @@ design. Consumers who want the embedded ordering sort on `addr_embedded()`.
 Zone is excluded from the comparison proxy as well as the equality proxy, so
 ordering and equality stay consistent: `x == y` implies `vec_compare(x, y) == 0`.
 
+Base `match()`, and with it `%in%`, `merge()`, `setdiff()` and `intersect()`,
+asks neither proxy. It compares `mtfrm()`, a generic since R 4.2.0, whose raddr
+method is the canonical text without the zone. R 4.1 has no such hook and
+matches the six stored fields, so its answer is wrong for every address.
+`factor()` compares `as.character()` on every version. The help says both.
+
 #### 5.1.3 Rendering — two forms, and why both are public **[verified 2026-07-27]**
 
 `addr_format()` is RFC 5952 canonical and is what `format()`, `print()` and
@@ -1123,7 +1129,7 @@ vocabulary, because its own is fixed downstream.
 | `empty_group` | `parse` | RFC 4291 §2.2 | a stray colon leaves a group empty |
 | `bad_elision` | `parse` | RFC 4291 §2.2 | more than one `::`, or a `:::` run |
 | `wrong_group_count` | `parse` | RFC 4291 §2.2 | the literal does not resolve to exactly eight groups |
-| `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail fails the dialect's own IPv4 rules |
+| `bad_embedded_ipv4` | `parse` | RFC 4291 §2.2 | the dotted-quad tail, after the last colon, fails the dialect's own IPv4 rules |
 | `whitespace` | `parse` | POSIX `getaddrinfo(3)` | whitespace in the address, which the `getaddrinfo` and curl dialects refuse outright, `curl` in the zone ID too (§3.2); any other dialect, where a stored one found an address (§5.2.1) |
 | `invalid_encoding` | `parse` | RFC 3629 §3; R `Encoding()` | the element is invalid in its declared encoding or marked `"bytes"`, so no dialect reads it (§5.2.1) |
 | `nat64_wk_embedded_not_global` | `classify` | RFC 6052 §3.1 | the NAT64 well-known prefix carries a non-global embedded IPv4 |
@@ -1788,7 +1794,7 @@ invisible to a prefix table and raddr may only ever say `nat64_wk` or
    `0.0.0.0` or `0.0.0.1`. The threshold is a registry fact, not a heuristic, and
    both shipped in-house guards already use it.
 3. **A prefix outranks the ISATAP interface identifier.** RFC 5214 §6.1 makes
-   ISATAP a pattern that can sit under *any* `/64`, including one already
+   ISATAP a pattern that can sit under *any* unicast `/64`, including one already
    assigned to another mechanism, so `2002:c000:201:0:0:5efe:1.2.3.4` is `6to4`.
    A prefix is an assignment; an interface identifier is a convention inside one.
 
@@ -2043,8 +2049,9 @@ The second is the denylist question and the one with the performance target
 There is one search over blocks, and it is `addr_classify()`'s: it finds which
 block holds an address, and `addr_within_any()` keeps whether there is one (#19).
 `addr_within()` keeps its own comparison and searches nothing, so there is
-something to hold the search against. The two share the prefix arithmetic, which
-the tests check against bit strings instead.
+something to hold the search against. It compares all rows at once, word by
+word, so its time grows with the rows whatever the number of blocks (#35). The
+prefix arithmetic of both is checked against bit strings.
 
 **A block is the question being asked, so a bad block errors.** This is the one
 place raddr's decoders do not return `NA` for input they cannot read, and the
@@ -2161,7 +2168,7 @@ zone indices are strictly local to a node and nothing in the octets can carry
 one (research 08 round-trip failure 1).
 
 **Input leniency is three named things and no others.** Uppercase hex, because
-RFC 3596 §2.5 and RFC 2874 §2.2.1 print their own examples in uppercase; an
+hex digits have no case and RFC 2874 §2.2.1 prints its examples in uppercase; an
 optional `0x`, which is a presentation convention with no RFC behind it, read
 and never written; and whitespace grouping, which research 08 §4 calls cosmetic.
 Nothing else is normalized away.
@@ -2181,7 +2188,7 @@ every shortcut.
 128-bit one**. Its `integer` is signed 32-bit, so `128.0.0.0` upward — over half
 the IPv4 space — does not fit and `as.integer(4294967295)` is `NA` rather than a
 wrap; its `double` is exact to 2^53, which covers IPv4 with room to spare and
-misses IPv6 by twenty-five orders of magnitude (research 08 gotchas 26 and 27).
+misses IPv6 by about 23 orders of magnitude (research 08 gotchas 26 and 27).
 
 So the default carrier is a **decimal string**, which always works, and
 `output = "double"` is offered because a double is exactly right for IPv4 and is

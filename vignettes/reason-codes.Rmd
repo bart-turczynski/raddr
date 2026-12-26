@@ -108,10 +108,11 @@ leading zero is where the dialects part company: the RFC dotted-quad grammar
 refuses it, a browser reads it as octal, and `inet_pton` strips it and reads
 decimal. One string, several hosts.
 
-*Detection and precision.* Note carefully what the example shows — only
-`strict` raises it. **A `leading_zero` code does not mean the literal was
-rejected.** It means one dialect objected while the others read the literal
-happily, and quite possibly as *different addresses*. Seeing this code is a
+*Detection and precision.* Note carefully what the example shows: of the four
+stored dialects, only `strict` raises it. `pton_glibc` and `pton_musl` do too.
+**A `leading_zero` code does not mean that every dialect rejected the literal.**
+It means some objected while others may read the literal happily, and quite
+possibly as *different addresses*. Seeing this code is a
 reason to go look at the readings, not a reason to stop.
 
 ```{r}
@@ -130,6 +131,12 @@ concatenation bug upstream rather than a deliberate spelling.
 *Detection and precision.* Every dialect raises it; there is no divergence
 here. A *trailing* dot is a different case with its own code, because the
 dialects disagree about that one.
+
+Apple's and glibc's `inet_aton()` stop at the first whitespace character, so
+`aton`, `aton_glibc` and the dialects that fall back to them judge only what
+stands before it. A leading space leaves nothing there, which is an empty part
+to them: ` 1.2.3.4` gets this code. For the same reason `1. 2.3.4` gets
+`trailing_dot`.
 
 ```{r}
 codes_by_dialect(".1.2.3")
@@ -187,8 +194,8 @@ in a browser and a shell but not in a dotted-quad validator.
 
 *Detection and precision.* Only the dialects that require exactly four parts
 raise it. `whatwg` and `aton` accept one, two, three or four parts, so a
-three-part literal is an address to them and an error only to `strict` and
-`pton`.
+three-part literal is an address to them and an error to `strict` and the `pton`
+dialects.
 
 ```{r}
 codes_by_dialect("1.2.3")
@@ -204,8 +211,8 @@ spelling, so it turns up whenever host text has been through a DNS-shaped code
 path.
 
 *Detection and precision.* `whatwg` drops a single trailing dot before parsing,
-so it never raises the code. `curl_musl`, whose curl reads numbers through
-c-ares, accepts `1.2.3.4.` too, but lists the code when it refuses a literal such
+so it never raises the code. `curl_musl`, whose curl drops the dot in its own
+URL layer, accepts `1.2.3.4.` too, but lists the code when it refuses a literal such
 as `999.1.1.1.`. Every other dialect objects to the dot itself. Do not read this
 as "harmless" — it is two parsers accepting a literal the others reject.
 
@@ -236,8 +243,8 @@ addr_zone(addr_pton("fe80::1%lo0"))
 
 *Meaning.* More than one `%`, so the zone ID has no single delimiter.
 
-*Why it is a signal.* There is no reading of two zone IDs, so this is a
-genuine malformation rather than a difference of opinion.
+*Why it is a signal.* None of raddr's dialects reads two zone IDs. Some software
+does: Go's `net/netip` takes `lo0%en0` as the zone of `fe80::1%lo0%en0`.
 
 *Detection and precision.* The paper dialects reach `zone_not_permitted`
 first — they object to the *first* `%` and never get as far as the second — so
@@ -319,7 +326,9 @@ addr_reading(p, "pton")
 
 *Meaning.* A group is not one to four hexadecimal digits.
 
-*Why it is a signal.* It catches both non-hex characters and over-long groups.
+*Why it is a signal.* It catches both non-hex characters and over-long groups,
+and the most common one, an address with a port: in `1.2.3.4:80` the colon makes
+the address a group of an IPv6 literal, and it is not a hextet.
 
 *Detection and precision.* Note that `aton` raises nothing at all here, and
 that is not an oversight. `inet_aton` is an `AF_INET` parser: it has no
@@ -328,6 +337,7 @@ not a code, and it is why there is no `no_ipv6_reading` in the vocabulary.
 
 ```{r}
 codes_by_dialect("g::1")
+codes_by_dialect("1.2.3.4:80")
 addr_outcome(addr_parse("g::1"), "aton")
 ```
 
@@ -380,16 +390,18 @@ codes_by_dialect("1:2:3:4:5:6:7")
 
 ### `bad_embedded_ipv4`
 
-*Meaning.* The dotted-quad tail is not an address under this dialect's own
-IPv4 rules.
+*Meaning.* The dotted-quad tail is not an address under this dialect's rules
+for one. The tail is what stands after the last colon.
 
-*Why it is a signal.* It is the one place the two families meet, and each
-dialect judges the tail by its own IPv4 grammar rather than by a shared one.
+*Why it is a signal.* It is the one place the two families meet, and the
+dialects don't judge the tail by one shared grammar. `strict` and `pton` use
+their own IPv4 rules. `whatwg` has a stricter rule for the tail than for a host:
+`1.2.3.04` is an address to it and `::1.2.3.04` is not.
 
-*Detection and precision.* Because the tail is judged by the *dialect's own*
-rules, a tail that one dialect reads as an address is a `bad_embedded_ipv4` to
-another — `::ffff:1.2.3.04` is fine to `pton` and not to `strict`. The IPv4
-codes are not repeated on the outer literal; you get this code instead.
+*Detection and precision.* A tail that one dialect reads as an address can be a
+`bad_embedded_ipv4` to another — `::ffff:1.2.3.04` is fine to `pton` and not to
+`strict`. The IPv4 codes are not repeated on the outer literal; you get this
+code instead.
 
 ```{r}
 codes_by_dialect("::ffff:1.2.3.999")

@@ -571,7 +571,7 @@ test_that("text is text to all 14 readers and addr_parse(), class or not", {
   for (kind in names(entrance_text())) {
     case <- entrance_text()[[kind]]
     expect_silent(p <- addr_parse(case$x))
-    expect_identical(addr_input(p), case$want, info = kind)
+    expect_identical(addr_input(p), unname(case$want), info = kind)
     expect_identical(p, addr_parse(case$want), info = kind)
     for (dialect in all_dialects) {
       read <- dialect_fn(dialect)

@@ -445,3 +445,18 @@ test_that("a large vector parses in one pass", {
     rep(c("127.0.0.1", "192.0.48.1", NA), length.out = 1000)
   )
 })
+
+test_that("a host is read as it stands, neither percent-decoded nor mapped", {
+  # What a URL parser does to a host first is not part of any dialect, and
+  # `?dialects` says so (#37).
+  encoded <- c(
+    "127.0.0.%31", "%31%32%37.0.0.1", "\uff11\uff12\uff17.0.0.1",
+    "127\u30020\u30020\u30021"
+  )
+  for (dialect in all_dialects) {
+    expect_true(all(is.na(dialect_fn(dialect)(encoded))), info = dialect)
+  }
+  decoded <- c(utils::URLdecode(encoded[[1]]), utils::URLdecode(encoded[[2]]))
+  expect_identical(addr_format(addr_whatwg(decoded)), rep("127.0.0.1", 2L))
+  expect_identical(addr_format(addr_curl(decoded)), rep("127.0.0.1", 2L))
+})

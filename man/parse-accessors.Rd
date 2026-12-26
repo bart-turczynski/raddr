@@ -79,7 +79,8 @@ such an address cleared. No glibc or musl dialect has it either: their
 \code{inet_aton()} stops at the first whitespace character, so \code{addr_aton()} reads
 \code{"1.2.3.4 junk"} as \verb{1.2.3.4}. When one of the four stored dialects finds an
 address in such a literal, every dialect that refuses the whitespace is
-\code{"rejected"} with the code \code{whitespace}. Where none does, as in
+\code{"rejected"} with the code \code{whitespace}. The one exception is \code{"aton_musl"},
+which can refuse such a literal without a code. Where none does, as in
 \code{"hello world"}, the four stay at \code{"not_an_address"} with no code.
 }
 

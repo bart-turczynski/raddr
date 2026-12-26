@@ -73,7 +73,8 @@ one of them -- so those rows carry a \code{prefix_len} and no block. At /40,
 /48 and /56 the embedded address \strong{straddles the reserved u-byte} at
 bits 64-71 and arrives in two segments, most significant first.}
 \item{ISATAP has an embedding but no prefix}{it is an interface-identifier
-pattern (\verb{0000:5efe} or \verb{0200:5efe}) that can sit under any \verb{/64}.}
+pattern (\verb{0000:5efe} or \verb{0200:5efe}) that can sit under any unicast
+\verb{/64}. A multicast address has no interface identifier.}
 }
 }
 

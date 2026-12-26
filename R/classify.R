@@ -290,8 +290,12 @@ embedded_kind_of <- function(x) {
   # section 5.1.1 forbids `bitwAnd()` on a word, which reads 0x80000000 as NA.
   # `%in%` is exact on the raw pattern, and that pattern is not a permitted
   # interface identifier, so it correctly does not match.
+  #
+  # Only a unicast address has an interface identifier (RFC 4291 section 2.5.1).
+  # In ff00::/8 the same bits are part of a group ID (section 2.7) (#40).
   family <- field(x, "family")
   isatap <- is.na(kinds) & !is.na(family) & family != "v4" &
+    address_word(x, 1L) < 0xff000000 &
     field(x, "w3") %in% isatap_iid$permitted
   kinds[isatap] <- "isatap"
 
@@ -628,8 +632,27 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #'
 #' @param x A `raddr_address` vector.
 #'
-#' @return A `raddr_class` vector, one element per address. Every field is `NA`
-#'   for a missing address.
+#' @section Writing a classification to a file:
+#'
+#' `embeddings` and `codes` are list columns in `as.data.frame()`, and
+#' [write.csv()] writes only their type, such as `<chr>`. Turn them into text
+#' first, as the last example does.
+#'
+#' @section Equality and ordering:
+#'
+#' Two rows are equal when every field is, the codes, the embeddings and the
+#' registry stamp included. A field that is `NA` on both sides counts as equal.
+#' Only the row of a missing address is itself missing: `is.na()` is `TRUE` for
+#' it, and comparing it gives `NA`. `unique()`, `duplicated()` and, from R 4.2.0
+#' on, `match()` and `%in%` follow the same rule. To compare a classification
+#' with text, take one field of it, or its `format()`.
+#'
+#' [sort()] and [`order()`][base::order] put equal rows together, by the text of
+#' the block and then of the other fields. The order means nothing more.
+#' `sort()` keeps the rows of missing addresses, and puts them last.
+#'
+#' @return A `raddr_class` vector, one element per address. For a missing
+#'   address `codes` and `embeddings` are empty and every other field is `NA`.
 #'
 #' @seealso [addr_category()] and [addr_embeddings()] for single fields,
 #'   [addr_registry()] and [addr_address_space()] for the data behind the
@@ -638,12 +661,19 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #' @examples
 #' addr_classify(addr_pton(c("127.0.0.1", "8.8.8.8", "224.0.0.1", "4000::1")))
 #'
-#' # All four facts about the NAT64 well-known prefix, none collapsed
+#' # Three facts about the NAT64 well-known prefix, none collapsed
 #' cl <- addr_classify(addr_pton("64:ff9b::a9fe:a9fe"))
 #' as.data.frame(cl)[c("block", "category", "globally_reachable")]
 #'
 #' # The carve-out that forces longest-prefix matching
 #' as.data.frame(addr_classify(addr_pton(c("192.0.0.9", "192.0.0.100"))))
+#'
+#' # The two list columns as text, for a CSV file
+#' df <- as.data.frame(addr_classify(addr_pton("2002:7f00:1::")))
+#' as_words <- function(x) paste(format(x), collapse = " ")
+#' df$embeddings <- vapply(df$embeddings, as_words, "")
+#' df$codes <- vapply(df$codes, as_words, "")
+#' df[c("block", "embeddings", "codes")]
 #'
 #' @export
 addr_classify <- function(x) {
@@ -853,12 +883,15 @@ addr_embeddings <- function(x) {
 #'
 #' \describe{
 #'   \item{special-purpose}{IANA's own `globally_reachable` column, unmodified.
-#'     Without it the five blocks IANA marks globally reachable -- PCP and TURN
-#'     anycast, AS112 twice, AMT -- read as non-global.}
+#'     Without it the blocks IANA marks globally reachable inside others that
+#'     are not, such as `192.0.0.9/32`, read as non-global.}
 #'   \item{address space}{that layer has no policy column at all, and the
-#'     question it does answer is whether the space is delegated to an RIR,
-#'     which is `category = "global"`. Without it `8.8.8.8` has no answer. That
-#'     question is about unicast space, so multicast answers `NA`.}
+#'     question it does answer is whether the space is unicast space that IANA
+#'     gives out, which is `category = "global"`. For IPv4 that is the `/8`
+#'     blocks delegated to a regional registry or a legacy holder. For IPv6 it
+#'     is all of `2000::/3`: most of that isn't assigned to anyone yet, and
+#'     raddr doesn't say which part. Without this layer `8.8.8.8` has no answer.
+#'     Multicast is not unicast space, so it answers `NA`.}
 #' }
 #'
 #' This is **not** the `category` deny-list [addr_category()] warns against. It
@@ -891,7 +924,7 @@ addr_embeddings <- function(x) {
 #'
 #' The `"unallocated"` category, such as `fec0::/10`, answers `FALSE` and not
 #' `NA`: the address-space layer does answer its own question there, and says
-#' the space is not delegated.
+#' that it is not space IANA gives out.
 #'
 #' Handle `NA` explicitly. R propagates it rather than resolving it: `any()`
 #' returns `NA` instead of `FALSE`, `which()` drops the element entirely, and
@@ -1006,6 +1039,95 @@ obj_print_footer.raddr_class <- function(x, ...) {
 #' @export
 as.data.frame.raddr_class <- function(x, ...) {
   vec_data(x)
+}
+
+# --- Equality and order ------------------------------------------------------
+#
+# vctrs' own proxy is all sixteen fields. `termination_date` is NA in nearly
+# every row, so no row equalled itself, and the two list fields are empty rather
+# than NA for a missing address, so no row was missing either (#33). One key per
+# row answers all three questions the same way.
+
+#' @export
+vec_proxy_equal.raddr_class <- function(x, ...) {
+  class_key(x)
+}
+
+#' @export
+vec_proxy_compare.raddr_class <- function(x, ...) {
+  class_key(x)
+}
+
+# Ranked first, as for a `raddr_parse`: base orders text by the locale.
+#' @export
+vec_proxy_order.raddr_class <- function(x, ...) {
+  vctrs::vec_rank(class_key(x), ties = "dense", incomplete = "na")
+}
+
+#' @export
+sort.raddr_class <- function(x, decreasing = FALSE, na.last = TRUE, ...) {
+  sort.default(x, decreasing = decreasing, na.last = na.last, ...)
+}
+
+# Conditional for the reason given at `mtfrm.raddr_address`.
+#' @exportS3Method NULL
+#' @rawNamespace if (getRversion() >= "4.2.0") S3method(mtfrm, raddr_class)
+mtfrm.raddr_class <- function(x) {
+  class_key(x)
+}
+
+# Every field of a row as one string, NA for a missing address. A missing value
+# in a field gets a mark of its own, because "IANA states nothing here" is part
+# of the answer. The separators are control characters, which no registry text
+# and no code has in it.
+class_key <- function(x) {
+  fields <- lapply(vec_data(x), identity)
+  known <- !is.na(fields$registry)
+  fields$codes <- list_key(fields$codes, unlist)
+  fields$embeddings <- list_key(fields$embeddings, embedding_key)
+  key <- do.call(paste, c(lapply(unname(fields), function(value) {
+    value <- as.character(value)
+    value[is.na(value)] <- "\001"
+    value
+  }), sep = "\n"))
+  key[!known] <- NA_character_
+  key
+}
+
+# One string per element of a list of vectors. `to_text` gets the elements that
+# are not empty as a plain list, and gives one string for each of their rows.
+list_key <- function(x, to_text) {
+  sizes <- vctrs::list_sizes(x)
+  out <- rep("", length(sizes))
+  filled <- which(sizes > 0L)
+  if (!length(filled)) {
+    return(out)
+  }
+  text <- to_text(unclass(x)[filled])
+  at <- rep(filled, sizes[filled])
+  out[at] <- text
+  # Only a row with more than one string has anything to join.
+  several <- at %in% filled[sizes[filled] > 1L]
+  joined <- vapply(
+    split(text[several], at[several]), paste, character(1L), collapse = "\t"
+  )
+  out[as.integer(names(joined))] <- joined
+  out
+}
+
+# The rows of a list of `raddr_embedding`, one string for each. The fields are
+# taken out of the records by hand: combining the records through vctrs costs a
+# method call per element, which is a minute for 100,000 of them.
+embedding_key <- function(rows) {
+  part <- function(from, name) lapply(from, .subset2, name)
+  address <- part(rows, "address")
+  fields <- c(
+    lapply(c("kind", "role", "category"), function(name) part(rows, name)),
+    lapply(c("family", "w1", "w2", "w3", "w4"), function(name) {
+      part(address, name)
+    })
+  )
+  do.call(paste, c(lapply(fields, unlist), sep = "\r"))
 }
 
 #' @export

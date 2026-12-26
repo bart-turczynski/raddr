@@ -339,6 +339,24 @@ test_that("getaddrinfo's whitespace gate is a rejection with its own code", {
   expect_identical(addr_codes(p, "curl"), list("whitespace", "whitespace"))
 })
 
+curl_zone_rows <- c(
+  "fe80::1%", "::1%abcdefghijklmno", "::1%abcdefghijklmnop", "::1%lo0%en0"
+)
+
+test_that("addr_curl() differs from curl on a zone ID as the help says (#42)", {
+  d <- read.csv(
+    test_path("fixtures", "apple-curl-whitespace.csv"),
+    colClasses = "character", na.strings = NULL
+  )
+  d <- d[match(curl_zone_rows, d$input), ]
+  # Empty, 15 characters, 16 characters and two zone IDs: 3 is a refusal.
+  expect_identical(d$exit, c("3", "7", "3", "7"))
+  expect_identical(is.na(addr_curl(d$input)), c(FALSE, FALSE, FALSE, TRUE))
+  expect_identical(
+    addr_format(addr_curl(d$input)), addr_format(addr_getaddrinfo(d$input))
+  )
+})
+
 test_that("addr_curl() refuses whitespace wherever real curl does (#14)", {
   # Apple's curl 8.7.1, by data-raw/oracle-curl-whitespace.R.
   d <- read.csv(
@@ -346,6 +364,8 @@ test_that("addr_curl() refuses whitespace wherever real curl does (#14)", {
     colClasses = "character", na.strings = NULL
   )
   expect_identical(unique(d$version), "8.7.1")
+  # The four rows about the zone ID alone are the next test's.
+  d <- d[!d$input %in% curl_zone_rows, ]
   x <- unescape_control(d$input)
   spaced <- grepl("[[:space:]]", x)
   expect_setequal(spaced, c(TRUE, FALSE))
@@ -409,7 +429,7 @@ test_that("a dialect that refuses whitespace says so where another reads on", {
   # Whoever refuses for a reason of its own gives both.
   want <- list(
     "whitespace", "whitespace", "whitespace",
-    c("bad_embedded_ipv4", "whitespace")
+    c("bad_hextet", "whitespace")
   )
   refusing <- c(
     "strict", "whatwg", "pton", "getaddrinfo", "curl", "pton_glibc",
@@ -751,4 +771,37 @@ test_that("slicing a record slices every field with it", {
   expect_identical(addr_input(sliced), "0177.0.0.1")
   expect_identical(as.character(addr_status(sliced)), "divergent")
   expect_identical(addr_codes(sliced, "strict")[[1L]], "leading_zero")
+})
+
+test_that("names on the input leave no trace in the record (#34)", {
+  named <- addr_parse(c(a = "1.2.3.4", b = NA, c = "x"))
+  plain <- addr_parse(c("1.2.3.4", NA, "x"))
+  expect_identical(named, plain)
+  expect_identical(addr_parse(factor(c(a = "::1"))), addr_parse("::1"))
+  expect_identical(
+    addr_parse(structure(c(a = "::1"), class = "glue")), addr_parse("::1")
+  )
+
+  other <- addr_parse("::1")
+  expect_identical(addr_input(c(named, other)), c("1.2.3.4", NA, "x", "::1"))
+  expect_false(named[1] == other)
+  other[1] <- named[1]
+  expect_identical(other, plain[1])
+  for (dialect in c("strict", "getaddrinfo", "aton_musl", "curl_musl")) {
+    expect_named(addr_outcome(named, dialect), NULL)
+    expect_named(addr_codes(named, dialect), NULL)
+    expect_named(addr_reading(named, dialect), NULL)
+  }
+  expect_named(addr_input(named), NULL)
+  expect_named(addr_status(named), NULL)
+})
+
+test_that("a single-dialect reader drops names too", {
+  x <- c(a = "1.2.3.4")
+  for (read in list(
+    addr_strict, addr_whatwg, addr_pton, addr_aton, addr_getaddrinfo,
+    addr_curl, addr_pton_glibc, addr_aton_musl, addr_curl_glibc
+  )) {
+    expect_identical(read(x), addr_strict("1.2.3.4"))
+  }
 })

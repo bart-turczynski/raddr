@@ -18,7 +18,7 @@ knitr::opts_chunk$set(
 library(raddr)
 ```
 
-## One string, three hosts
+## One string, three answers
 
 Here is an IP address literal: `"0177.0.0.1"`. Decide what you think it means
 before you read on, then ask raddr:
@@ -62,6 +62,13 @@ addr_whatwg(literals)
 addr_pton(literals)
 addr_aton(literals)
 ```
+
+All of them read the text as it stands. A browser has two steps before the one
+that `whatwg` models: it percent-decodes the host and converts it to ASCII
+(IDNA). raddr does neither, so prepare the host of a URL first: decode it once,
+apply IDNA, and remove the port and the brackets of an IPv6 address.
+`addr_whatwg("127.0.0.%31")` is `NA`, and the decoded host is `127.0.0.1`. See
+`?dialects`.
 
 The dialect is chosen by calling a named function. There is deliberately no
 `strict = FALSE` argument and no mode buried in `...`, because an argument is
@@ -292,6 +299,22 @@ classifying one of them would mean picking a dialect on your behalf, invisibly,
 inside a function whose name says nothing about parsing — and picking a dialect
 invisibly is the failure mode raddr exists to make impossible. Take one reading
 yourself, and the choice is in your code where you can see it.
+
+## Addresses in a data frame
+
+An address vector is a column like any other for `[`, `order()` and a `merge()`
+by that column alone. To join by more columns, use dplyr. Grouping in base R is another exception: `split()`, `ave()`, `table()` and
+`tapply()` read the vector as a list of its fields, and give wrong groups or an
+error. Group by the text instead:
+
+```{r}
+log <- data.frame(n = c(1, 10, 100))
+log$ip <- addr_strict(c("1.1.1.1", "2.2.2.2", "1.1.1.1"))
+tapply(log$n, format(log$ip), sum)
+```
+
+To add rows, use `vctrs::vec_rbind()` or `dplyr::bind_rows()`; base `rbind()`
+doesn't work on such a column. See `?raddr_address`.
 
 ## Facts, not verdicts
 

@@ -18,6 +18,7 @@ dev
 digitless
 DNS
 DOI
+dplyr
 DS
 embeddings
 Embeddings
@@ -33,12 +34,14 @@ hextets
 hostname
 IANA
 IANA's
+IDN
 IDNA
 inet
 ip
 ipaddress
 INV
 IPv
+ISATAP
 LACNIC
 LACNIC's
 libc

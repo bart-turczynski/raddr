@@ -6,7 +6,7 @@
 # 4-octet quantity") and an IPv6 address is a 128-bit one (RFC 4291 section 2).
 # R has neither type. Its `integer` is signed 32-bit, so half the IPv4 space
 # does not fit and `as.integer(4294967295)` is NA; its `double` is exact only to
-# 2^53, which covers IPv4 with room to spare and misses IPv6 by twenty-five
+# 2^53, which covers IPv4 with room to spare and misses IPv6 by twenty-three
 # orders of magnitude.
 #
 # So the carrier that always works is a decimal *string*, and that is the
@@ -137,6 +137,23 @@ integer_digits <- function(x) {
     )
   }
 
+  if (inherits(x, c(
+    "raddr_address", "raddr_parse", "raddr_class", "raddr_embedding",
+    "data.frame"
+  ))) {
+    abort(
+      c(
+        sprintf(
+          "`x` must be a number or decimal digits, not a <%s>.", class(x)[[1L]]
+        ),
+        i = if (is_raddr_address(x)) {
+          "`x` is an address already; `addr_to_integer()` gives its number."
+        }
+      ),
+      class = "raddr_error_type"
+    )
+  }
+
   if (inherits(x, "bignum_biginteger")) {
     # Two traps in one line. A `biginteger` stores its digits as text, so
     # `is.character()` on one is TRUE and the branch below would keep the class;
@@ -145,8 +162,11 @@ integer_digits <- function(x) {
     s <- format(x, notation = "dec")
   } else if (is.character(x) && !is.object(x)) {
     s <- x
-  } else if (is.numeric(x) && !is.object(x)) {
-    v <- as.numeric(x)
+  } else if (is.numeric(x) && !inherits(x, "integer64")) {
+    # With a class or without one. The text of a <hexmode> is base 16, that of
+    # an <octmode> base 8, and a round double's is "1e+05" (#36). An `integer64`
+    # keeps its bits in a double, so it goes by its text below.
+    v <- as.numeric(unclass(x))
     ok <- !is.na(v) & is.finite(v) & v >= 0 & v <= 2^53 & v == floor(v)
     s <- rep(NA_character_, length(v))
     # Adding zero is what normalizes IEEE negative zero, which `0 * -1` and
@@ -155,8 +175,8 @@ integer_digits <- function(x) {
     # "-0", which the digit scan below would then reject. Zero is zero.
     s[ok] <- sprintf("%.0f", v[ok] + 0)
   } else {
-    # Anything else that can say what its digits are, `bit64::integer64`
-    # included; its `as.character()` is exact.
+    # Anything else that can say what its digits are: a factor by its labels,
+    # and `bit64::integer64`, whose `as.character()` is exact.
     s <- as.character(x)
   }
 
@@ -180,7 +200,7 @@ integer_digits <- function(x) {
 #'
 #' R's `integer` is **signed 32-bit**, so it holds barely half the IPv4 space --
 #' `as.integer(4294967295)` is `NA` -- and R's `double` is exact only to 2^53,
-#' which is comfortable for IPv4 and twenty-five orders of magnitude short for
+#' which is comfortable for IPv4 and about 23 orders of magnitude short for
 #' IPv6. The carrier that always works is a decimal **string**, so that is what
 #' `output = "character"`, the default, returns.
 #'
@@ -227,11 +247,12 @@ integer_digits <- function(x) {
 #' @section The family does not travel in the number, so you must pass it:
 #'
 #' `integer_to_addr()` requires `family`, and has no default. One integer names
-#' three different objects: `3221225985` is `192.0.2.1` as IPv4, and as a
-#' 128-bit value the deprecated IPv4-compatible `::192.0.2.1` (RFC 4291 §2.5.5),
-#' while `::ffff:192.0.2.1` is a fourth thing again. Nothing in the digits says
-#' which, so raddr does not guess -- `ipaddress::integer_to_ip()` takes
-#' `is_ipv6 = NULL` and infers one.
+#' two different addresses: `3221225985` is `192.0.2.1` as IPv4, and as a
+#' 128-bit value the deprecated IPv4-compatible `::192.0.2.1` (RFC 4291 §2.5.5).
+#' The IPv4-mapped `::ffff:192.0.2.1` is neither: its integer is
+#' `281473902969345`. Nothing in the digits says which, so raddr does
+#' not guess -- `ipaddress::integer_to_ip()` takes `is_ipv6 = NULL` and infers
+#' one.
 #'
 #' `family` accepts `"v4"`, `"v6"` and `"v6_4in6"`, scalar or one per element,
 #' and takes the factor from [addr_family()] directly. `"v6"` and `"v6_4in6"`
@@ -248,16 +269,19 @@ integer_digits <- function(x) {
 #' whitespace are accepted, being unambiguous in a decimal integer.
 #'
 #' Like the other decoders in [addr_to_bytes()], `integer_to_addr()` signals
-#' nothing about a *value* it cannot read: the answer is a missing address. A
-#' wrong *type* is a different matter and errors, as it does everywhere else in
-#' raddr. A `raw` vector is the case worth naming, because its `as.character()`
-#' is hexadecimal -- reading `as.raw(16)` as a number would silently yield
-#' `0.0.0.10`. Bytes go to [bytes_to_addr()], which knows they are bytes.
+#' nothing about a *value* it cannot read: the answer is a missing address, and
+#' `TRUE` and `FALSE` are such values, so a column of nothing but `NA` works. An
+#' address, a parse record, a data frame and a `raw` vector are the wrong *type*
+#' and error. A `raw` vector is the case worth naming, because its
+#' `as.character()` is hexadecimal -- reading `as.raw(16)` as a number would
+#' silently yield `0.0.0.10`. Bytes go to [bytes_to_addr()], which knows they
+#' are bytes.
 #'
 #' @param x For `addr_to_integer()`, a `raddr_address` vector. For
 #'   `integer_to_addr()`, a character vector of decimal digits, a numeric
-#'   vector, or anything whose `as.character()` is decimal digits -- a
-#'   `bignum::biginteger()`, for instance. Not a `raw` vector; see below.
+#'   vector, such as a `hexmode`, by its value, or anything else whose
+#'   `as.character()` is decimal digits -- a `bignum::biginteger()`, for
+#'   instance. Not a `raw` vector; see below.
 #' @param output One of `"character"` (the default), `"double"` or `"bignum"`.
 #' @param family The family the number is to be read as: `"v4"`, `"v6"` or
 #'   `"v6_4in6"`, length 1 or `length(x)`. Required.

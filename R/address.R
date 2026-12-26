@@ -47,12 +47,43 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' The consequence a caller can see is that `128.0.0.0` compares equal to
 #' itself, which is not true of every R package that stores addresses this way.
 #'
-#' @section Equality and ordering:
+#' @section Equality:
 #'
 #' Equality is over the 128 bits and the family, and nothing else. The **zone
 #' does not participate**: `fe80::1%lo0` equals `fe80::1%en0`, because they are
 #' the same address named on two interfaces. Query [addr_zone()] when the
 #' interface matters.
+#'
+#' `unique()` and `duplicated()` of an address vector follow the same rule. So
+#' do `match()`, `%in%`, `merge()`, `setdiff()` and `intersect()` from R 4.2.0
+#' on.
+#' **On R 4.1 their answer is wrong for every address**: base R compares the
+#' stored fields there, not the addresses. Use [vctrs::vec_in()] and
+#' [vctrs::vec_match()], which work everywhere.
+#'
+#' `factor()` compares the text, and the text has the zone in it.
+#' `unique()` and `duplicated()` of a data frame with more than one column see
+#' the zone too.
+#'
+#' Compare addresses with addresses. `x %in% "fe80::1%en0"` compares with text,
+#' and an address is matched to text by its canonical spelling without a zone,
+#' so text with a zone matches nothing. Read the text first, for example with
+#' [addr_pton()].
+#'
+#' @section Grouping rows by address:
+#'
+#' In base R, group by the text: `split(df, format(df$ip))`. `split()`, `ave()`,
+#' `table()` and `tapply()` read an address vector as a list of its fields, and
+#' give wrong groups or an error. `format()` writes the zone, so addresses that
+#' differ only by zone are two groups; [vctrs::vec_group_id()] numbers the
+#' groups that `==` makes. The three other vectors of this package behave the
+#' same: use [addr_input()] or one reading of a parse record, and one field of a
+#' classification.
+#'
+#' `rbind()` doesn't work on a data frame with such a column. Use
+#' [vctrs::vec_rbind()], or `bind_rows()` from dplyr.
+#'
+#' @section Ordering:
 #'
 #' Ordering is **total**, so [sort()] and [`order()`][base::order] work on a
 #' vector mixing families: IPv4 sorts before IPv6, and the 4-in-6 form sorts
@@ -60,9 +91,12 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' implies `vctrs::vec_compare(x, y)` is `0`.
 #'
 #' @param w1,w2,w3,w4 Integer vectors of 32-bit words, most significant first.
-#'   Interpreted as raw bit patterns: `NA_integer_` means `0x80000000`.
+#'   Interpreted as raw bit patterns: `NA_integer_` means `0x80000000`. A word
+#'   that is left out is 0. An IPv4 address uses `w4` alone.
 #' @param family A character or factor vector of `"v4"`, `"v6"` or `"v6_4in6"`.
-#'   `NA` marks a missing address.
+#'   `NA` marks a missing address. Required with any word. `"v6"` and
+#'   `"v6_4in6"` both mean 128 bits, and the bits say which of the two it is, as
+#'   when a literal is parsed.
 #' @param zone A character vector of RFC 4007 zone IDs, `NA` where absent.
 #'
 #' @return A `raddr_address` vector.
@@ -74,6 +108,10 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' # The zone travels alongside the bits, not inside them
 #' addr_zone(raddr_address(-25165824L, 0L, 0L, 1L, "v6", zone = "lo0"))
 #'
+#' # Grouping in base R goes by the text
+#' ip <- addr_strict(c("1.1.1.1", "2.2.2.2", "1.1.1.1"))
+#' split(1:3, format(ip))
+#'
 #' @export
 raddr_address <- function(w1 = integer(),
                           w2 = integer(),
@@ -81,6 +119,22 @@ raddr_address <- function(w1 = integer(),
                           w4 = integer(),
                           family = character(),
                           zone = NA_character_) {
+  # With nothing given this is the empty vector. Otherwise recycling against an
+  # argument left at its empty default would drop every row, so a word left out
+  # is zero and a family left out is an error (#39).
+  left <- c(missing(w1), missing(w2), missing(w3), missing(w4))
+  if (!all(left) || !missing(family)) {
+    if (missing(family)) {
+      abort(
+        "`family` is missing: \"v4\", or \"v6\" for 128 bits.",
+        class = "raddr_error_family"
+      )
+    }
+    if (left[[1L]]) w1 <- 0L
+    if (left[[2L]]) w2 <- 0L
+    if (left[[3L]]) w3 <- 0L
+    if (left[[4L]]) w4 <- 0L
+  }
   w1 <- vec_cast(w1, integer())
   w2 <- vec_cast(w2, integer())
   w3 <- vec_cast(w3, integer())
@@ -103,12 +157,27 @@ raddr_address <- function(w1 = integer(),
   }
 
   fields <- vec_recycle_common(w1, w2, w3, w4, family, zone)
+  words <- lapply(fields[1:4], widen_word)
+  family <- fields[[5L]]
+  outside <- !is.na(family) & family == "v4" &
+    (words[[1L]] != 0 | words[[2L]] != 0 | words[[3L]] != 0)
+  if (any(outside)) {
+    abort(
+      c(
+        "A \"v4\" address has its 32 bits in `w4`; `w1` to `w3` must be 0.",
+        x = sprintf("Element %d has other bits set.", which(outside)[[1L]])
+      ),
+      class = "raddr_error_family"
+    )
+  }
   new_raddr_address(
     w1 = fields[[1L]],
     w2 = fields[[2L]],
     w3 = fields[[3L]],
     w4 = fields[[4L]],
-    family = factor(fields[[5L]], levels = addr_families),
+    family = words_family(
+      words, unname(c(v4 = 32L, v6 = 128L, v6_4in6 = 128L)[family])
+    ),
     zone = fields[[6L]]
   )
 }
@@ -390,6 +459,18 @@ vec_proxy_equal.raddr_address <- function(x, ...) {
 #' @export
 vec_proxy_compare.raddr_address <- function(x, ...) {
   addr_proxy_compare(x)
+}
+
+# What base match() compares, and with it %in%, merge(), setdiff() and
+# intersect(): the canonical text without the zone, so that they give the answer
+# of `==` (#32). Without a method, match() compares as.character(), which writes
+# the zone. The generic is new in R 4.2.0, and registering a method for one that
+# does not exist stops the package from loading, hence the condition.
+#' @exportS3Method NULL
+#' @rawNamespace if (getRversion() >= "4.2.0") S3method(mtfrm, raddr_address)
+mtfrm.raddr_address <- function(x) {
+  field(x, "zone") <- rep(NA_character_, vec_size(x))
+  addr_format(x)
 }
 
 # --- Printing ----------------------------------------------------------------

@@ -107,7 +107,6 @@ string_word <- function(s, start, digits, base) {
 # TRE default scans in 0.99 s and PCRE in 0.13 s, and this scan is the single
 # largest cost in either decoder.
 decode_string <- function(x, digits, base, bad) {
-  x <- vec_cast(x, character())
   n <- length(x)
   if (n == 0L) {
     return(words_to_addr(rep(list(double()), 4L), integer()))
@@ -194,15 +193,17 @@ decode_string <- function(x, digits, base, bad) {
 #' @section Case, prefixes and grouping on input:
 #'
 #' Hex output is lowercase, following RFC 5952 §4.3. Uppercase input is
-#' accepted, because RFC 3596 §2.5 and RFC 2874 §2.2.1 both print their examples
-#' in uppercase.
+#' accepted, because hex digits have no case and RFC 2874 §2.2.1 prints its
+#' examples in uppercase.
 #'
 #' `hex_to_addr()` accepts an optional `0x` or `0X` prefix and never emits one.
 #' No RFC defines a `0x`-prefixed address encoding; it is a presentation
 #' convention, so raddr reads it and does not write it.
 #'
-#' Whitespace grouping -- `c000 0201`, or a binary string spaced per octet -- is
-#' stripped on input by both string decoders. Nothing else is normalized away.
+#' ASCII whitespace -- `c000 0201`, or a binary string spaced per octet -- is
+#' stripped on input by both string decoders. Some Unicode spaces are stripped
+#' as well, depending on the system and the locale; don't rely on that. Nothing
+#' else is normalized away.
 #'
 #' @param x For `addr_to_*()`, a `raddr_address` vector. For `bytes_to_addr()`,
 #'   a list of `raw` vectors of length 4 or 16. For `hex_to_addr()` and
@@ -337,7 +338,8 @@ bytes_to_addr <- function(x) {
       class = "raddr_error_type"
     )
   }
-  if (!is.list(x)) {
+  # A record is a list too, of its fields, and none of them is an address.
+  if (!is.list(x) || inherits(x, c("vctrs_rcrd", "data.frame"))) {
     abort(
       sprintf(
         "`x` must be a list of <raw> vectors, not %s.",
@@ -383,14 +385,19 @@ bytes_to_addr <- function(x) {
 #' @rdname addr_to_bytes
 #' @export
 hex_to_addr <- function(x) {
-  x <- decoder_text(vec_cast(x, character()))
+  x <- as_text(
+    x, "x", environment(), "Pass a character vector of hexadecimal digits."
+  )
   # `strtoi()` reads uppercase, so the case is left alone rather than lowered:
   # the scan admits both and the round trip still emits only lowercase.
-  decode_string(sub("^0[xX]", "", x), 8L, 16L, "[^0-9a-fA-F]")
+  # Whitespace before the prefix goes with it.
+  bare <- sub("^[[:space:]]*0[xX]", "", decoder_text(x))
+  decode_string(bare, 8L, 16L, "[^0-9a-fA-F]")
 }
 
 #' @rdname addr_to_bytes
 #' @export
 binary_to_addr <- function(x) {
+  x <- as_text(x, "x", environment(), "Pass a character vector of 0s and 1s.")
   decode_string(x, 32L, 2L, "[^01]")
 }

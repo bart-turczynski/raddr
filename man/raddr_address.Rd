@@ -15,10 +15,13 @@ raddr_address(
 }
 \arguments{
 \item{w1, w2, w3, w4}{Integer vectors of 32-bit words, most significant first.
-Interpreted as raw bit patterns: \code{NA_integer_} means \code{0x80000000}.}
+Interpreted as raw bit patterns: \code{NA_integer_} means \code{0x80000000}. A word
+that is left out is 0. An IPv4 address uses \code{w4} alone.}
 
 \item{family}{A character or factor vector of \code{"v4"}, \code{"v6"} or \code{"v6_4in6"}.
-\code{NA} marks a missing address.}
+\code{NA} marks a missing address. Required with any word. \code{"v6"} and
+\code{"v6_4in6"} both mean 128 bits, and the bits say which of the two it is, as
+when a literal is parsed.}
 
 \item{zone}{A character vector of RFC 4007 zone IDs, \code{NA} where absent.}
 }
@@ -61,13 +64,48 @@ The consequence a caller can see is that \verb{128.0.0.0} compares equal to
 itself, which is not true of every R package that stores addresses this way.
 }
 
-\section{Equality and ordering}{
+\section{Equality}{
 
 
 Equality is over the 128 bits and the family, and nothing else. The \strong{zone
 does not participate}: \verb{fe80::1\%lo0} equals \verb{fe80::1\%en0}, because they are
 the same address named on two interfaces. Query \code{\link[=addr_zone]{addr_zone()}} when the
 interface matters.
+
+\code{unique()} and \code{duplicated()} of an address vector follow the same rule. So
+do \code{match()}, \code{\%in\%}, \code{merge()}, \code{setdiff()} and \code{intersect()} from R 4.2.0
+on.
+\strong{On R 4.1 their answer is wrong for every address}: base R compares the
+stored fields there, not the addresses. Use \code{\link[vctrs:vec_in]{vctrs::vec_in()}} and
+\code{\link[vctrs:vec_match]{vctrs::vec_match()}}, which work everywhere.
+
+\code{factor()} compares the text, and the text has the zone in it.
+\code{unique()} and \code{duplicated()} of a data frame with more than one column see
+the zone too.
+
+Compare addresses with addresses. \code{x \%in\% "fe80::1\%en0"} compares with text,
+and an address is matched to text by its canonical spelling without a zone,
+so text with a zone matches nothing. Read the text first, for example with
+\code{\link[=addr_pton]{addr_pton()}}.
+}
+
+\section{Grouping rows by address}{
+
+
+In base R, group by the text: \code{split(df, format(df$ip))}. \code{split()}, \code{ave()},
+\code{table()} and \code{tapply()} read an address vector as a list of its fields, and
+give wrong groups or an error. \code{format()} writes the zone, so addresses that
+differ only by zone are two groups; \code{\link[vctrs:vec_group_id]{vctrs::vec_group_id()}} numbers the
+groups that \code{==} makes. The three other vectors of this package behave the
+same: use \code{\link[=addr_input]{addr_input()}} or one reading of a parse record, and one field of a
+classification.
+
+\code{rbind()} doesn't work on a data frame with such a column. Use
+\code{\link[vctrs:vec_rbind]{vctrs::vec_rbind()}}, or \code{bind_rows()} from dplyr.
+}
+
+\section{Ordering}{
+
 
 Ordering is \strong{total}, so \code{\link[=sort]{sort()}} and \code{\link[base:order]{order()}} work on a
 vector mixing families: IPv4 sorts before IPv6, and the 4-in-6 form sorts
@@ -81,5 +119,9 @@ raddr_address(0L, 0L, 0L, 2130706433L, "v4")
 
 # The zone travels alongside the bits, not inside them
 addr_zone(raddr_address(-25165824L, 0L, 0L, 1L, "v6", zone = "lo0"))
+
+# Grouping in base R goes by the text
+ip <- addr_strict(c("1.1.1.1", "2.2.2.2", "1.1.1.1"))
+split(1:3, format(ip))
 
 }

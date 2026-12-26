@@ -12,8 +12,9 @@ integer_to_addr(x, family)
 \arguments{
 \item{x}{For \code{addr_to_integer()}, a \code{raddr_address} vector. For
 \code{integer_to_addr()}, a character vector of decimal digits, a numeric
-vector, or anything whose \code{as.character()} is decimal digits -- a
-\code{bignum::biginteger()}, for instance. Not a \code{raw} vector; see below.}
+vector, such as a \code{hexmode}, by its value, or anything else whose
+\code{as.character()} is decimal digits -- a \code{bignum::biginteger()}, for
+instance. Not a \code{raw} vector; see below.}
 
 \item{output}{One of \code{"character"} (the default), \code{"double"} or \code{"bignum"}.}
 
@@ -35,7 +36,7 @@ address (RFC 4291 §2). \code{integer_to_addr()} reads one back.
 
 R's \code{integer} is \strong{signed 32-bit}, so it holds barely half the IPv4 space --
 \code{as.integer(4294967295)} is \code{NA} -- and R's \code{double} is exact only to 2^53,
-which is comfortable for IPv4 and twenty-five orders of magnitude short for
+which is comfortable for IPv4 and about 23 orders of magnitude short for
 IPv6. The carrier that always works is a decimal \strong{string}, so that is what
 \code{output = "character"}, the default, returns.
 
@@ -88,11 +89,12 @@ this reason, so the round trip is unaffected.
 
 
 \code{integer_to_addr()} requires \code{family}, and has no default. One integer names
-three different objects: \code{3221225985} is \verb{192.0.2.1} as IPv4, and as a
-128-bit value the deprecated IPv4-compatible \verb{::192.0.2.1} (RFC 4291 §2.5.5),
-while \verb{::ffff:192.0.2.1} is a fourth thing again. Nothing in the digits says
-which, so raddr does not guess -- \code{ipaddress::integer_to_ip()} takes
-\code{is_ipv6 = NULL} and infers one.
+two different addresses: \code{3221225985} is \verb{192.0.2.1} as IPv4, and as a
+128-bit value the deprecated IPv4-compatible \verb{::192.0.2.1} (RFC 4291 §2.5.5).
+The IPv4-mapped \verb{::ffff:192.0.2.1} is neither: its integer is
+\code{281473902969345}. Nothing in the digits says which, so raddr does
+not guess -- \code{ipaddress::integer_to_ip()} takes \code{is_ipv6 = NULL} and infers
+one.
 
 \code{family} accepts \code{"v4"}, \code{"v6"} and \code{"v6_4in6"}, scalar or one per element,
 and takes the factor from \code{\link[=addr_family]{addr_family()}} directly. \code{"v6"} and \code{"v6_4in6"}
@@ -111,11 +113,13 @@ nearest representable number instead. Leading zeros and surrounding
 whitespace are accepted, being unambiguous in a decimal integer.
 
 Like the other decoders in \code{\link[=addr_to_bytes]{addr_to_bytes()}}, \code{integer_to_addr()} signals
-nothing about a \emph{value} it cannot read: the answer is a missing address. A
-wrong \emph{type} is a different matter and errors, as it does everywhere else in
-raddr. A \code{raw} vector is the case worth naming, because its \code{as.character()}
-is hexadecimal -- reading \code{as.raw(16)} as a number would silently yield
-\verb{0.0.0.10}. Bytes go to \code{\link[=bytes_to_addr]{bytes_to_addr()}}, which knows they are bytes.
+nothing about a \emph{value} it cannot read: the answer is a missing address, and
+\code{TRUE} and \code{FALSE} are such values, so a column of nothing but \code{NA} works. An
+address, a parse record, a data frame and a \code{raw} vector are the wrong \emph{type}
+and error. A \code{raw} vector is the case worth naming, because its
+\code{as.character()} is hexadecimal -- reading \code{as.raw(16)} as a number would
+silently yield \verb{0.0.0.10}. Bytes go to \code{\link[=bytes_to_addr]{bytes_to_addr()}}, which knows they
+are bytes.
 }
 
 \examples{

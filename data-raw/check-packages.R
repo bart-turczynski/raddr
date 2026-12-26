@@ -25,8 +25,16 @@ expected_skips <- list(
   "docs/architecture.md is not in the tarball" =
     c("test-codes.R", "test-ipv4.R"),
   "package sources not available" = "test-registry.R",
-  # The two network audits. CI's osv-audit and security-audit jobs run them.
-  "On CRAN" = c("test-osv.R", "test-security.R")
+  # The two network audits, which CI's osv-audit and security-audit jobs run,
+  # two tests that pin another package's output, and two that measure time. The
+  # gate runs the last four.
+  "On CRAN" = c(
+    "test-class-order.R", "test-escaping.R", "test-integer.R", "test-osv.R",
+    "test-security.R", "test-within.R"
+  ),
+  # Only on R 4.1, where mtfrm() doesn't exist.
+  "base match() has no method to ask" =
+    c("test-class-order.R", "test-matching.R")
 )
 
 declared_packages <- function(path) {

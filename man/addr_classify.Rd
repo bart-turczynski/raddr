@@ -10,8 +10,8 @@ addr_classify(x)
 \item{x}{A \code{raddr_address} vector.}
 }
 \value{
-A \code{raddr_class} vector, one element per address. Every field is \code{NA}
-for a missing address.
+A \code{raddr_class} vector, one element per address. For a missing
+address \code{codes} and \code{embeddings} are empty and every other field is \code{NA}.
 }
 \description{
 Reports what the IANA registries say about each address: the block that
@@ -187,15 +187,45 @@ function name rather than silently. Pick a reading with
 \code{\link[=addr_pton]{addr_pton()}} or \code{\link[=addr_aton]{addr_aton()}}.
 }
 
+\section{Writing a classification to a file}{
+
+
+\code{embeddings} and \code{codes} are list columns in \code{as.data.frame()}, and
+\code{\link[=write.csv]{write.csv()}} writes only their type, such as \verb{<chr>}. Turn them into text
+first, as the last example does.
+}
+
+\section{Equality and ordering}{
+
+
+Two rows are equal when every field is, the codes, the embeddings and the
+registry stamp included. A field that is \code{NA} on both sides counts as equal.
+Only the row of a missing address is itself missing: \code{is.na()} is \code{TRUE} for
+it, and comparing it gives \code{NA}. \code{unique()}, \code{duplicated()} and, from R 4.2.0
+on, \code{match()} and \code{\%in\%} follow the same rule. To compare a classification
+with text, take one field of it, or its \code{format()}.
+
+\code{\link[=sort]{sort()}} and \code{\link[base:order]{order()}} put equal rows together, by the text of
+the block and then of the other fields. The order means nothing more.
+\code{sort()} keeps the rows of missing addresses, and puts them last.
+}
+
 \examples{
 addr_classify(addr_pton(c("127.0.0.1", "8.8.8.8", "224.0.0.1", "4000::1")))
 
-# All four facts about the NAT64 well-known prefix, none collapsed
+# Three facts about the NAT64 well-known prefix, none collapsed
 cl <- addr_classify(addr_pton("64:ff9b::a9fe:a9fe"))
 as.data.frame(cl)[c("block", "category", "globally_reachable")]
 
 # The carve-out that forces longest-prefix matching
 as.data.frame(addr_classify(addr_pton(c("192.0.0.9", "192.0.0.100"))))
+
+# The two list columns as text, for a CSV file
+df <- as.data.frame(addr_classify(addr_pton("2002:7f00:1::")))
+as_words <- function(x) paste(format(x), collapse = " ")
+df$embeddings <- vapply(df$embeddings, as_words, "")
+df$codes <- vapply(df$codes, as_words, "")
+df[c("block", "embeddings", "codes")]
 
 }
 \seealso{

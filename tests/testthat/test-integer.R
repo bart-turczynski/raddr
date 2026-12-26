@@ -340,6 +340,8 @@ test_that("the character output is not a drop-in for the bignum one", {
 })
 
 test_that("what bignum shows is not what it stores", {
+  # It pins how bignum prints, which a new version of it may change.
+  skip_on_cran()
   skip_if_not_installed("bignum")
   # The display is 7 significant figures by default and `as.character()` follows
   # it, so the obvious coercion of a correct value is a rounded string. Pinned
@@ -489,4 +491,28 @@ test_that("an absurdly long input is rejected on its length, not chewed", {
   # of digits is a missing address and not a minute of arithmetic.
   expect_true(is.na(integer_to_addr(strrep("9", 1e6L), "v4")))
   expect_true(is.na(integer_to_addr(strrep("x", 1e6L), "v6")))
+})
+
+test_that("a number with a class is read by its value (#36)", {
+  v4 <- function(x) addr_format(integer_to_addr(x, "v4"))
+  # As text these are base 16 and base 8, and their digits another number.
+  expect_identical(v4(as.hexmode(c("10000001", "0a000001"))),
+                   c("16.0.0.1", "10.0.0.1"))
+  expect_identical(v4(as.octmode(c("20", "77"))), c("0.0.0.16", "0.0.0.63"))
+  # As text a round double is "1e+05".
+  round <- c(100000, 100001, 3e9, NA, -1, 1.5, 2^53 + 2)
+  expect_identical(v4(I(round)), v4(round))
+  expect_identical(v4(structure(round, class = "haven_labelled")), v4(round))
+  expect_identical(v4(I(5L)), "0.0.0.5")
+})
+
+test_that("a class whose text is the number is still read by its text", {
+  v4 <- function(x) addr_format(integer_to_addr(x, "v4"))
+  expect_identical(v4(factor(c("20", "10"))), c("0.0.0.20", "0.0.0.10"))
+  expect_identical(v4(I("16")), "0.0.0.16")
+  # A date is not a number of anything raddr reads.
+  expect_identical(v4(as.Date("2026-01-01")), NA_character_)
+  skip_if_not_installed("bit64")
+  expect_identical(v4(bit64::as.integer64("100000")), "0.1.134.160")
+  expect_identical(v4(bit64::as.integer64(NA)), NA_character_)
 })

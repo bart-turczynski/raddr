@@ -34,12 +34,12 @@
 # move raddr exists to refuse. So every rule is reported and every one is
 # graded.
 #
-# `should` currently has no member. That is not an oversight and the level is
-# not removed for it: a scale missing its middle would let a consumer read
-# `must`/`may` as the whole spectrum. RFC 6052 section 3.1's SHOULD NOT ("the
+# `should` currently has no member. The level is not removed for it: a scale
+# missing its middle would let a consumer read `must`/`may` as the whole
+# spectrum. Two rules are candidates. RFC 6052 section 3.1's SHOULD NOT ("the
 # Well-Known Prefix SHOULD NOT be used to construct IPv4-translatable IPv6
-# addresses") is the nearest candidate and is not decidable from an address, so
-# nothing fills the tier yet.
+# addresses") is not decidable from an address. Section 2.2's suffix bits that
+# SHOULD be zero are, under 64:ff9b:1::/48, and no code reports them.
 #
 # --- and what it does NOT claim ----------------------------------------------
 #
@@ -98,7 +98,11 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "empty_part", "parse", "RFC 3986 section 3.2.2",
-      "Two consecutive dots, or a leading dot, leave a part empty."
+      paste(
+        "Two consecutive dots, or a leading dot, leave a part empty. A dialect",
+        "that stops at whitespace judges only what stands before it, so a",
+        "leading space leaves everything empty."
+      )
     ),
     raddr_codes_row(
       "empty_hex", "parse", "WHATWG URL, IPv4 number parser",
@@ -114,7 +118,10 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "trailing_dot", "parse", "WHATWG URL, IPv4 parser",
-      "The literal ends in a dot that this dialect does not drop."
+      paste(
+        "The literal ends in a dot that this dialect does not drop. To a",
+        "dialect that stops at whitespace, it ends there."
+      )
     ),
     # --- IPv6 -----------------------------------------------------------------
     raddr_codes_row(
@@ -157,7 +164,10 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "bad_hextet", "parse", "RFC 4291 section 2.2",
-      "A group is not one to four hexadecimal digits."
+      paste(
+        "A group is not one to four hexadecimal digits. An IPv4 address before",
+        "a colon, as in 1.2.3.4:80, is such a group."
+      )
     ),
     raddr_codes_row(
       "empty_group", "parse", "RFC 4291 section 2.2",
@@ -173,7 +183,10 @@ raddr_codes <- local({
     ),
     raddr_codes_row(
       "bad_embedded_ipv4", "parse", "RFC 4291 section 2.2",
-      "The dotted-quad tail is not an address under this dialect's IPv4 rules."
+      paste(
+        "The dotted-quad tail, after the last colon, is not an address under",
+        "this dialect's IPv4 rules."
+      )
     ),
     # An AF_INET-only dialect has no objection to a colon literal, it has no
     # reading of one -- so that is a `not_an_address` outcome and not a code.
@@ -530,7 +543,7 @@ code_list_rd <- function(codes = raddr_codes) {
 #' `strength` records how much force the rule a code reports actually carries:
 #' `"must"`, `"should"`, `"may"` or `"unspecified"`. Reporting only the MUST
 #' rules would collapse a spectrum into a binary, which is the move raddr
-#' exists to refuse -- so a rule stated in weaker language is still reported,
+#' exists to refuse -- so a rule stated in weaker language can be reported too,
 #' and the grade is what says not to act on it as though it were a MUST.
 #'
 #' It is `NA` for every `parse` code, and that is the honest value rather than
@@ -545,7 +558,9 @@ code_list_rd <- function(codes = raddr_codes) {
 #' than taken on trust.
 #'
 #' `"should"` has no member yet. The level is kept anyway, so that a consumer
-#' does not read `must` and `may` as the whole scale.
+#' does not read `must` and `may` as the whole scale. The list of rules is not
+#' complete either: RFC 6052 §2.2 says that the bits after an embedded IPv4
+#' address SHOULD be zero, and no code reports that they are not.
 #'
 #' @return A data frame with one row per code and the columns `code`, `layer`,
 #'   `rfc`, `summary`, `strength` and `since`.
