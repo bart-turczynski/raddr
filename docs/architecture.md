@@ -2186,7 +2186,7 @@ every shortcut.
 128-bit one**. Its `integer` is signed 32-bit, so `128.0.0.0` upward — over half
 the IPv4 space — does not fit and `as.integer(4294967295)` is `NA` rather than a
 wrap; its `double` is exact to 2^53, which covers IPv4 with room to spare and
-misses IPv6 by twenty-five orders of magnitude (research 08 gotchas 26 and 27).
+misses IPv6 by about 23 orders of magnitude (research 08 gotchas 26 and 27).
 
 So the default carrier is a **decimal string**, which always works, and
 `output = "double"` is offered because a double is exactly right for IPv4 and is

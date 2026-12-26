@@ -92,7 +92,7 @@ classification. Reported in the \code{codes} field of \code{\link[=addr_classify
 \code{strength} records how much force the rule a code reports actually carries:
 \code{"must"}, \code{"should"}, \code{"may"} or \code{"unspecified"}. Reporting only the MUST
 rules would collapse a spectrum into a binary, which is the move raddr
-exists to refuse -- so a rule stated in weaker language is still reported,
+exists to refuse -- so a rule stated in weaker language can be reported too,
 and the grade is what says not to act on it as though it were a MUST.
 
 It is \code{NA} for every \code{parse} code, and that is the honest value rather than
@@ -107,7 +107,9 @@ Each \code{summary} says which case it is, so the grading can be checked rather
 than taken on trust.
 
 \code{"should"} has no member yet. The level is kept anyway, so that a consumer
-does not read \code{must} and \code{may} as the whole scale.
+does not read \code{must} and \code{may} as the whole scale. The list of rules is not
+complete either: RFC 6052 §2.2 says that the bits after an embedded IPv4
+address SHOULD be zero, and no code reports that they are not.
 }
 
 \examples{

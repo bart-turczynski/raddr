@@ -22,10 +22,10 @@
 * New parse code `zone_fold_host_dependent` marks accepted `pton` readings of zoned `fe80::/10` literals, so a non-empty `addr_codes()` no longer implies rejection; test `addr_outcome()` (`RADD-kpysgnpr`).
 * New `addr_pton_glibc()`, `addr_aton_glibc()`, `addr_getaddrinfo_glibc()` and three `_musl` counterparts read literals as Linux does; the accessors take the same names as `dialect`. `addr_pton()` and its siblings stay Apple's (`RADD-lbuwbbqs`).
 * New parse codes `bad_zone` and `zone_scope_not_permitted` explain zone IDs that the glibc and musl `getaddrinfo` dialects reject (`RADD-lbuwbbqs`).
-* The bundled IANA registries are refreshed (retrieved 2026-12-13): `rfc` values now read like `[RFC 791, Section 3.2]`, and no classification changes (`RADD-vrgkuyxk`).
+* The bundled IANA registries are refreshed (retrieved 2026-12-13): their `rfc` values now read like `[RFC 791, Section 3.2]`, and no classification changes (`RADD-vrgkuyxk`).
 * raddr now requires R >= 4.1.0, up from 4.0.0 (`SEOR-lavybtkr`).
 * `curl`, `jsonlite` and `rosv` are new in `Suggests` (`SEOR-fftbjnpl`).
-* `addr_registry_outdated()`'s help says what `TRUE` means: IANA's last edit is over `max_age` days old, which need not mean your copy is behind (`RADD-poetjkbw`).
+* `addr_registry_outdated()`'s help says what `TRUE` means: the older of two IANA dates is over `max_age` days old, which need not mean your copy is behind (`RADD-poetjkbw`).
 * `addr_global_reachability()` now returns `NA`, not `FALSE`, for every multicast address: IANA states no reachability for `224.0.0.0/4` or `ff00::/8` (`RADD-pjbkihtb`).
 * `addr_global_reachability()`'s help lists all four special-purpose blocks that answer `NA`, 6to4 and Teredo included.
 * The documentation site moved to <https://bart-turczynski.gitlab.io/raddr/> (`SEOR-hcmtspmv`).
@@ -84,7 +84,7 @@ collapses disagreeing sources into a single answer.
 
 ## Containment, encoding, embeddings
 
-* `addr_within()` and `addr_within_any()` test CIDR containment, including the longest-prefix-match carve-outs inside non-globally-reachable parents.
+* `addr_within()` and `addr_within_any()` test CIDR containment, comparing bits. For blocks inside other blocks, `addr_classify()` applies the longest matching prefix.
 * Round-trip conversions: `addr_to_bytes()`, `addr_to_hex()`, `addr_to_binary()`, `addr_to_integer()` and their inverses.
 * `addr_reverse_pointer()` builds `in-addr.arpa` and `ip6.arpa` names.
 * `addr_embeddings()` and `addr_embedded_kind()` decode NAT64, Teredo, and 6to4 embeddings. Both Teredo addresses are reported: the server in the clear and the bitwise-complemented client.

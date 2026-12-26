@@ -16,7 +16,8 @@
 #'   \item{`addr_strict()`}{The RFC dotted-quad grammar: exactly four decimal
 #'     octets, no leading zeros, no hex, no octal, no short form. This is what
 #'     Python's `ipaddress`, Go and Rust accept. It is **not** what
-#'     `inet_pton()` accepts, although the two are often conflated.}
+#'     Apple's `inet_pton()` accepts, although the two are often conflated.
+#'     glibc's and musl's accept exactly this.}
 #'   \item{`addr_whatwg()`}{The address part of the WHATWG URL host parser --
 #'     what browsers do once a host is decoded. Hex and octal parts, one to
 #'     four parts with the last filling the remainder, and one trailing dot
@@ -150,8 +151,8 @@
 #'     the one place the composition leaks: `getaddrinfo()` rejects an input
 #'     containing whitespace outright, where bare `aton` would accept it.}
 #'   \item{`addr_curl()`}{`aton`, falling back to **`addr_getaddrinfo()`** --
-#'     the opposite precedence, which is the whole reason `192.0.048.1` reaches
-#'     a host under curl that a browser refuses to dial. It is an Apple
+#'     the opposite precedence, which is why `0177.0.0.1` is `127.0.0.1` here
+#'     and `177.0.0.1` under `addr_getaddrinfo()`. It is an Apple
 #'     reading. Real curl refuses a URL with whitespace anywhere in the host,
 #'     so this rejects any literal that contains some, in a zone ID too.}
 #' }
@@ -209,7 +210,7 @@
 #'   invalid in their declared encoding, leaving other elements unchanged.
 #'
 #' @examples
-#' # One string, one machine, three different hosts
+#' # One string, one machine, three different answers
 #' addr_strict("0177.0.0.1")
 #' addr_whatwg("0177.0.0.1")
 #' addr_pton("0177.0.0.1")

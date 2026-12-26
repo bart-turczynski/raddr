@@ -190,7 +190,7 @@ function name rather than silently. Pick a reading with
 \examples{
 addr_classify(addr_pton(c("127.0.0.1", "8.8.8.8", "224.0.0.1", "4000::1")))
 
-# All four facts about the NAT64 well-known prefix, none collapsed
+# Three facts about the NAT64 well-known prefix, none collapsed
 cl <- addr_classify(addr_pton("64:ff9b::a9fe:a9fe"))
 as.data.frame(cl)[c("block", "category", "globally_reachable")]
 

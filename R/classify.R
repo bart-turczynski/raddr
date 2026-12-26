@@ -638,7 +638,7 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #' @examples
 #' addr_classify(addr_pton(c("127.0.0.1", "8.8.8.8", "224.0.0.1", "4000::1")))
 #'
-#' # All four facts about the NAT64 well-known prefix, none collapsed
+#' # Three facts about the NAT64 well-known prefix, none collapsed
 #' cl <- addr_classify(addr_pton("64:ff9b::a9fe:a9fe"))
 #' as.data.frame(cl)[c("block", "category", "globally_reachable")]
 #'
@@ -853,12 +853,15 @@ addr_embeddings <- function(x) {
 #'
 #' \describe{
 #'   \item{special-purpose}{IANA's own `globally_reachable` column, unmodified.
-#'     Without it the five blocks IANA marks globally reachable -- PCP and TURN
-#'     anycast, AS112 twice, AMT -- read as non-global.}
+#'     Without it the blocks IANA marks globally reachable inside others that
+#'     are not, such as `192.0.0.9/32`, read as non-global.}
 #'   \item{address space}{that layer has no policy column at all, and the
-#'     question it does answer is whether the space is delegated to an RIR,
-#'     which is `category = "global"`. Without it `8.8.8.8` has no answer. That
-#'     question is about unicast space, so multicast answers `NA`.}
+#'     question it does answer is whether the space is unicast space that IANA
+#'     gives out, which is `category = "global"`. For IPv4 that is the `/8`
+#'     blocks delegated to a regional registry or a legacy holder. For IPv6 it
+#'     is all of `2000::/3`: most of that isn't assigned to anyone yet, and
+#'     raddr doesn't say which part. Without this layer `8.8.8.8` has no answer.
+#'     Multicast is not unicast space, so it answers `NA`.}
 #' }
 #'
 #' This is **not** the `category` deny-list [addr_category()] warns against. It
@@ -891,7 +894,7 @@ addr_embeddings <- function(x) {
 #'
 #' The `"unallocated"` category, such as `fec0::/10`, answers `FALSE` and not
 #' `NA`: the address-space layer does answer its own question there, and says
-#' the space is not delegated.
+#' that it is not space IANA gives out.
 #'
 #' Handle `NA` explicitly. R propagates it rather than resolving it: `any()`
 #' returns `NA` instead of `FALSE`, `which()` drops the element entirely, and

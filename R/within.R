@@ -230,8 +230,10 @@ mask_words <- function(words, len, space) {
 #'   [addr_strict()] reads one, so that a block means the same thing on every
 #'   platform. For `addr_within()` it is recycled against `x`.
 #'
-#' @return A logical vector the length of `x`, `NA` where the address is
-#'   missing.
+#' @return A logical vector, `NA` where the address is missing. For
+#'   `addr_within_any()` it has the length of `x`. For `addr_within()` it has the
+#'   common length of `x` and `blocks`, so one address and two blocks give two
+#'   values.
 #'
 #' @seealso [addr_classify()] for what the IANA registry says about an address,
 #'   which is the question to ask when the blocks would have come from there.

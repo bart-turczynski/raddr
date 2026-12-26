@@ -19,15 +19,17 @@ addresses.
 \description{
 \code{addr_format()} renders an address in its \strong{canonical} form: RFC 5952 for
 IPv6, dotted-quad for IPv4. Every address has exactly one canonical spelling,
-so two addresses that compare equal always format identically. This is what
-\code{\link[=format]{format()}} and \code{\link[=as.character]{as.character()}} emit.
+so two addresses that compare equal always format identically, apart from a
+zone ID, which is shown and not compared. This is what \code{\link[=format]{format()}} and
+\code{\link[=as.character]{as.character()}} emit.
 }
 \details{
 \code{addr_expand()} renders the \strong{fully expanded} form instead: eight
 four-digit hextets, nothing compressed, nothing abbreviated. Reach for it
-when addresses have to line up in a column, sort as text, or be matched by a
-prefix -- none of which the canonical form supports, because it is
-variable-width by design.
+when IPv6 addresses have to line up in a column, sort as text, or be matched
+by a prefix -- none of which the canonical form supports, because it is
+variable-width by design. An IPv4 address is a dotted quad here too, so as
+text \verb{10.0.0.10} still sorts before \verb{10.0.0.2}.
 }
 \section{What RFC 5952 asks for}{
 
@@ -41,8 +43,9 @@ variable-width by design.
 \item{4.2.3}{The longest run of zero fields is the one compressed, and the
 \strong{first} of two equally long runs wins.}
 \item{4.3}{Hex digits are lowercase.}
-\item{5}{An address with an embedded IPv4 address is rendered in the mixed
-form: \verb{::ffff:192.0.2.1}.}
+\item{5}{An IPv4-mapped address is rendered in the mixed form:
+\verb{::ffff:192.0.2.1}. An IPv4 address embedded under another prefix, such
+as \verb{64:ff9b::/96}, stays in hexadecimal.}
 }
 
 RFC 5952 publishes no test vectors; \code{tests/testthat/test-format.R} carries

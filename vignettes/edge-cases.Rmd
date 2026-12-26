@@ -21,14 +21,14 @@ library(raddr)
 This is a "be warned" catalog: the places where address handling surprises
 people, and what raddr answers there.
 
-**Every table below is computed when this vignette is built**, from raddr's own
-parsers, its exported accessors and the vendored IANA snapshots. None of it is
-typed out by hand. That is deliberate — a stale warnings document is worse than
-no warnings document, because people trust it. If raddr's behavior changes,
-these tables change with it, and if they stop being true the package stops
-building.
+**The output below is computed when this vignette is built**, from raddr's own
+parsers, its exported accessors and the vendored IANA snapshots. That is
+deliberate — a stale warnings document is worse than no warnings document,
+because people trust it. If raddr's behavior changes, this output changes with
+it.
 
-The framing between the tables is hand-written, and it is the part to read
+The text around it is hand-written, and so is the one table that compares C
+libraries. Nothing checks those when the vignette is built, so read them more
 skeptically.
 
 ```{r}
@@ -234,7 +234,7 @@ zero[, c("block", "name", "category")]
 
 Only `0.0.0.0/32` is the unspecified address. The rest of `0.0.0.0/8` is "this
 network", a different thing with a different meaning. Tables that collapse these
-into one row — including RFC 6890's own Table 2 — lose the distinction; the
+into one row — RFC 6890's own table included — lose the distinction; the
 current registry splits them and so does raddr.
 
 ### "Not globally reachable" is not "not forwardable"
@@ -285,8 +285,8 @@ definition as unspecified purely because of how its author wrote it down. See
 ### RFC 6890 is a stale snapshot
 
 Many libraries cite RFC 6890 (2013) as the source for special-purpose ranges.
-It is the RFC that *created* the registry, and it is thirteen years out of date:
-it is missing `3fff::/20`, `5f00::/16`, `64:ff9b:1::/48`, `2001:20::/28`,
+It is the RFC that gave the registries their present form, and it is thirteen
+years out of date: it is missing `3fff::/20`, `5f00::/16`, `64:ff9b:1::/48`, `2001:20::/28`,
 `2001:30::/28`, `100:0:0:1::/64`, `2001:1::1/128`, `2001:1::2/128`,
 `2001:1::3/128`, `2001:3::/32`, `2001:4:112::/48` and `2620:4f:8000::/48`, and
 it still lists `2001:10::/28` as live ORCHID rather than deprecated.
@@ -296,14 +296,23 @@ and the IANA registry for the *contents*. raddr does exactly that.
 
 ## Provenance
 
-Every classification carries the stamp of the snapshot that answered it, so a
-result can be traced to a specific version of the data:
+Every classification carries the stamp of the snapshot that answered it, which
+is a date that IANA gives:
 
 ```{r}
 addr_registry_version()
 addr_address_space_version()
 addr_transition_version()
 addr_category_version()
+```
+
+The date doesn't identify the data. It is the older of two dates, one for IPv4
+and one for IPv6, so an edit to the other registry leaves it as it was: raddr
+0.1.2 carries the same dates as this version, with different data. To record
+which data gave a result, keep the snapshot id beside it:
+
+```{r}
+addr_registry_snapshot()
 ```
 
 ```{r}
@@ -315,8 +324,8 @@ classification is reproducible. The cost is that the data is exactly as fresh as
 the installed package; a newer snapshot arrives only with an upgrade.
 `addr_registry_outdated()` answers a narrower question: whether the IANA edit
 date recorded in your snapshot is more than `max_age` days old (365 by default).
-That happens when IANA has been quiet, even if your copy is current, and also
-when IANA has edited since your copy was built; raddr never contacts IANA, so it
+That happens when IANA has left one of the two registries alone, even if your
+copy is current, and also when IANA has edited since your copy was built; raddr never contacts IANA, so it
 cannot tell which.
 
 ## What none of this decides

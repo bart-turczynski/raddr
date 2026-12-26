@@ -6,7 +6,7 @@
 # 4-octet quantity") and an IPv6 address is a 128-bit one (RFC 4291 section 2).
 # R has neither type. Its `integer` is signed 32-bit, so half the IPv4 space
 # does not fit and `as.integer(4294967295)` is NA; its `double` is exact only to
-# 2^53, which covers IPv4 with room to spare and misses IPv6 by twenty-five
+# 2^53, which covers IPv4 with room to spare and misses IPv6 by twenty-three
 # orders of magnitude.
 #
 # So the carrier that always works is a decimal *string*, and that is the
@@ -180,7 +180,7 @@ integer_digits <- function(x) {
 #'
 #' R's `integer` is **signed 32-bit**, so it holds barely half the IPv4 space --
 #' `as.integer(4294967295)` is `NA` -- and R's `double` is exact only to 2^53,
-#' which is comfortable for IPv4 and twenty-five orders of magnitude short for
+#' which is comfortable for IPv4 and about 23 orders of magnitude short for
 #' IPv6. The carrier that always works is a decimal **string**, so that is what
 #' `output = "character"`, the default, returns.
 #'
@@ -227,10 +227,10 @@ integer_digits <- function(x) {
 #' @section The family does not travel in the number, so you must pass it:
 #'
 #' `integer_to_addr()` requires `family`, and has no default. One integer names
-#' three different objects: `3221225985` is `192.0.2.1` as IPv4, and as a
-#' 128-bit value the deprecated IPv4-compatible `::192.0.2.1` (RFC 4291 §2.5.5),
-#' while `::ffff:192.0.2.1` is a fourth thing again. Nothing in the digits says
-#' which, so raddr does not guess -- `ipaddress::integer_to_ip()` takes
+#' two different addresses: `3221225985` is `192.0.2.1` as IPv4, and as a
+#' 128-bit value the deprecated IPv4-compatible `::192.0.2.1` (RFC 4291 §2.5.5).
+#' The IPv4-mapped `::ffff:192.0.2.1` is neither: its integer is
+#' `281473902969345`. Nothing in the digits says which, so raddr does not guess -- `ipaddress::integer_to_ip()` takes
 #' `is_ipv6 = NULL` and infers one.
 #'
 #' `family` accepts `"v4"`, `"v6"` and `"v6_4in6"`, scalar or one per element,

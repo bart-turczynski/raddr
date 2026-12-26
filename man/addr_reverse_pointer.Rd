@@ -112,7 +112,7 @@ addr_reverse_pointer(a)
 # RFC 1035 section 3.5's own example
 addr_reverse_pointer(addr_pton("10.2.0.52"))
 
-# Always 32 labels for IPv6, however short the text form is
+# Always 32 digits for IPv6, and `ip6` and `arpa`, however short the text is
 lengths(strsplit(addr_reverse_pointer(addr_pton("::1")), ".", fixed = TRUE))
 
 # The zone is not part of a DNS name

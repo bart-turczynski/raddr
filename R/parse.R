@@ -468,7 +468,8 @@ check_dialect <- function(dialect) {
 #' `inet_aton()` stops at the first whitespace character, so `addr_aton()` reads
 #' `"1.2.3.4 junk"` as `1.2.3.4`. When one of the four stored dialects finds an
 #' address in such a literal, every dialect that refuses the whitespace is
-#' `"rejected"` with the code `whitespace`. Where none does, as in
+#' `"rejected"` with the code `whitespace`. The one exception is `"aton_musl"`,
+#' which can refuse such a literal without a code. Where none does, as in
 #' `"hello world"`, the four stay at `"not_an_address"` with no code.
 #'
 #' @param x A `raddr_parse` vector.

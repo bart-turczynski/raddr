@@ -39,8 +39,8 @@ The special-purpose registries \strong{outrank} these. That is not raddr's
 judgment: the address-space registries themselves carry "For authoritative
 registration, see [Special-Purpose Address Space]".
 
-Because these two are exact partitions, \emph{every} special-purpose block falls
-inside one of their rows, so precedence is not an edge case -- it decides
+Because these two are exact partitions, \emph{every} special-purpose block is
+covered by their rows, so precedence is not an edge case -- it decides
 every lookup that matches both layers. Five prefixes appear in both pairs
 \strong{identically} (\verb{0.0.0.0/8}, \verb{10.0.0.0/8}, \verb{127.0.0.0/8}, \verb{fc00::/7},
 \verb{fe80::/10}); for those the two layers agree and only the columns differ.

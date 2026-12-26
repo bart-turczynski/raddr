@@ -34,12 +34,12 @@
 # move raddr exists to refuse. So every rule is reported and every one is
 # graded.
 #
-# `should` currently has no member. That is not an oversight and the level is
-# not removed for it: a scale missing its middle would let a consumer read
-# `must`/`may` as the whole spectrum. RFC 6052 section 3.1's SHOULD NOT ("the
+# `should` currently has no member. The level is not removed for it: a scale
+# missing its middle would let a consumer read `must`/`may` as the whole
+# spectrum. Two rules are candidates. RFC 6052 section 3.1's SHOULD NOT ("the
 # Well-Known Prefix SHOULD NOT be used to construct IPv4-translatable IPv6
-# addresses") is the nearest candidate and is not decidable from an address, so
-# nothing fills the tier yet.
+# addresses") is not decidable from an address. Section 2.2's suffix bits that
+# SHOULD be zero are, under 64:ff9b:1::/48, and no code reports them.
 #
 # --- and what it does NOT claim ----------------------------------------------
 #
@@ -530,7 +530,7 @@ code_list_rd <- function(codes = raddr_codes) {
 #' `strength` records how much force the rule a code reports actually carries:
 #' `"must"`, `"should"`, `"may"` or `"unspecified"`. Reporting only the MUST
 #' rules would collapse a spectrum into a binary, which is the move raddr
-#' exists to refuse -- so a rule stated in weaker language is still reported,
+#' exists to refuse -- so a rule stated in weaker language can be reported too,
 #' and the grade is what says not to act on it as though it were a MUST.
 #'
 #' It is `NA` for every `parse` code, and that is the honest value rather than
@@ -545,7 +545,9 @@ code_list_rd <- function(codes = raddr_codes) {
 #' than taken on trust.
 #'
 #' `"should"` has no member yet. The level is kept anyway, so that a consumer
-#' does not read `must` and `may` as the whole scale.
+#' does not read `must` and `may` as the whole scale. The list of rules is not
+#' complete either: RFC 6052 §2.2 says that the bits after an embedded IPv4
+#' address SHOULD be zero, and no code reports that they are not.
 #'
 #' @return A data frame with one row per code and the columns `code`, `layer`,
 #'   `rfc`, `summary`, `strength` and `since`.

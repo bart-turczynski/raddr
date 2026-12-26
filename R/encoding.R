@@ -194,14 +194,14 @@ decode_string <- function(x, digits, base, bad) {
 #' @section Case, prefixes and grouping on input:
 #'
 #' Hex output is lowercase, following RFC 5952 §4.3. Uppercase input is
-#' accepted, because RFC 3596 §2.5 and RFC 2874 §2.2.1 both print their examples
-#' in uppercase.
+#' accepted, because hex digits have no case and RFC 2874 §2.2.1 prints its
+#' examples in uppercase.
 #'
 #' `hex_to_addr()` accepts an optional `0x` or `0X` prefix and never emits one.
 #' No RFC defines a `0x`-prefixed address encoding; it is a presentation
 #' convention, so raddr reads it and does not write it.
 #'
-#' Whitespace grouping -- `c000 0201`, or a binary string spaced per octet -- is
+#' ASCII whitespace -- `c000 0201`, or a binary string spaced per octet -- is
 #' stripped on input by both string decoders. Nothing else is normalized away.
 #'
 #' @param x For `addr_to_*()`, a `raddr_address` vector. For `bytes_to_addr()`,

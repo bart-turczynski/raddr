@@ -30,12 +30,15 @@ Neither layer answers alone, and each fixes what the other gets wrong:
 
 \describe{
 \item{special-purpose}{IANA's own \code{globally_reachable} column, unmodified.
-Without it the five blocks IANA marks globally reachable -- PCP and TURN
-anycast, AS112 twice, AMT -- read as non-global.}
+Without it the blocks IANA marks globally reachable inside others that
+are not, such as \verb{192.0.0.9/32}, read as non-global.}
 \item{address space}{that layer has no policy column at all, and the
-question it does answer is whether the space is delegated to an RIR,
-which is \code{category = "global"}. Without it \verb{8.8.8.8} has no answer. That
-question is about unicast space, so multicast answers \code{NA}.}
+question it does answer is whether the space is unicast space that IANA
+gives out, which is \code{category = "global"}. For IPv4 that is the \verb{/8}
+blocks delegated to a regional registry or a legacy holder. For IPv6 it
+is all of \verb{2000::/3}: most of that isn't assigned to anyone yet, and
+raddr doesn't say which part. Without this layer \verb{8.8.8.8} has no answer.
+Multicast is not unicast space, so it answers \code{NA}.}
 }
 
 This is \strong{not} the \code{category} deny-list \code{\link[=addr_category]{addr_category()}} warns against. It
@@ -70,7 +73,7 @@ one with \code{registry = "address_space"} and \code{category = "multicast"}.
 
 The \code{"unallocated"} category, such as \verb{fec0::/10}, answers \code{FALSE} and not
 \code{NA}: the address-space layer does answer its own question there, and says
-the space is not delegated.
+that it is not space IANA gives out.
 
 Handle \code{NA} explicitly. R propagates it rather than resolving it: \code{any()}
 returns \code{NA} instead of \code{FALSE}, \code{which()} drops the element entirely, and

@@ -16,23 +16,28 @@ addr_registry_outdated(max_age = 365)
 \value{
 \code{addr_registry_version()} returns a length-1 \code{character}
 \code{"YYYY-MM-DD"} date, or \code{NA_character_} when the snapshot is undated.
-\code{addr_registry_outdated()} returns a length-1 \code{logical}: \code{TRUE} when IANA's
-recorded last edit is more than \code{max_age} days ago \strong{or} the snapshot is
+\code{addr_registry_outdated()} returns a length-1 \code{logical}: \code{TRUE} when
+that date is more than \code{max_age} days ago \strong{or} the snapshot is
 undated. \code{TRUE} does not by itself mean the installed copy differs from
 IANA's; see Description.
 }
 \description{
 \code{addr_registry_outdated()} returns \code{TRUE} when the IANA edit date recorded in
 the installed snapshot is more than \code{max_age} days old -- whether or not the
-installed copy is behind IANA. \code{addr_registry_version()} reports that date:
-the day IANA itself records having last changed the vendored
-\strong{special-purpose} registries.
+installed copy is behind IANA. \code{addr_registry_version()} reports that date.
+IANA records one last edit for the IPv4 \strong{special-purpose} registry and one
+for the IPv6 one, and this is the older of the two.
 }
 \details{
-A \code{TRUE} has two possible causes, and raddr cannot tell them apart, because
-it never contacts IANA. Either IANA has made no edit for \code{max_age} days, so
-the installed copy is current and only old by date; or IANA has edited since
-the snapshot was built, so the installed copy is behind.
+A \code{TRUE} has three possible causes, and raddr cannot tell the first two from
+the third, because it never contacts IANA:
+\itemize{
+\item One of the two registries has had no edit for \code{max_age} days, even if the
+other has a recent one that the installed copy contains.
+\item Neither has had one, so the installed copy is only old by date.
+\item IANA has edited since the snapshot was built, so the installed copy is
+behind.
+}
 
 These two answer for \code{\link[=addr_registry]{addr_registry()}} only. The address-space pair is
 vendored from different files and stamped separately; see
@@ -90,11 +95,11 @@ independently, so one half can be much newer than the stamp.
 
 
 There is no \code{addr_registry_refresh()}. raddr performs no network access at
-all: the registries change on a multi-year cadence and the whole vendored
+all: the registries change about once a year and the whole vendored
 payload is 30 KB, so shipping it outright is a cleaner claim than network
 code that defaults to off. A newer IANA edit reaches you only through a newer
-raddr release. Upgrading helps when such a release exists; when IANA has made
-no edit since your snapshot, \code{addr_registry_outdated()} stays \code{TRUE} after an
+raddr release. Upgrading helps when such a release exists; when it doesn't move
+the older of the two dates, \code{addr_registry_outdated()} stays \code{TRUE} after an
 upgrade, and that \code{TRUE} needs no action.
 }
 

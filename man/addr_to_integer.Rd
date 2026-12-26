@@ -35,7 +35,7 @@ address (RFC 4291 §2). \code{integer_to_addr()} reads one back.
 
 R's \code{integer} is \strong{signed 32-bit}, so it holds barely half the IPv4 space --
 \code{as.integer(4294967295)} is \code{NA} -- and R's \code{double} is exact only to 2^53,
-which is comfortable for IPv4 and twenty-five orders of magnitude short for
+which is comfortable for IPv4 and about 23 orders of magnitude short for
 IPv6. The carrier that always works is a decimal \strong{string}, so that is what
 \code{output = "character"}, the default, returns.
 
@@ -88,10 +88,10 @@ this reason, so the round trip is unaffected.
 
 
 \code{integer_to_addr()} requires \code{family}, and has no default. One integer names
-three different objects: \code{3221225985} is \verb{192.0.2.1} as IPv4, and as a
-128-bit value the deprecated IPv4-compatible \verb{::192.0.2.1} (RFC 4291 §2.5.5),
-while \verb{::ffff:192.0.2.1} is a fourth thing again. Nothing in the digits says
-which, so raddr does not guess -- \code{ipaddress::integer_to_ip()} takes
+two different addresses: \code{3221225985} is \verb{192.0.2.1} as IPv4, and as a
+128-bit value the deprecated IPv4-compatible \verb{::192.0.2.1} (RFC 4291 §2.5.5).
+The IPv4-mapped \verb{::ffff:192.0.2.1} is neither: its integer is
+\code{281473902969345}. Nothing in the digits says which, so raddr does not guess -- \code{ipaddress::integer_to_ip()} takes
 \code{is_ipv6 = NULL} and infers one.
 
 \code{family} accepts \code{"v4"}, \code{"v6"} and \code{"v6_4in6"}, scalar or one per element,

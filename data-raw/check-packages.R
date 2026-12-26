@@ -25,8 +25,11 @@ expected_skips <- list(
   "docs/architecture.md is not in the tarball" =
     c("test-codes.R", "test-ipv4.R"),
   "package sources not available" = "test-registry.R",
-  # The two network audits. CI's osv-audit and security-audit jobs run them.
-  "On CRAN" = c("test-osv.R", "test-security.R")
+  # The two network audits, which CI's osv-audit and security-audit jobs run,
+  # and two tests that pin another package's output, which the gate runs.
+  "On CRAN" = c(
+    "test-escaping.R", "test-integer.R", "test-osv.R", "test-security.R"
+  )
 )
 
 declared_packages <- function(path) {

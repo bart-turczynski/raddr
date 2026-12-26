@@ -45,7 +45,7 @@ raddr_transition_prefixes <- local({
     # --- IPv4-in-IPv6 forms, RFC 4291 ---------------------------------------
     transition_prefix_row(
       "::ffff:0:0/96", "ipv4_mapped", "RFC 4291 section 2.5.5.2",
-      "raddr gives this form its own family, v6_4in6 (section 5.1)."
+      "raddr gives this form its own family, v6_4in6."
     ),
     transition_prefix_row(
       "::/96", "ipv4_compatible", "RFC 4291 section 2.5.5.1",

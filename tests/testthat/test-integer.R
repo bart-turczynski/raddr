@@ -340,6 +340,8 @@ test_that("the character output is not a drop-in for the bignum one", {
 })
 
 test_that("what bignum shows is not what it stores", {
+  # It pins how bignum prints, which a new version of it may change.
+  skip_on_cran()
   skip_if_not_installed("bignum")
   # The display is 7 significant figures by default and `as.character()` follows
   # it, so the obvious coercion of a correct value is a rounded string. Pinned

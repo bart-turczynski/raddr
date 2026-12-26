@@ -128,8 +128,8 @@ address_space_public_columns <- c(
 #' judgment: the address-space registries themselves carry "For authoritative
 #' registration, see \[Special-Purpose Address Space\]".
 #'
-#' Because these two are exact partitions, *every* special-purpose block falls
-#' inside one of their rows, so precedence is not an edge case -- it decides
+#' Because these two are exact partitions, *every* special-purpose block is
+#' covered by their rows, so precedence is not an edge case -- it decides
 #' every lookup that matches both layers. Five prefixes appear in both pairs
 #' **identically** (`0.0.0.0/8`, `10.0.0.0/8`, `127.0.0.0/8`, `fc00::/7`,
 #' `fe80::/10`); for those the two layers agree and only the columns differ.
@@ -175,14 +175,18 @@ addr_address_space <- function() {
 #'
 #' `addr_registry_outdated()` returns `TRUE` when the IANA edit date recorded in
 #' the installed snapshot is more than `max_age` days old -- whether or not the
-#' installed copy is behind IANA. `addr_registry_version()` reports that date:
-#' the day IANA itself records having last changed the vendored
-#' **special-purpose** registries.
+#' installed copy is behind IANA. `addr_registry_version()` reports that date.
+#' IANA records one last edit for the IPv4 **special-purpose** registry and one
+#' for the IPv6 one, and this is the older of the two.
 #'
-#' A `TRUE` has two possible causes, and raddr cannot tell them apart, because
-#' it never contacts IANA. Either IANA has made no edit for `max_age` days, so
-#' the installed copy is current and only old by date; or IANA has edited since
-#' the snapshot was built, so the installed copy is behind.
+#' A `TRUE` has three possible causes, and raddr cannot tell the first two from
+#' the third, because it never contacts IANA:
+#'
+#' * One of the two registries has had no edit for `max_age` days, even if the
+#'   other has a recent one that the installed copy contains.
+#' * Neither has had one, so the installed copy is only old by date.
+#' * IANA has edited since the snapshot was built, so the installed copy is
+#'   behind.
 #'
 #' These two answer for [addr_registry()] only. The address-space pair is
 #' vendored from different files and stamped separately; see
@@ -235,11 +239,11 @@ addr_address_space <- function() {
 #' @section No refresh:
 #'
 #' There is no `addr_registry_refresh()`. raddr performs no network access at
-#' all: the registries change on a multi-year cadence and the whole vendored
+#' all: the registries change about once a year and the whole vendored
 #' payload is 30 KB, so shipping it outright is a cleaner claim than network
 #' code that defaults to off. A newer IANA edit reaches you only through a newer
-#' raddr release. Upgrading helps when such a release exists; when IANA has made
-#' no edit since your snapshot, `addr_registry_outdated()` stays `TRUE` after an
+#' raddr release. Upgrading helps when such a release exists; when it doesn't move
+#' the older of the two dates, `addr_registry_outdated()` stays `TRUE` after an
 #' upgrade, and that `TRUE` needs no action.
 #'
 #' @param max_age Days since IANA's last recorded edit beyond which
@@ -247,8 +251,8 @@ addr_address_space <- function() {
 #'
 #' @return `addr_registry_version()` returns a length-1 `character`
 #'   `"YYYY-MM-DD"` date, or `NA_character_` when the snapshot is undated.
-#'   `addr_registry_outdated()` returns a length-1 `logical`: `TRUE` when IANA's
-#'   recorded last edit is more than `max_age` days ago **or** the snapshot is
+#'   `addr_registry_outdated()` returns a length-1 `logical`: `TRUE` when
+#'   that date is more than `max_age` days ago **or** the snapshot is
 #'   undated. `TRUE` does not by itself mean the installed copy differs from
 #'   IANA's; see Description.
 #'

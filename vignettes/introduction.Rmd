@@ -18,7 +18,7 @@ knitr::opts_chunk$set(
 library(raddr)
 ```
 
-## One string, three hosts
+## One string, three answers
 
 Here is an IP address literal: `"0177.0.0.1"`. Decide what you think it means
 before you read on, then ask raddr:

@@ -87,14 +87,14 @@ address does not carry one. Four octets are \verb{192.0.2.0}, full stop.
 
 
 Hex output is lowercase, following RFC 5952 §4.3. Uppercase input is
-accepted, because RFC 3596 §2.5 and RFC 2874 §2.2.1 both print their examples
-in uppercase.
+accepted, because hex digits have no case and RFC 2874 §2.2.1 prints its
+examples in uppercase.
 
 \code{hex_to_addr()} accepts an optional \verb{0x} or \verb{0X} prefix and never emits one.
 No RFC defines a \verb{0x}-prefixed address encoding; it is a presentation
 convention, so raddr reads it and does not write it.
 
-Whitespace grouping -- \verb{c000 0201}, or a binary string spaced per octet -- is
+ASCII whitespace -- \verb{c000 0201}, or a binary string spaced per octet -- is
 stripped on input by both string decoders. Nothing else is normalized away.
 }
 
