@@ -32,6 +32,7 @@
 * New `addr_multicast()` reads the scope (RFC 7346 §2) and the flags (RFC 4291 §2.7) of an IPv6 multicast address, one data frame row per address (`RADD-cqfksxyi`).
 * New `vignette("why-raddr")` shows where IP address parsers disagree, with measured divergence tables.
 * `?dialects` and the vignettes now say that raddr neither percent-decodes a host nor applies IDNA: pass the host as a URL parser returns it (#37).
+* `addr_parse()` drops names from its input. A record made from a named vector could not be combined or compared with another (#34).
 
 # raddr 0.1.2
 

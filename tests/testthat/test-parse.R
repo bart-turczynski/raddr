@@ -752,3 +752,36 @@ test_that("slicing a record slices every field with it", {
   expect_identical(as.character(addr_status(sliced)), "divergent")
   expect_identical(addr_codes(sliced, "strict")[[1L]], "leading_zero")
 })
+
+test_that("names on the input leave no trace in the record (#34)", {
+  named <- addr_parse(c(a = "1.2.3.4", b = NA, c = "x"))
+  plain <- addr_parse(c("1.2.3.4", NA, "x"))
+  expect_identical(named, plain)
+  expect_identical(addr_parse(factor(c(a = "::1"))), addr_parse("::1"))
+  expect_identical(
+    addr_parse(structure(c(a = "::1"), class = "glue")), addr_parse("::1")
+  )
+
+  other <- addr_parse("::1")
+  expect_identical(addr_input(c(named, other)), c("1.2.3.4", NA, "x", "::1"))
+  expect_identical(named[1] == other, FALSE)
+  other[1] <- named[1]
+  expect_identical(other, plain[1])
+  for (dialect in c("strict", "getaddrinfo", "aton_musl", "curl_musl")) {
+    expect_named(addr_outcome(named, dialect), NULL)
+    expect_named(addr_codes(named, dialect), NULL)
+    expect_named(addr_reading(named, dialect), NULL)
+  }
+  expect_named(addr_input(named), NULL)
+  expect_named(addr_status(named), NULL)
+})
+
+test_that("a single-dialect reader drops names too", {
+  x <- c(a = "1.2.3.4")
+  for (read in list(
+    addr_strict, addr_whatwg, addr_pton, addr_aton, addr_getaddrinfo,
+    addr_curl, addr_pton_glibc, addr_aton_musl, addr_curl_glibc
+  )) {
+    expect_identical(read(x), addr_strict("1.2.3.4"))
+  }
+})

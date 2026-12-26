@@ -270,14 +270,15 @@ as_text <- function(x, arg, call) {
     return(character())
   }
   if (is.character(x) && is.object(x) && !has_shape(x) && !is_bignum(x)) {
-    labels <- attr(x, "names", exact = TRUE)
     attributes(x) <- NULL
-    names(x) <- labels
   }
-  tryCatch(
+  text <- tryCatch(
     vec_cast(x, character(), x_arg = arg),
     vctrs_error = function(cnd) abort_not_text(cnd, x, arg, call)
   )
+  # Names kept here would be stored inside the parse record, whose fields then
+  # have two types: one with names and one without (#34).
+  unname(text)
 }
 
 has_shape <- function(x) {
