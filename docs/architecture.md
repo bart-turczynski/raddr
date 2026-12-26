@@ -2048,8 +2048,9 @@ The second is the denylist question and the one with the performance target
 There is one search over blocks, and it is `addr_classify()`'s: it finds which
 block holds an address, and `addr_within_any()` keeps whether there is one (#19).
 `addr_within()` keeps its own comparison and searches nothing, so there is
-something to hold the search against. The two share the prefix arithmetic, which
-the tests check against bit strings instead.
+something to hold the search against. It compares all rows at once, word by
+word, so its time grows with the rows whatever the number of blocks (#35). The
+prefix arithmetic of both is checked against bit strings.
 
 **A block is the question being asked, so a bad block errors.** This is the one
 place raddr's decoders do not return `NA` for input they cannot read, and the

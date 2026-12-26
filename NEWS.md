@@ -34,6 +34,7 @@
 * `?dialects` and the vignettes now say that raddr neither percent-decodes a host nor applies IDNA: pass the host as a URL parser returns it (#37).
 * `addr_parse()` drops names from its input. A record made from a named vector could not be combined or compared with another (#34).
 * `integer_to_addr()` reads a number with a class, such as `hexmode` or `I()`, by its value. It read the text, which could be another number or `NA` (#36).
+* `addr_within()` with a block per address now takes time in proportion to the rows. The time grew with the square of the rows (#35).
 
 # raddr 0.1.2
 

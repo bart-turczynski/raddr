@@ -24,8 +24,10 @@
 #' @importFrom vctrs vec_chop
 #' @importFrom vctrs vec_data
 #' @importFrom vctrs vec_match
+#' @importFrom vctrs vec_recycle
 #' @importFrom vctrs vec_recycle_common
 #' @importFrom vctrs vec_slice
 #' @importFrom vctrs vec_size
+#' @importFrom vctrs vec_size_common
 ## usethis namespace: end
 NULL

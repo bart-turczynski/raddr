@@ -178,19 +178,21 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
 # doubles. Division and multiplication, never bitwShiftL: see the header.
 #
 # Vectorized over rows whose spaces differ, because a denylist holds both
-# families at once. IPv4 lives in `w4` alone (section 5.1), so an IPv4 row's
-# first three words are outside its prefix arithmetic entirely and are left
-# alone -- the reader has already made them zero.
+# families at once.
 mask_words <- function(words, len, space) {
-  is_v4 <- space == "v4"
-  out <- vector("list", 4L)
-  for (k in seq_len(4L)) {
-    bits <- pmin(pmax(len - 32L * (k - 1L), 0L), 32L)
-    bits[is_v4] <- if (k == 4L) pmin(pmax(len[is_v4], 0L), 32L) else 32L
-    divisor <- 2^(32 - bits)
-    out[[k]] <- (words[[k]] %/% divisor) * divisor
-  }
-  out
+  lapply(seq_len(4L), function(k) {
+    divisor <- 2^(32L - prefix_word_bits(len, space == "v4", k))
+    (words[[k]] %/% divisor) * divisor
+  })
+}
+
+# How many of the 32 bits of word `k` a prefix of length `len` covers. IPv4
+# lives in `w4` alone (section 5.1), so an IPv4 prefix covers nothing of the
+# first three words, which are zero in every IPv4 address.
+prefix_word_bits <- function(len, is_v4, k) {
+  bits <- pmin(pmax(len - 32L * (k - 1L), 0L), 32L)
+  bits[is_v4] <- if (k == 4L) len[is_v4] else 0L
+  bits
 }
 
 #' Is an address inside a block?
@@ -270,39 +272,35 @@ addr_within <- function(x, blocks) {
   parsed <- parse_within_blocks(blocks)
 
   # The address and its block are two vectors of the same thing, so they
-  # recycle against each other the way any pair of vctrs arguments does. The
-  # indices are recycled rather than the values, so neither side is copied.
-  recycled <- vec_recycle_common(
-    x = seq_along(x),
-    blocks = seq_along(parsed$prefix_len)
-  )
-  xi <- recycled$x
-  bi <- recycled$blocks
-
-  family <- field(x, "family")[xi]
-  out <- rep(NA, length(xi))
-  if (!length(xi)) {
+  # recycle against each other the way any pair of vctrs arguments does.
+  n <- vec_size_common(x = x, blocks = parsed$prefix_len)
+  family <- vec_recycle(field(x, "family"), n)
+  out <- rep(NA, n)
+  if (!n) {
     return(out)
   }
-  out[!is.na(family)] <- FALSE
+
   # An address of the other family is FALSE, not an error: see @section.
   in_space <- family_masks(family)
+  v4 <- parsed$space == "v4"
+  inside <- (v4 & in_space$v4) | (!v4 & in_space$v6)
   words <- address_words(x)
   block_words <- table_words(parsed)
 
-  # One pass per distinct block, which is one pass in total for the common call
-  # of many addresses against a single block.
-  for (row in unique(bi)) {
-    space <- parsed$space[[row]]
-    at <- which(bi == row & in_space[[space]])
-    inside <- rep(TRUE, length(at))
-    for (step in prefix_word_plan(parsed$prefix_len[[row]], space)) {
-      base <- block_words[[step$word]][[row]] %/% step$divisor
+  # One comparison per word over all the rows at once, so the time grows with
+  # the rows and not with the rows times the blocks (#35). R recycles the short
+  # side, a single block or a single address, without a copy of it.
+  for (k in seq_len(4L)) {
+    bits <- prefix_word_bits(parsed$prefix_len, v4, k)
+    if (any(bits > 0L)) {
+      divisor <- 2^(32L - bits)
       inside <- inside &
-        words[[step$word]][xi[at]] %/% step$divisor == base
+        words[[k]] %/% divisor == block_words[[k]] %/% divisor
     }
-    out[at] <- inside
   }
 
+  # A missing address has words too, but no family and so no answer.
+  known <- !is.na(family)
+  out[known] <- inside[known]
   out
 }

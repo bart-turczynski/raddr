@@ -118,7 +118,9 @@ importFrom(vctrs,
   vec_ptype2,
   vec_ptype_abbr,
   vec_ptype_full,
+  vec_recycle,
   vec_recycle_common,
   vec_size,
+  vec_size_common,
   vec_slice
 )
