@@ -15,10 +15,13 @@ raddr_address(
 }
 \arguments{
 \item{w1, w2, w3, w4}{Integer vectors of 32-bit words, most significant first.
-Interpreted as raw bit patterns: \code{NA_integer_} means \code{0x80000000}.}
+Interpreted as raw bit patterns: \code{NA_integer_} means \code{0x80000000}. A word
+that is left out is 0. An IPv4 address uses \code{w4} alone.}
 
 \item{family}{A character or factor vector of \code{"v4"}, \code{"v6"} or \code{"v6_4in6"}.
-\code{NA} marks a missing address.}
+\code{NA} marks a missing address. Required with any word. \code{"v6"} and
+\code{"v6_4in6"} both mean 128 bits, and the bits say which of the two it is, as
+when a literal is parsed.}
 
 \item{zone}{A character vector of RFC 4007 zone IDs, \code{NA} where absent.}
 }

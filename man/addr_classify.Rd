@@ -187,6 +187,14 @@ function name rather than silently. Pick a reading with
 \code{\link[=addr_pton]{addr_pton()}} or \code{\link[=addr_aton]{addr_aton()}}.
 }
 
+\section{Writing a classification to a file}{
+
+
+\code{embeddings} and \code{codes} are list columns in \code{as.data.frame()}, and
+\code{\link[=write.csv]{write.csv()}} writes only their type, such as \verb{<chr>}. Turn them into text
+first, as the last example does.
+}
+
 \section{Equality and ordering}{
 
 
@@ -210,6 +218,13 @@ as.data.frame(cl)[c("block", "category", "globally_reachable")]
 
 # The carve-out that forces longest-prefix matching
 as.data.frame(addr_classify(addr_pton(c("192.0.0.9", "192.0.0.100"))))
+
+# The two list columns as text, for a CSV file
+df <- as.data.frame(addr_classify(addr_pton("2002:7f00:1::")))
+as_words <- function(x) paste(format(x), collapse = " ")
+df$embeddings <- vapply(df$embeddings, as_words, "")
+df$codes <- vapply(df$codes, as_words, "")
+df[c("block", "embeddings", "codes")]
 
 }
 \seealso{

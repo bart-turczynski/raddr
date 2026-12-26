@@ -317,3 +317,36 @@ test_that("every encoder and decoder is vectorized over a mixed vector", {
   expect_identical(is.na(back), is.na(a))
   expect_identical(addr_family(back), addr_family(a))
 })
+
+test_that("whitespace may stand before the 0x prefix (#39)", {
+  for (x in c(" 0xC0000201", "\t0Xc0000201 ", " C0000201", "0x c000 0201")) {
+    expect_same_address(hex_to_addr(x), addr_pton("192.0.2.1"))
+  }
+  expect_identical(is.na(hex_to_addr(c("0 xC0000201", "0x0xC0000201"))),
+                   c(TRUE, TRUE))
+})
+
+test_that("a decoder says what it takes when the type is wrong (#39)", {
+  address <- addr_pton("192.0.2.1")
+  parse <- addr_parse("192.0.2.1")
+  frame <- data.frame(a = 1)
+  for (wrong in list(1, 1L, as.raw(1), address, parse, frame, list("a"))) {
+    expect_error(hex_to_addr(wrong), "hexadecimal", class = "raddr_error_type")
+    expect_error(binary_to_addr(wrong), "0s and 1s", class = "raddr_error_type")
+  }
+  for (wrong in list(address, parse, addr_classify(address), frame)) {
+    expect_error(bytes_to_addr(wrong), "raw", class = "raddr_error_type")
+    expect_error(
+      integer_to_addr(wrong, "v4"), "decimal digits", class = "raddr_error_type"
+    )
+  }
+  expect_error(integer_to_addr(address, "v4"), "addr_to_integer")
+  # What was text before still is, and a column of nothing but NA too.
+  expect_same_address(hex_to_addr(factor("C0000201")), address)
+  expect_true(is.na(hex_to_addr(NA)))
+  expect_true(is.na(binary_to_addr(NA)))
+  expect_true(is.na(bytes_to_addr(list(NULL))))
+  # The error comes from the function that was called.
+  cnd <- rlang::catch_cnd(hex_to_addr(1))
+  expect_identical(cnd$call, quote(hex_to_addr(1)))
+})

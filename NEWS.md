@@ -39,6 +39,10 @@
 * `?raddr_address` and `vignette("introduction")` say how to group rows by address: base `split()`, `ave()`, `table()` and `tapply()` need `format(x)` (#38).
 * `addr_embedded_kind()`, `addr_embeddings()` and `addr_classify()` no longer report ISATAP for a multicast address, which has no interface identifier (#40).
 * An address with a port, such as `1.2.3.4:80`, now has code `bad_hextet`, not `bad_embedded_ipv4`. The help for `empty_part` and `trailing_dot` covers whitespace under `aton` (#41).
+* `raddr_address()` reads a word left out as 0, stops when `family` is left out or an IPv4 address has other bits set, and tells `v6` from `v6_4in6` by the bits (#39).
+* `hex_to_addr()` and `binary_to_addr()` give a `raddr_error_type` for the wrong type, and so do `bytes_to_addr()` and `integer_to_addr()` for an address or a data frame (#39).
+* `hex_to_addr()` reads whitespace before `0x`, a missing embedding is `NA` as text, and the zone of Apple's scope lift no longer depends on `options(scipen)` (#39).
+* `?addr_classify` shows how to write the codes and embeddings to a CSV file; `write.csv()` leaves out their text (#39).
 
 # raddr 0.1.2
 

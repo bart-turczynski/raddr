@@ -71,13 +71,15 @@ format.raddr_embedding <- function(x, ...) {
   if (n == 0L) {
     return(character())
   }
-  sprintf(
+  out <- sprintf(
     "%s/%s %s %s",
     as.character(field(x, "kind")),
     as.character(field(x, "role")),
     addr_format(field(x, "address")),
     as.character(field(x, "category"))
   )
+  out[is.na(field(x, "kind"))] <- NA_character_
+  out
 }
 
 #' @export

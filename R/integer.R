@@ -137,6 +137,23 @@ integer_digits <- function(x) {
     )
   }
 
+  if (inherits(x, c(
+    "raddr_address", "raddr_parse", "raddr_class", "raddr_embedding",
+    "data.frame"
+  ))) {
+    abort(
+      c(
+        sprintf(
+          "`x` must be a number or decimal digits, not a <%s>.", class(x)[[1L]]
+        ),
+        i = if (is_raddr_address(x)) {
+          "`x` is an address already; `addr_to_integer()` gives its number."
+        }
+      ),
+      class = "raddr_error_type"
+    )
+  }
+
   if (inherits(x, "bignum_biginteger")) {
     # Two traps in one line. A `biginteger` stores its digits as text, so
     # `is.character()` on one is TRUE and the branch below would keep the class;
@@ -251,9 +268,10 @@ integer_digits <- function(x) {
 #' whitespace are accepted, being unambiguous in a decimal integer.
 #'
 #' Like the other decoders in [addr_to_bytes()], `integer_to_addr()` signals
-#' nothing about a *value* it cannot read: the answer is a missing address. A
-#' wrong *type* is a different matter and errors, as it does everywhere else in
-#' raddr. A `raw` vector is the case worth naming, because its `as.character()`
+#' nothing about a *value* it cannot read: the answer is a missing address, and
+#' `TRUE` and `FALSE` are such values, so a column of nothing but `NA` works. An
+#' address, a parse record, a data frame and a `raw` vector are the wrong *type*
+#' and error. A `raw` vector is the case worth naming, because its `as.character()`
 #' is hexadecimal -- reading `as.raw(16)` as a number would silently yield
 #' `0.0.0.10`. Bytes go to [bytes_to_addr()], which knows they are bytes.
 #'

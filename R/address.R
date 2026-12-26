@@ -86,9 +86,12 @@ addr_family_ranks <- c(v4 = 0L, v6 = 1L, v6_4in6 = 1L)
 #' implies `vctrs::vec_compare(x, y)` is `0`.
 #'
 #' @param w1,w2,w3,w4 Integer vectors of 32-bit words, most significant first.
-#'   Interpreted as raw bit patterns: `NA_integer_` means `0x80000000`.
+#'   Interpreted as raw bit patterns: `NA_integer_` means `0x80000000`. A word
+#'   that is left out is 0. An IPv4 address uses `w4` alone.
 #' @param family A character or factor vector of `"v4"`, `"v6"` or `"v6_4in6"`.
-#'   `NA` marks a missing address.
+#'   `NA` marks a missing address. Required with any word. `"v6"` and
+#'   `"v6_4in6"` both mean 128 bits, and the bits say which of the two it is, as
+#'   when a literal is parsed.
 #' @param zone A character vector of RFC 4007 zone IDs, `NA` where absent.
 #'
 #' @return A `raddr_address` vector.
@@ -111,6 +114,22 @@ raddr_address <- function(w1 = integer(),
                           w4 = integer(),
                           family = character(),
                           zone = NA_character_) {
+  # With nothing given this is the empty vector. Otherwise recycling against an
+  # argument left at its empty default would drop every row, so a word left out
+  # is zero and a family left out is an error (#39).
+  left <- c(missing(w1), missing(w2), missing(w3), missing(w4))
+  if (!all(left) || !missing(family)) {
+    if (missing(family)) {
+      abort(
+        "`family` is missing: \"v4\", or \"v6\" for 128 bits.",
+        class = "raddr_error_family"
+      )
+    }
+    if (left[[1L]]) w1 <- 0L
+    if (left[[2L]]) w2 <- 0L
+    if (left[[3L]]) w3 <- 0L
+    if (left[[4L]]) w4 <- 0L
+  }
   w1 <- vec_cast(w1, integer())
   w2 <- vec_cast(w2, integer())
   w3 <- vec_cast(w3, integer())
@@ -133,12 +152,27 @@ raddr_address <- function(w1 = integer(),
   }
 
   fields <- vec_recycle_common(w1, w2, w3, w4, family, zone)
+  words <- lapply(fields[1:4], widen_word)
+  family <- fields[[5L]]
+  outside <- family %in% "v4" &
+    (words[[1L]] != 0 | words[[2L]] != 0 | words[[3L]] != 0)
+  if (any(outside)) {
+    abort(
+      c(
+        "A \"v4\" address has its 32 bits in `w4`; `w1` to `w3` must be 0.",
+        x = sprintf("Element %d has other bits set.", which(outside)[[1L]])
+      ),
+      class = "raddr_error_family"
+    )
+  }
   new_raddr_address(
     w1 = fields[[1L]],
     w2 = fields[[2L]],
     w3 = fields[[3L]],
     w4 = fields[[4L]],
-    family = factor(fields[[5L]], levels = addr_families),
+    family = words_family(
+      words, unname(c(v4 = 32L, v6 = 128L, v6_4in6 = 128L)[family])
+    ),
     zone = fields[[6L]]
   )
 }

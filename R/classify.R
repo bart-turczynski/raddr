@@ -632,6 +632,12 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #'
 #' @param x A `raddr_address` vector.
 #'
+#' @section Writing a classification to a file:
+#'
+#' `embeddings` and `codes` are list columns in `as.data.frame()`, and
+#' [write.csv()] writes only their type, such as `<chr>`. Turn them into text
+#' first, as the last example does.
+#'
 #' @section Equality and ordering:
 #'
 #' Two rows are equal when every field is, the codes, the embeddings and the
@@ -660,6 +666,13 @@ new_raddr_class <- function(block, name, rfc, footnotes, category,
 #'
 #' # The carve-out that forces longest-prefix matching
 #' as.data.frame(addr_classify(addr_pton(c("192.0.0.9", "192.0.0.100"))))
+#'
+#' # The two list columns as text, for a CSV file
+#' df <- as.data.frame(addr_classify(addr_pton("2002:7f00:1::")))
+#' as_words <- function(x) paste(format(x), collapse = " ")
+#' df$embeddings <- vapply(df$embeddings, as_words, "")
+#' df$codes <- vapply(df$codes, as_words, "")
+#' df[c("block", "embeddings", "codes")]
 #'
 #' @export
 addr_classify <- function(x) {

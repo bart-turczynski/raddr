@@ -558,3 +558,14 @@ test_that("the fix does not reject a literal that only looks like it", {
   expect_true(is.na(addr_strict("00001:2:3:4:5:6:7:8")))
   expect_true(is.na(addr_pton("00001:2:3:4:5:6:7:8\n")))
 })
+
+test_that("the lifted scope is written in digits whatever the options (#39)", {
+  # as.character(10000) is "1e+04" under a low scipen, and 0x2710 is 10000.
+  old <- options(scipen = -10)
+  on.exit(options(old))
+  x <- c("fe80:2710::1", "fe80:abcd::1", "fe80:1::1")
+  expect_identical(addr_zone(addr_getaddrinfo(x)), c("10000", "43981", "1"))
+  expect_identical(
+    addr_to_integer(addr_strict("0.1.134.160"), output = "character"), "100000"
+  )
+})

@@ -211,3 +211,40 @@ test_that("format is the canonical rendering and appends the zone", {
     "fe80:0000:0000:0000:0000:0000:0000:0001%lo0"
   )
 })
+
+test_that("a word left out is zero and a family left out is an error (#39)", {
+  loopback <- raddr_address(0L, 0L, 0L, 2130706433L, "v4")
+  expect_identical(raddr_address(w4 = 2130706433L, family = "v4"), loopback)
+  expect_identical(
+    raddr_address(w1 = 536939960L, family = "v6"), addr_strict("2001:db8::")
+  )
+  expect_error(
+    raddr_address(0L, 0L, 0L, 2130706433L), class = "raddr_error_family"
+  )
+  expect_length(raddr_address(), 0L)
+  expect_length(raddr_address(w4 = integer(), family = character()), 0L)
+  expect_length(
+    raddr_address(integer(), integer(), integer(), integer(), character()), 0L
+  )
+})
+
+test_that("the bits say which IPv6 family an address has (#39)", {
+  mapped <- addr_strict("::ffff:127.0.0.1")
+  for (family in c("v6", "v6_4in6")) {
+    x <- raddr_address(0L, 0L, 65535L, 2130706433L, family)
+    expect_identical(x, mapped)
+    expect_identical(hex_to_addr(addr_to_hex(x)), x)
+    expect_identical(
+      raddr_address(0L, 0L, 0L, 1L, family), addr_strict("::1")
+    )
+  }
+  expect_error(
+    raddr_address(c(0L, 1L), 0L, 0L, 1L, "v4"), "Element 2",
+    class = "raddr_error_family"
+  )
+  expect_error(
+    raddr_address(0L, NA, 0L, 1L, "v4"), class = "raddr_error_family"
+  )
+  # A missing address has no bits to be wrong about.
+  expect_true(is.na(raddr_address(1L, 2L, 3L, 4L, NA_character_)))
+})

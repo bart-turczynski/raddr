@@ -531,7 +531,11 @@ test_that("ISATAP is matched by its interface identifier, under any prefix", {
   expect_true(is.na(addr_embedded_kind(addr_pton("fe80::5eff:192.0.2.1"))))
 
   # An IPv4 address never matches the pattern, whatever its leftover words say.
-  v4 <- raddr_address(0L, 0L, isatap_iid$permitted[[1]], 1L, "v4")
+  # Only the inner constructor can still make one with leftover words (#39).
+  v4 <- new_raddr_address(
+    w1 = 0L, w2 = 0L, w3 = isatap_iid$permitted[[1]], w4 = 1L,
+    family = factor("v4", levels = addr_families), zone = NA_character_
+  )
   expect_true(is.na(addr_embedded_kind(v4)))
 })
 

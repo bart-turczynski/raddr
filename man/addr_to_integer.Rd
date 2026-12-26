@@ -112,9 +112,10 @@ nearest representable number instead. Leading zeros and surrounding
 whitespace are accepted, being unambiguous in a decimal integer.
 
 Like the other decoders in \code{\link[=addr_to_bytes]{addr_to_bytes()}}, \code{integer_to_addr()} signals
-nothing about a \emph{value} it cannot read: the answer is a missing address. A
-wrong \emph{type} is a different matter and errors, as it does everywhere else in
-raddr. A \code{raw} vector is the case worth naming, because its \code{as.character()}
+nothing about a \emph{value} it cannot read: the answer is a missing address, and
+\code{TRUE} and \code{FALSE} are such values, so a column of nothing but \code{NA} works. An
+address, a parse record, a data frame and a \code{raw} vector are the wrong \emph{type}
+and error. A \code{raw} vector is the case worth naming, because its \code{as.character()}
 is hexadecimal -- reading \code{as.raw(16)} as a number would silently yield
 \verb{0.0.0.10}. Bytes go to \code{\link[=bytes_to_addr]{bytes_to_addr()}}, which knows they are bytes.
 }

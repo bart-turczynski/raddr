@@ -410,3 +410,12 @@ test_that("one call reads one prefix", {
     class = "raddr_error_type"
   )
 })
+
+test_that("a missing embedding is NA as text (#39)", {
+  e <- addr_embeddings(addr_pton("64:ff9b::a9fe:a9fe"))[[1L]]
+  both <- c(e, NA)
+  expect_identical(is.na(format(both)), c(FALSE, TRUE))
+  expect_identical(is.na(as.character(both)), is.na(both))
+  expect_identical(format(both)[[1L]], format(e))
+  expect_output(print(both), "<NA>", fixed = TRUE)
+})

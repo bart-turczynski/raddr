@@ -107,7 +107,6 @@ string_word <- function(s, start, digits, base) {
 # TRE default scans in 0.99 s and PCRE in 0.13 s, and this scan is the single
 # largest cost in either decoder.
 decode_string <- function(x, digits, base, bad) {
-  x <- vec_cast(x, character())
   n <- length(x)
   if (n == 0L) {
     return(words_to_addr(rep(list(double()), 4L), integer()))
@@ -337,7 +336,8 @@ bytes_to_addr <- function(x) {
       class = "raddr_error_type"
     )
   }
-  if (!is.list(x)) {
+  # A record is a list too, of its fields, and none of them is an address.
+  if (!is.list(x) || inherits(x, c("vctrs_rcrd", "data.frame"))) {
     abort(
       sprintf(
         "`x` must be a list of <raw> vectors, not %s.",
@@ -383,14 +383,19 @@ bytes_to_addr <- function(x) {
 #' @rdname addr_to_bytes
 #' @export
 hex_to_addr <- function(x) {
-  x <- decoder_text(vec_cast(x, character()))
+  x <- as_text(
+    x, "x", environment(), "Pass a character vector of hexadecimal digits."
+  )
   # `strtoi()` reads uppercase, so the case is left alone rather than lowered:
   # the scan admits both and the round trip still emits only lowercase.
-  decode_string(sub("^0[xX]", "", x), 8L, 16L, "[^0-9a-fA-F]")
+  # Whitespace before the prefix goes with it.
+  bare <- sub("^[[:space:]]*0[xX]", "", decoder_text(x))
+  decode_string(bare, 8L, 16L, "[^0-9a-fA-F]")
 }
 
 #' @rdname addr_to_bytes
 #' @export
 binary_to_addr <- function(x) {
+  x <- as_text(x, "x", environment(), "Pass a character vector of 0s and 1s.")
   decode_string(x, 32L, 2L, "[^01]")
 }

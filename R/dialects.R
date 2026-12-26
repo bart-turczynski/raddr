@@ -265,7 +265,7 @@ read_text <- function(x, arg = "x", call = rlang::caller_env()) {
 # class goes. Attributes are read with attr() rather than names() or dim(),
 # which a class may define for itself. Everything else is vctrs' decision: a
 # factor and an untyped `NA` convert, and a number or a list does not.
-as_text <- function(x, arg, call) {
+as_text <- function(x, arg, call, hint = not_text_hint(x, arg)) {
   if (is.null(x)) {
     return(character())
   }
@@ -274,7 +274,7 @@ as_text <- function(x, arg, call) {
   }
   text <- tryCatch(
     vec_cast(x, character(), x_arg = arg),
-    vctrs_error = function(cnd) abort_not_text(cnd, x, arg, call)
+    vctrs_error = function(cnd) abort_not_text(cnd, hint, call)
   )
   # Names kept here would be stored inside the parse record, whose fields then
   # have two types: one with names and one without (#34).
@@ -293,10 +293,10 @@ is_bignum <- function(x) {
 
 # vctrs' own condition, so whoever catches its classes still does, with
 # raddr's class and what to do instead.
-abort_not_text <- function(cnd, x, arg, call) {
+abort_not_text <- function(cnd, hint, call) {
   cnd$message <- paste0(
     conditionMessage(cnd), "\n",
-    rlang::format_error_bullets(c(i = not_text_hint(x, arg)))
+    rlang::format_error_bullets(c(i = hint))
   )
   # Set here and not in vec_cast(), because a class's own cast can drop it.
   cnd$call <- rlang::error_call(call)
