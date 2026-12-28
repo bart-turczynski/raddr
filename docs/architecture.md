@@ -4407,7 +4407,8 @@ run, which is the only reason it is worth mentioning.
 
 ### 11.9 The generated properties **[implemented 2026-07-29]**
 
-`tests/testthat/test-property.R` asserts §11.4's kind of claim over a
+`tests/testthat/test-property.R` and its two companions, `test-property-parse.R`
+and `test-property-classify.R`, assert §11.4's kind of claim over a
 **generator** rather than over §11.4's frozen corpus. The corpus is 400 byte
 draws behind one seed plus 2144 hostile literals, and it is not short of
 inputs — so the case for a seventh test file, and for a dependency, rests on
@@ -4422,6 +4423,10 @@ what the dependency buys.
 **Tuples.** Transitivity is a claim about three addresses at once, which a flat
 corpus cannot express. Until this file it was the one axiom §5.1.2 claims and
 nothing checked.
+
+The two properties over literals take most of the time, and testthat runs one
+file in one process, so each has a file of its own (#46). The generators they
+share are in `helper-property.R`.
 
 | property | what it quantifies over |
 |---|---|
