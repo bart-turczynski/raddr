@@ -284,22 +284,28 @@ embedded_kind_of <- function(x) {
   # than a prefix, so it can sit under any /64 -- including one already assigned
   # to another mechanism. A prefix is an assignment and an interface identifier
   # is a convention within it, so the prefix wins and ISATAP fills in only where
-  # no mechanism prefix matched.
-  #
-  # Compared against `permitted`, not re-derived, and with no bitwise operator:
-  # section 5.1.1 forbids `bitwAnd()` on a word, which reads 0x80000000 as NA.
-  # `%in%` is exact on the raw pattern, and that pattern is not a permitted
-  # interface identifier, so it correctly does not match.
-  #
-  # Only a unicast address has an interface identifier (RFC 4291 section 2.5.1).
-  # In ff00::/8 the same bits are part of a group ID (section 2.7) (#40).
-  family <- field(x, "family")
-  isatap <- is.na(kinds) & !is.na(family) & family != "v4" &
-    address_word(x, 1L) < 0xff000000 &
-    field(x, "w3") %in% isatap_iid$permitted
-  kinds[isatap] <- "isatap"
+  # no mechanism prefix matched. That is about the one name: under 6to4,
+  # `extract_embeddings()` reads the ISATAP address as well (#49).
+  kinds[is.na(kinds) & has_isatap_iid(x)] <- "isatap"
 
   factor(kinds, levels = levels)
+}
+
+# Whether the interface identifier is an ISATAP one, whatever the prefix.
+# `FALSE` for a missing address.
+#
+# Compared against `permitted`, not re-derived, and with no bitwise operator:
+# section 5.1.1 forbids `bitwAnd()` on a word, which reads 0x80000000 as NA.
+# `%in%` is exact on the raw pattern, and that pattern is not a permitted
+# interface identifier, so it correctly does not match.
+#
+# Only a unicast address has an interface identifier (RFC 4291 section 2.5.1).
+# In ff00::/8 the same bits are part of a group ID (section 2.7) (#40).
+has_isatap_iid <- function(x) {
+  family <- field(x, "family")
+  !is.na(family) & family != "v4" &
+    address_word(x, 1L) < 0xff000000 &
+    field(x, "w3") %in% isatap_iid$permitted
 }
 
 # --- the classify-layer codes (section 5.2.2) --------------------------------
@@ -818,6 +824,11 @@ class_field <- function(x, field_name, arg = "x") {
 #' other. There is deliberately no scalar accessor: reducing the pair to one
 #' address *is* the Teredo decision, and it is the consumer's to make.
 #'
+#' One other address has two rows: a 6to4 address with an ISATAP interface
+#' identifier, such as `2002:808:808:1:0:5efe:7f00:1`. The `6to4` row comes
+#' first, then the `isatap` row. `addr_embedded_kind()` names one mechanism, and
+#' there it is `6to4`: a prefix outranks an interface identifier.
+#'
 #' Each row carries the `category` of the **extracted** address, not of the one
 #' it came out of. `addr_classify(addr_pton("::ffff:127.0.0.1"))` therefore
 #' reports an IPv6 address in `::ffff:0:0/96` *and* an embedded `127.0.0.1`
@@ -852,6 +863,11 @@ class_field <- function(x, field_name, arg = "x") {
 #' # `::` and `::1` are not IPv4-compatible addresses carrying an embedded
 #' # 0.0.0.0 or 0.0.0.1, and are not reported as though they were
 #' addr_embedded_kind(addr_pton(c("::", "::1", "::2")))
+#'
+#' # One kind, two embedded addresses: ISATAP inside 6to4
+#' b <- addr_pton("2002:808:808:1:0:5efe:127.0.0.1")
+#' addr_embedded_kind(b)
+#' addr_embeddings(b)[[1]]
 #'
 #' @export
 addr_category <- function(x) {
@@ -911,7 +927,10 @@ addr_embeddings <- function(x) {
 #' MUST-drop there would be reading IANA's `N/A` as a `FALSE` one level down.
 #'
 #' For 6to4 the question IANA declines is answered by the embedded IPv4 address:
-#' pass the embedding row, `addr_global_reachability(addr_embeddings(x)[[1]])`.
+#' pass its row, the first one:
+#' `addr_global_reachability(addr_embeddings(x)[[1]][1])`. A second row, for an
+#' ISATAP interface identifier, says nothing about 6to4.
+#'
 #' The Teredo `N/A` has an unrelated cause -- relay advertisement is
 #' per-deployment -- and no bits in the address answer it.
 #'

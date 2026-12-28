@@ -45,6 +45,11 @@ server a destination a host actually sends to, so neither is metadata for the
 other. There is deliberately no scalar accessor: reducing the pair to one
 address \emph{is} the Teredo decision, and it is the consumer's to make.
 
+One other address has two rows: a 6to4 address with an ISATAP interface
+identifier, such as \verb{2002:808:808:1:0:5efe:7f00:1}. The \verb{6to4} row comes
+first, then the \code{isatap} row. \code{addr_embedded_kind()} names one mechanism, and
+there it is \verb{6to4}: a prefix outranks an interface identifier.
+
 Each row carries the \code{category} of the \strong{extracted} address, not of the one
 it came out of. \code{addr_classify(addr_pton("::ffff:127.0.0.1"))} therefore
 reports an IPv6 address in \verb{::ffff:0:0/96} \emph{and} an embedded \verb{127.0.0.1}
@@ -74,6 +79,11 @@ addr_embedded_kind(a)
 # `::` and `::1` are not IPv4-compatible addresses carrying an embedded
 # 0.0.0.0 or 0.0.0.1, and are not reported as though they were
 addr_embedded_kind(addr_pton(c("::", "::1", "::2")))
+
+# One kind, two embedded addresses: ISATAP inside 6to4
+b <- addr_pton("2002:808:808:1:0:5efe:127.0.0.1")
+addr_embedded_kind(b)
+addr_embeddings(b)[[1]]
 
 }
 \seealso{

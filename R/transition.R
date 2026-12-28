@@ -322,7 +322,8 @@ nat64_prefix_lengths <- sort(unique(
 #'     bits 64-71 and arrives in two segments, most significant first.}
 #'   \item{ISATAP has an embedding but no prefix}{it is an interface-identifier
 #'     pattern (`0000:5efe` or `0200:5efe`) that can sit under any unicast
-#'     `/64`. A multicast address has no interface identifier.}
+#'     `/64`. A multicast address has no interface identifier. Under 6to4 the
+#'     address carries both embeddings.}
 #' }
 #'
 #' @param what Which table to return: `"prefixes"` (default) or `"embeddings"`.

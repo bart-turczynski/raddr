@@ -60,7 +60,10 @@ every Teredo address answers \code{NA} here, whatever it wraps. Asserting a
 MUST-drop there would be reading IANA's \code{N/A} as a \code{FALSE} one level down.
 
 For 6to4 the question IANA declines is answered by the embedded IPv4 address:
-pass the embedding row, \code{addr_global_reachability(addr_embeddings(x)[[1]])}.
+pass its row, the first one:
+\code{addr_global_reachability(addr_embeddings(x)[[1]][1])}. A second row, for an
+ISATAP interface identifier, says nothing about 6to4.
+
 The Teredo \code{N/A} has an unrelated cause -- relay advertisement is
 per-deployment -- and no bits in the address answer it.
 

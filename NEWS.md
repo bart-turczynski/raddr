@@ -45,6 +45,7 @@
 * `hex_to_addr()` reads whitespace before `0x`, a missing embedding is `NA` as text, and the zone of Apple's scope lift no longer depends on `options(scipen)` (#39).
 * `?addr_classify` shows how to write the codes and embeddings to a CSV file; `write.csv()` leaves out their text (#39).
 * `?dialects` says where `addr_curl()` differs from curl on a zone ID: an empty one, one of more than 15 characters, and two in one address (#42).
+* `addr_embeddings()` and `addr_classify()` now report both IPv4 addresses of a 6to4 address with an ISATAP interface identifier, 6to4 first; `addr_embedded_kind()` stays `6to4` (RFC 5214 §6.1) (#49).
 
 # raddr 0.1.2
 
