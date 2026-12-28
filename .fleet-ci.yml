@@ -28,6 +28,11 @@ docs_exclude:
   - docs/r-floor-check.md
   - docs/dep-floor-check.md
 
+# Agent instruction files excluded by .Rbuildignore and read by no test or full-tier gate.
+docs_include:
+  - AGENTS.md
+  - CLAUDE.md
+
 # T0, and the start of T1. spelling reads DESCRIPTION, roxygen, vignettes,
 # README and NEWS; genuine terms go in inst/WORDLIST. The former verify ran
 # it as its own step, because tests/spelling.R skips under R CMD check.
