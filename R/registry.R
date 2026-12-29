@@ -188,6 +188,12 @@ addr_address_space <- function() {
 #' * IANA has edited since the snapshot was built, so the installed copy is
 #'   behind.
 #'
+#' The first two are common, because IANA's edits are far apart. It made none to
+#' the IPv4 registry between February 2021 and June 2025, for example, so for
+#' most of that time a copy with every edit gave `TRUE`. A larger `max_age`
+#' makes that rarer, but a copy that is behind then takes longer to show up. No
+#' value tells a registry without edits from a copy that is behind.
+#'
 #' These two answer for [addr_registry()] only. The address-space pair is
 #' vendored from different files and stamped separately; see
 #' [addr_address_space_version()]. For *which bytes* are installed rather than
@@ -239,8 +245,8 @@ addr_address_space <- function() {
 #' @section No refresh:
 #'
 #' There is no `addr_registry_refresh()`. raddr performs no network access at
-#' all: the registries change about once a year and the whole vendored
-#' payload is 30 KB, so shipping it outright is a cleaner claim than network
+#' all: the registries change slowly and the whole vendored payload
+#' is 30 KB, so shipping it outright is a cleaner claim than network
 #' code that defaults to off. A newer IANA edit reaches you only through a newer
 #' raddr release. Upgrading helps when such a release exists; when it doesn't
 #' move the older of the two dates, `addr_registry_outdated()` stays `TRUE`
