@@ -1797,6 +1797,9 @@ invisible to a prefix table and raddr may only ever say `nat64_wk` or
    ISATAP a pattern that can sit under *any* unicast `/64`, including one already
    assigned to another mechanism, so `2002:c000:201:0:0:5efe:1.2.3.4` is `6to4`.
    A prefix is an assignment; an interface identifier is a convention inside one.
+   This is about the one name. `embeddings` is plural, so that address has two
+   rows, `6to4` and then `isatap` (#49). No other two mechanisms can meet, and
+   the codes stay those of the named kind.
 
 The IID is matched by comparison against both permitted forms, never by
 `bitwAnd` — §5.1.1 again, since `w3` could hold `0x80000000`.

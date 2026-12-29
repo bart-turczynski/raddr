@@ -633,7 +633,7 @@ test_that("Teredo reports both addresses, and complements exactly one", {
   expect_false(any(addresses == addr_pton("63.255.253.254")))
 })
 
-test_that("Teredo is the only form with two rows", {
+test_that("Teredo is the only mechanism with two rows of its own", {
   lits <- c(
     "::ffff:1.2.3.4", "::2", "::ffff:0:1.2.3.4", "2002:102:304::",
     "2001:0:4136:e378:8000:63bf:3fff:fdd2", "64:ff9b::1.2.3.4",
@@ -693,10 +693,74 @@ test_that("ISATAP extracts from both permitted interface identifiers", {
   expect_equal(format(embedded_of("fe80::5efe:a00:1")),
                "isatap/embedded 10.0.0.1 private")
 
-  # A prefix outranks the pattern, and the extraction follows the prefix: this
-  # is a 6to4 address, so the bits read are 16-47 and not 96-127.
-  expect_equal(format(embedded_of("2002:c000:201:0:0:5efe:1.2.3.4")),
-               "6to4/embedded 192.0.2.1 documentation")
+})
+
+test_that("ISATAP inside 6to4 reports both addresses, 6to4 first (#49)", {
+  # RFC 3056 section 2 fills bits 0-47 and RFC 5214 section 6.1 bits 64-127, so
+  # each address is there whatever the other is. Both identifiers count.
+  expect_equal(
+    format(embedded_of("2002:c000:201:0:0:5efe:1.2.3.4")),
+    c("6to4/embedded 192.0.2.1 documentation", "isatap/embedded 1.2.3.4 global")
+  )
+  expect_equal(
+    format(embedded_of("2002:808:808:1:200:5efe:7f00:1")),
+    c("6to4/embedded 8.8.8.8 global", "isatap/embedded 127.0.0.1 loopback")
+  )
+
+  # The classification still names one mechanism, and the first row is its own:
+  # ?addr_global_reachability takes that one.
+  both <- addr_pton("2002:808:808:1:0:5efe:7f00:1")
+  expect_equal(as.character(addr_embedded_kind(both)), "6to4")
+  expect_true(addr_global_reachability(addr_embeddings(both)[[1L]][1L]))
+
+  # One bit off the identifier, and the block just past 2002::/16.
+  expect_equal(format(embedded_of("2002:808:808:1:100:5efe:7f00:1")),
+               "6to4/embedded 8.8.8.8 global")
+  expect_equal(format(embedded_of("2003:808:808:1:0:5efe:7f00:1")),
+               "isatap/embedded 127.0.0.1 loopback")
+
+  # The zone of the outer address reaches neither.
+  zoned <- embedded_of("2002:808:808:1:0:5efe:7f00:1%en0")
+  expect_equal(zoned, embedded_of("2002:808:808:1:0:5efe:7f00:1"))
+})
+
+test_that("no other mechanism shares an address with ISATAP (#49)", {
+  # The same bits under Teredo are its flags and port, and under the NAT64
+  # prefixes part of the embedded address or reserved.
+  expect_equal(
+    as.character(field(embedded_of("2001:0:808:808:0:5efe:7f00:1"), "kind")),
+    c("teredo", "teredo")
+  )
+  expect_equal(
+    as.character(field(embedded_of("64:ff9b:1:808:0:5efe:7f00:1"), "kind")),
+    "nat64_local"
+  )
+})
+
+test_that("ISATAP inside 6to4 keeps the answers of its neighbors (#49)", {
+  # Two rows in the middle of a vector: every row stays with its own address.
+  lits <- c(
+    "2001:0:4136:e378:8000:63bf:3fff:fdd2", "2002:808:808:1:0:5efe:7f00:1",
+    NA, "8.8.8.8", "2002:102:304::", "2600::5efe:a00:1",
+    "2002:a00:1:1:0:5efe:808:808"
+  )
+  together <- addr_embeddings(addr_pton(lits))
+  expect_identical(lengths(together), c(2L, 2L, 0L, 0L, 1L, 1L, 2L))
+  for (i in seq_along(lits)) {
+    expect_equal(together[[i]], embedded_of(lits[[i]]), info = lits[[i]])
+  }
+})
+
+test_that("the 6to4 rule reads the 6to4 address, not the ISATAP one (#49)", {
+  # RFC 3056 section 9 is about V4ADDR. Both rows have the role `embedded`, so
+  # an answer kept by role alone would come from the wrong one.
+  codes <- function(literal) {
+    field(addr_classify(addr_pton(literal)), "codes")[[1L]]
+  }
+  expect_identical(codes("2002:808:808:1:0:5efe:7f00:1"), character())
+  expect_identical(
+    codes("2002:7f00:1:1:0:5efe:808:808"), "sixtofour_embedded_not_global"
+  )
 })
 
 test_that("extraction is vectorized and agrees with one-at-a-time", {

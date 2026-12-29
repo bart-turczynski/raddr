@@ -62,9 +62,9 @@ is_raddr_embedding <- function(x) {
 }
 
 # `kind/role`, then the address, then what that address classifies as. The kind
-# repeats the outer record's `embedded_kind`, and it is here anyway because
-# Teredo's two rows share a kind and differ only in role -- reading a row on its
-# own should not need the record it came out of.
+# mostly repeats the outer record's `embedded_kind`, but for ISATAP inside 6to4,
+# whose second row has its own. The role tells Teredo's two rows apart. Reading
+# a row on its own should not need the record it came out of.
 #' @export
 format.raddr_embedding <- function(x, ...) {
   n <- vec_size(x)
@@ -194,7 +194,9 @@ read_mechanism <- function(words, at, kind, geometry) {
 # One element per address, holding zero, one or two rows. The outer record stays
 # `vctrs` size-stable: rows multiply only when a caller unnests.
 #
-# TWO ROWS IS TEREDO AND ONLY TEREDO, and they are not a ranking. RFC 4380
+# TWO ROWS HAS TWO CAUSES. One is ISATAP inside 6to4, two mechanisms that read
+# different bits: see `extract_embeddings()`. The other is Teredo, one mechanism
+# with two addresses, and they are not a ranking. RFC 4380
 # section 4 puts the server in the clear at bits 32-63 and the client
 # complemented at bits 96-127, and section 5.2.6 makes the server a destination
 # a host actually sends a UDP bubble to -- so neither is metadata for the other.
@@ -209,8 +211,8 @@ read_mechanism <- function(words, at, kind, geometry) {
 # inner call finds no kind, extracts nothing, and stops.
 #
 # `blocks` are what `read_mechanism()` returns, for `n` addresses. Beside the
-# column, the result has one entry per row in `at`, `role` and `class`, the
-# extracted address's own classification.
+# column, the result has one entry per row in `at`, `kind`, `role` and `class`,
+# the extracted address's own classification.
 build_embeddings <- function(n, blocks) {
   empty <- empty_raddr_embedding()
   slots <- rep(list(empty), n)
@@ -220,19 +222,20 @@ build_embeddings <- function(n, blocks) {
   }
 
   # `order()` keeps ties as they came, so an address with two rows has them in
-  # its mechanism's order.
+  # the order of `blocks`.
   sorted <- order(at)
   at <- at[sorted]
   sizes <- lengths(lapply(blocks, `[[`, "at"))
   column <- function(name) {
     rep(vapply(blocks, `[[`, character(1L), name), sizes)[sorted]
   }
+  kind <- column("kind")
   role <- column("role")
   value <- unlist(lapply(blocks, `[[`, "value"), use.names = FALSE)[sorted]
   address <- ipv4_to_addr(value)
   class <- addr_classify(address)
   rows <- new_raddr_embedding(
-    kind = factor(column("kind"), levels = raddr_embedding_kinds),
+    kind = factor(kind, levels = raddr_embedding_kinds),
     role = factor(role, levels = raddr_embedding_roles),
     address = address,
     category = field(class, "category")
@@ -258,12 +261,22 @@ build_embeddings <- function(n, blocks) {
   slots[sort(unique(at))] <- vec_chop(rows, indices = groups)
   list(
     embeddings = new_list_of(slots, ptype = empty),
-    at = at, role = role, class = class
+    at = at, kind = kind, role = role, class = class
   )
 }
 
-# Every address raddr finds a mechanism for on its own. Returns the column and,
-# separately, whether each role's extracted address is global. The three MUST
+# Every address raddr finds a mechanism for on its own.
+#
+# `kind` names one mechanism per address, and one address can carry two: 6to4
+# fills bits 0-47 (RFC 3056 section 2) and leaves the interface identifier free,
+# which can be an ISATAP one (RFC 5214 section 6.1). Both IPv4 addresses are
+# there, so both are reported, 6to4 first (#49). No other pair can meet. Teredo,
+# NAT64 and the `::/96`, `::ffff:0:0/96` and `::ffff:0:0:0/96` forms give the
+# bits of the interface identifier another meaning, or fix them.
+#
+# Returns the column and, separately, whether each role's extracted address is
+# global, for the address's own `kind` alone: 6to4 and ISATAP share the role
+# `embedded`, and the rules are about the 6to4 address. The three MUST
 # rules of section 5.2.2 are stated about the embedded address rather than the
 # outer one, so the code layer needs an answer the `raddr_embedding` record does
 # not carry -- see `embedded_unicast_global()`.
@@ -276,6 +289,12 @@ extract_embeddings <- function(x, kind) {
     at <- which(kind == mechanism)
     read_mechanism(words, at, mechanism, embedding_geometry(mechanism))
   })
+  if ("6to4" %in% mechanisms) {
+    both <- which(kind == "6to4" & has_isatap_iid(x))
+    blocks <- c(blocks, list(
+      read_mechanism(words, both, "isatap", embedding_geometry("isatap"))
+    ))
+  }
   built <- build_embeddings(n, unlist(blocks, recursive = FALSE))
 
   global <- stats::setNames(
@@ -283,7 +302,7 @@ extract_embeddings <- function(x, kind) {
     raddr_embedding_roles
   )
   for (name in unique(built$role)) {
-    rows <- built$role == name
+    rows <- built$role == name & built$kind == kind[built$at]
     global[[name]][built$at[rows]] <- embedded_unicast_global(built$class)[rows]
   }
 
