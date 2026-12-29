@@ -3,8 +3,8 @@
 #
 # Every block of every table the matcher knows gets six probe addresses: the two
 # ends the block contains, the two immediately outside them, one drawn from a
-# proper subnet and one drawn from the other half of its supernet. 340 blocks,
-# 2040 addresses, and the half that matters is the half no block contains.
+# proper subnet and one drawn from the other half of its supernet. 345 blocks,
+# 2070 addresses, and the half that matters is the half no block contains.
 #
 # What this file is not is another totality test. test-invariants.R already says
 # every address matches exactly one registry row and that the address-space
@@ -18,14 +18,15 @@
 # sides agree about the wrong block. Section 11.5 has the argument in full.
 
 boundary_tables <- list(
-  # `prefix_table()` hands back the parsed form, and for the two hand-written
+  # `prefix_table()` hands back the parsed form, and for the three hand-written
   # tables that form carries no `block` column at all -- so the text comes from
   # the sources those tables are built from. The text is the point: it is the
   # block's second description, and the one the words can be checked against.
   special = raddr_registry_data$blocks$block,
   space = raddr_registry_data$space$block,
   transition = raddr_transition_prefixes$block,
-  codes = classify_code_blocks$block
+  codes = classify_code_blocks$block,
+  no_interface_id = raddr_no_interface_id$block
 )
 
 boundary_probes <- lapply(boundary_tables, block_probes)
@@ -36,7 +37,7 @@ over_tables <- function(f) {
   Map(f, names(boundary_tables), boundary_tables, boundary_probes)
 }
 
-# A failure over 340 blocks has to say *which* block, or the message is "one of
+# A failure over 345 blocks has to say *which* block, or the message is "one of
 # them". So every sweep below collects the offending blocks and compares the
 # collection against nothing.
 no_blocks <- lapply(boundary_tables, function(blocks) character())
@@ -44,7 +45,7 @@ no_blocks <- lapply(boundary_tables, function(blocks) character())
 # --- the edges themselves (section 11.5) -------------------------------------
 
 test_that("block_edges() agrees with the block text read as bits", {
-  # `block_edges()` is what test-classify.R's 340-block agreement test stands
+  # `block_edges()` is what test-classify.R's 345-block agreement test stands
   # on, and it shares its divisor with `mask_words()`. Reading the same two
   # addresses off the block text costs one comparison and takes that shared step
   # out from underneath every assertion in this file and that one.
@@ -261,7 +262,7 @@ test_that("a supernet holds the block and its sibling, and only one of them", {
 # --- the two independent matchers, over the new addresses --------------------
 
 test_that("the matcher agrees with a string matcher at every probe", {
-  # test-classify.R runs this over the 680 block ends. These are the 1360
+  # test-classify.R runs this over the 690 block ends. These are the 1380
   # addresses beside and within them, where the expected answer is not "the
   # block you started from" and a shared mistake has somewhere left to hide.
   agreed <- over_tables(function(which, blocks, p) {
@@ -281,8 +282,8 @@ test_that("the matcher agrees with a string matcher at every probe", {
 test_that("addr_within_any() answers the weaker question at every probe", {
   # The denylist surface. `addr_within_any()` groups blocks by length and asks
   # a hash whether anything matched; `slow_prefix_match()` walks bit strings and
-  # answers which row. Over the same 2040 boundary addresses the two have to
-  # agree about whether there was a row at all -- including at the four that do
+  # answers which row. Over the same 2070 boundary addresses the two have to
+  # agree about whether there was a row at all -- including at those that do
   # not exist, where the answer is `NA` and not `FALSE`.
   answers <- over_tables(function(which, blocks, p) {
     probes <- vctrs::vec_c(
