@@ -47,6 +47,8 @@
 * `?dialects` says where `addr_curl()` differs from curl on a zone ID: an empty one, one of more than 15 characters, and two in one address (#42).
 * `addr_embeddings()` and `addr_classify()` now report both IPv4 addresses of a 6to4 address with an ISATAP interface identifier, 6to4 first; `addr_embedded_kind()` stays `6to4` (RFC 5214 §6.1) (#49).
 * `addr_embedded_kind()` and `addr_embeddings()` report no ISATAP in `2001:10::/28`, `2001:20::/28`, `2001:30::/28` and `5f00::/16`, whose standards give those bits another meaning (#51).
+* `vignette("edge-cases")` has a new section on IPv4 addresses inside IPv6 ones: where each form stores them, and what an empty answer means (#52).
+* `?addr_registry_outdated` says that a copy with every IANA edit often gives `TRUE`, and what a larger `max_age` changes (#47).
 
 # raddr 0.1.2
 
