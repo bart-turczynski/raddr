@@ -10,9 +10,10 @@
 # row set is kept here as the accounting frame because it is a reasonable
 # description of what CRAN checks, not because a workflow is waiting on it.
 #
-# The gap it was written against is unchanged: AGENTS.md concedes that the local
-# gate checks one platform and one R version -- macOS arm64 on R 4.6.0. GitLab CI
-# now covers native amd64 release and devel (docs/gitlab-ci.md), so this script is
+# The gap it was written against: the pre-push hook of the time checked one
+# platform and one R version -- macOS arm64 on R 4.6.0 (docs/verification-gates.md,
+# "What the local gate does not cover"). GitLab CI
+# now checks release and devel too, on arm64 Linux (same file), so this script is
 # no longer the only thing standing in for a pipeline. It remains the only local
 # route to the rows below, and it still cannot become a replacement for CI: one of
 # the six rows is unreachable from a Mac at all.
@@ -41,19 +42,22 @@
 #                            would measure something other than macOS. Since the
 #                            fleet-ci migration nothing else checks macOS: the
 #                            gate runs in a Linux container.
-#   ubuntu / oldrel-1, -2    SKIPPED deliberately. AGENTS.md records that these
-#                            "only probe toward the floor without reaching it",
-#                            and the floor itself is measured by data-raw/check-r-floor.sh
+#   ubuntu / oldrel-1, -2    SKIPPED deliberately. These only probe toward the
+#                            floor without reaching it
+#                            (docs/verification-gates.md, "What the local gate
+#                            does not cover"), and the floor itself is
+#                            measured by data-raw/check-r-floor.sh
 #                            (docs/r-floor-check.md). Two rows between a covered
 #                            floor and a covered release earn little.
 #   windows-latest / release UNREACHABLE. Recorded as an open gap. Not
 #                            simulated, not approximated, not quietly dropped.
 #   verify (lintr, spelling) COVERED ELSEWHERE: the pre-push gate's full tier.
 #
-# THE SNAPSHOT-PIN TRAP, WHICH THIS HAS TO RESPECT ROW BY ROW. AGENTS.md
-# records that "a dated snapshot pin freezes the entire closure, not just R, so a
-# run that varies the pin is not varying one thing and cannot attribute a failure
-# to R alone". check-r-floor.sh learned it concretely: its first run reported
+# THE SNAPSHOT-PIN TRAP, WHICH THIS HAS TO RESPECT ROW BY ROW.
+# docs/verification-gates.md ("What the local gate does not cover") records that
+# "a dated snapshot pin freezes the entire closure, not just R, so a run that
+# varies the pin is not varying one thing and cannot attribute a failure to R
+# alone". check-r-floor.sh learned it concretely: its first run reported
 # 1 ERROR and 7 test failures that were not R 4.0 findings at all, because the
 # pinned snapshot carried vctrs 0.6.5 and so reproduced RADD-vppmbsia.
 #
@@ -583,8 +587,9 @@ today, and that distinction is worth keeping in mind when reading its findings: 
 devel-only finding is not necessarily a bug in the package.
 
 **\`ubuntu-latest\` / \`oldrel-1\` and \`oldrel-2\` — deliberately skipped.** The
-reason is recorded in \`AGENTS.md\` and in the workflow's own comment: these two rows
-"only probe toward the floor without reaching it". The floor itself *is* measured:
+reason is recorded in \`docs/verification-gates.md\`, under "What the local gate does
+not cover": these two rows only probe toward the floor without reaching it. The floor
+itself *is* measured:
 \`data-raw/check-r-floor.sh\` checks the package under exactly the R version
 \`DESCRIPTION\` declares (\`docs/r-floor-check.md\`), and CI's \`x-floor\` runs that
 minor weekly. With a covered floor below them and a covered release
@@ -603,9 +608,9 @@ at all. The gate is the coverage.
 
 ## The snapshot-pin decision, per row
 
-\`AGENTS.md\` records the trap plainly: "a dated snapshot pin freezes the *entire*
-closure, not just R, so a run that varies the pin is not varying one thing and cannot
-attribute a failure to R alone." That is not a hypothetical. The first run of
+\`docs/verification-gates.md\` records the trap plainly: "a dated snapshot pin freezes
+the *entire* closure, not just R, so a run that varies the pin is not varying one
+thing and cannot attribute a failure to R alone." That is not a hypothetical. The first run of
 \`data-raw/check-r-floor.sh\` reported 1 ERROR and 7 test failures that were not R 4.0
 findings at all: its pinned snapshot carried vctrs 0.6.5, which modifies
 \`vctrs_rcrd\` types in place in \`vec_assign()\` and so corrupted \`raddr_address\`

@@ -3,10 +3,11 @@
 #
 #     sh data-raw/mirror-drain.sh
 #
-# Why this exists. AGENTS.md prescribes `git push backup --all && git push
-# backup --tags` to refresh the local mirror. That command adds and updates but
-# it never DELETES, so a branch deleted locally lives on in the mirror forever.
-# The drift was measured on 2026-08-01: the mirror carried three heads --
+# Why this exists. The local mirror used to be refreshed with `git push backup
+# --all && git push backup --tags` (docs/remotes-and-backups.md). That command
+# adds and updates but it never DELETES, so a branch deleted locally lives on in
+# the mirror forever. The drift was measured on 2026-08-01: the mirror carried
+# three heads --
 # feature/ssrfr-api-seams, chore/hard-case-conformance, chore/peer-benchmarks --
 # with no local counterpart, all three ancestors of `dev` and so redundant
 # labels rather than unique work. Nothing was lost, which is exactly why the

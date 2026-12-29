@@ -219,11 +219,11 @@ cat <<EOF
 ## Environment
 
 This ran on the host, not in a container, so it measures one platform and one set of
-dependency versions — the gap \`AGENTS.md\` describes, and the axis that
-\`RADD-vppmbsia\` came from. The installed versions of the declared dependencies are
-recorded for that reason: an unversioned \`Imports:\` entry asserts that any version
-works, and only a record of which one was actually present makes the assertion
-checkable after the fact.
+dependency versions — the gap \`docs/verification-gates.md\` describes under "What the
+local gate does not cover", and the axis that \`RADD-vppmbsia\` came from. The
+installed versions of the declared dependencies are recorded for that reason: an
+unversioned \`Imports:\` entry asserts that any version works, and only a record of
+which one was actually present makes the assertion checkable after the fact.
 
 \`\`\`
 ${R_VERSION}
