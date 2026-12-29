@@ -74,8 +74,10 @@ one of them -- so those rows carry a \code{prefix_len} and no block. At /40,
 bits 64-71 and arrives in two segments, most significant first.}
 \item{ISATAP has an embedding but no prefix}{it is an interface-identifier
 pattern (\verb{0000:5efe} or \verb{0200:5efe}) that can sit under any unicast
-\verb{/64}. A multicast address has no interface identifier. Under 6to4 the
-address carries both embeddings.}
+\verb{/64}. There is none in a multicast address, an ORCHID
+(\verb{2001:10::/28}, \verb{2001:20::/28}), a drone tag (\verb{2001:30::/28}) or an SRv6
+segment (\verb{5f00::/16}): those bits mean something else there. Under 6to4
+the address carries both embeddings.}
 }
 }
 

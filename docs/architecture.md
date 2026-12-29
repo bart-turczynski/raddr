@@ -1781,7 +1781,7 @@ inspectable instead of merely present.
 `NA` means **no mechanism prefix matched**. It never means "not NAT64": RFC 6052
 permits a network-specific prefix at six lengths, so a caller-supplied prefix is
 invisible to a prefix table and raddr may only ever say `nat64_wk` or
-`nat64_local` affirmatively. Three rules follow, each mechanical:
+`nat64_local` affirmatively. Four rules follow, each mechanical:
 
 1. **A prefix with no geometry is not a kind.** `192.88.99.0/24` is in the
    overlay, but nothing is embedded *in* it — the 6to4 image of `192.88.99.1` is
@@ -1800,6 +1800,14 @@ invisible to a prefix table and raddr may only ever say `nat64_wk` or
    This is about the one name. `embeddings` is plural, so that address has two
    rows, `6to4` and then `isatap` (#49). No other two mechanisms can meet, and
    the codes stay those of the named kind.
+4. **ISATAP is read only where there is an interface identifier.** Five blocks
+   have none, because their own standard gives the low 64 bits another meaning:
+   `ff00::/8` a group ID (RFC 4291 §2.7), `2001:10::/28`, `2001:20::/28` and
+   `2001:30::/28` a hash (RFC 4843 §2, RFC 7343 §2, RFC 9374 §3), and
+   `5f00::/16` the parts of a segment (RFC 9602 §3). They are a table,
+   `raddr_no_interface_id`. Teredo and the NAT64 prefixes use these bits too, and
+   rule 3 covers them. The other special-purpose blocks leave the bits as they
+   are, and so does unassigned space.
 
 The IID is matched by comparison against both permitted forms, never by
 `bitwAnd` — §5.1.1 again, since `w3` could hold `0x80000000`.

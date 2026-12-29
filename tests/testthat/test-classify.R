@@ -164,9 +164,9 @@ test_that("the zone does not affect the match", {
 test_that("the matcher agrees with a string matcher on every block edge", {
   # Section 11.1.6 replaced the descending-length walk with blocks grouped by
   # prefix length. The literals above cover the carve-outs a human thought to
-  # write down; this covers all 340 blocks of all four tables at both ends,
+  # write down; this covers all 345 blocks of all five tables at both ends,
   # which is the part of the space a random draw never lands on.
-  tables <- c("special", "space", "transition", "codes")
+  tables <- c("special", "space", "transition", "codes", "no_interface_id")
   fast <- slow <- stats::setNames(vector("list", length(tables)), tables)
 
   for (which in tables) {
@@ -1476,6 +1476,53 @@ test_that("the u-byte rule is graded must and fires on no other mechanism", {
     logical(1)
   )
   expect_false(any(fired))
+})
+
+test_that("ISATAP is read only where there can be an interface ID (#51)", {
+  # Each block's own standard gives the low 64 bits another meaning: RFC 4843
+  # and RFC 7343 section 2 a hash, RFC 9374 section 3 a hash, RFC 9602 section 3
+  # the function and arguments of a segment. First and last /64 of each block.
+  inside <- c(
+    "2001:10::5efe:a00:1", "2001:1f:ffff:ffff:0:5efe:a00:1",
+    "2001:20::5efe:a00:1", "2001:2f:ffff:ffff:200:5efe:a00:1",
+    "2001:30::200:5efe:a00:1", "2001:3f:ffff:ffff:0:5efe:a00:1",
+    "5f00::5efe:a00:1", "5f00:ffff:ffff:ffff:200:5efe:a00:1"
+  )
+  x <- addr_pton(inside)
+  expect_true(all(is.na(addr_embedded_kind(x))))
+  expect_identical(lengths(addr_embeddings(x)), rep(0L, length(inside)))
+
+  # The /64 on either side of the ORCHID blocks and of 5f00::/16, and the
+  # special-purpose blocks whose standards leave the interface ID as it is.
+  outside <- c(
+    "2001:f:ffff:ffff:0:5efe:a00:1", "2001:40::5efe:a00:1",
+    "5eff:ffff:ffff:ffff:0:5efe:a00:1", "5f01::5efe:a00:1",
+    "100::5efe:a00:1", "2001:2::5efe:a00:1", "2001:db8::5efe:a00:1",
+    "2620:4f:8000::5efe:a00:1", "3fff::5efe:a00:1", "fc00::5efe:a00:1",
+    "fe80::5efe:a00:1"
+  )
+  y <- addr_pton(outside)
+  expect_identical(
+    as.character(addr_embedded_kind(y)), rep("isatap", length(outside))
+  )
+  expect_identical(lengths(addr_embeddings(y)), rep(1L, length(outside)))
+
+  # The table holds every block that raddr calls `special`, and multicast. A new
+  # block of that kind has to be looked at here too.
+  map <- addr_category_map()
+  expect_setequal(
+    raddr_no_interface_id$block,
+    c("ff00::/8", map$block[map$category == "special"])
+  )
+
+  # Mixed with each other, a missing address and 6to4: each keeps its own.
+  mixed <- addr_pton(c(
+    outside[[1L]], inside[[1L]], NA, "2002:808:808:1:0:5efe:a00:1", "10.0.0.1",
+    inside[[8L]], outside[[11L]]
+  ))
+  expect_identical(
+    lengths(addr_embeddings(mixed)), c(1L, 0L, 0L, 2L, 0L, 0L, 1L)
+  )
 })
 
 test_that("a multicast address is not ISATAP, whatever its low bits (#40)", {

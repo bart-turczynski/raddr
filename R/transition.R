@@ -156,7 +156,7 @@ raddr_transition_embeddings <- local({
     ),
 
     # RFC 5214 section 6.1. Not a prefix at all -- an interface-identifier
-    # pattern under any unicast /64, which is why ISATAP has an embedding
+    # pattern under a unicast /64, which is why ISATAP has an embedding
     # but no row in the prefix table. The pattern itself is `isatap_iid` below.
     transition_embedding_row("isatap", "embedded", NA_integer_, 96L, 32L),
 
@@ -198,6 +198,37 @@ isatap_iid <- list(
   permitted = c(0x00005efeL, 0x02005efeL)
 )
 
+# The blocks whose own standard gives the low 64 bits another meaning, so that
+# nothing in them has an interface identifier and the pattern above is no
+# ISATAP one. RFC 4291 section 2.5.1 gives every unicast address an interface
+# identifier; these are the assignments that depart from it.
+#
+# Teredo and the two NAT64 prefixes depart from it too. They need no row: they
+# are mechanisms themselves, and a prefix outranks the pattern (section 5.3.7).
+# The other special-purpose blocks say nothing about these bits. Checked for all
+# 25 IPv6 rows of the registry (#51); `special` in `raddr_category_map` is the
+# list of the four that are not multicast, and the tests hold the two together.
+raddr_no_interface_id <- local({
+  rows <- list(
+    # Section 2.7: a group ID.
+    list(block = "ff00::/8", rfc = "RFC 4291 section 2.7"),
+    # A hash fills all bits after the prefix. The block went back to IANA in
+    # 2014 and nothing else has been defined for it since.
+    list(block = "2001:10::/28", rfc = "RFC 4843 section 2"),
+    # The last 96 bits are a hash.
+    list(block = "2001:20::/28", rfc = "RFC 7343 section 2"),
+    # The last 64 bits are a hash.
+    list(block = "2001:30::/28", rfc = "RFC 9374 section 3"),
+    # Locator, function and arguments, "not compliant with the requirements set
+    # forth in [RFC4291]".
+    list(block = "5f00::/16", rfc = "RFC 9602 section 3")
+  )
+
+  out <- do.call(rbind.data.frame, c(rows, stringsAsFactors = FALSE))
+  rownames(out) <- NULL
+  out
+})
+
 # --- which prefixes can be an `embedded_kind` -------------------------------
 #
 # A prefix `kind` maps to the geometry row that says where its embedded bits
@@ -210,7 +241,7 @@ isatap_iid <- list(
 # assert an extraction that does not exist.
 #
 # ISATAP has the opposite shape: a geometry with no prefix. RFC 5214 section 6.1
-# makes it an interface-identifier pattern under any unicast /64, so it has
+# makes it an interface-identifier pattern under a unicast /64, so it has
 # no row in the prefix table and is matched by `isatap_iid` instead.
 transition_geometry_kind <- c(
   ipv4_mapped = "ipv4_mapped",
@@ -322,8 +353,10 @@ nat64_prefix_lengths <- sort(unique(
 #'     bits 64-71 and arrives in two segments, most significant first.}
 #'   \item{ISATAP has an embedding but no prefix}{it is an interface-identifier
 #'     pattern (`0000:5efe` or `0200:5efe`) that can sit under any unicast
-#'     `/64`. A multicast address has no interface identifier. Under 6to4 the
-#'     address carries both embeddings.}
+#'     `/64`. There is none in a multicast address, an ORCHID
+#'     (`2001:10::/28`, `2001:20::/28`), a drone tag (`2001:30::/28`) or an SRv6
+#'     segment (`5f00::/16`): those bits mean something else there. Under 6to4
+#'     the address carries both embeddings.}
 #' }
 #'
 #' @param what Which table to return: `"prefixes"` (default) or `"embeddings"`.

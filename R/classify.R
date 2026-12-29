@@ -142,7 +142,7 @@ builtin_blocks <- function(which, block) {
   )
 }
 
-# The four tables the matcher knows, in the pre-index form that
+# The five tables the matcher knows, in the pre-index form that
 # `build_prefix_index()` reads. Named rather than inlined into `prefix_index()`
 # because the tests and `bench/prefix.R` both need the table itself, not the
 # index built from it.
@@ -152,7 +152,8 @@ prefix_table <- function(which) {
     special = raddr_registry_data$blocks,
     space = raddr_registry_data$space,
     transition = builtin_blocks(which, raddr_transition_prefixes$block),
-    codes = builtin_blocks(which, classify_code_blocks$block)
+    codes = builtin_blocks(which, classify_code_blocks$block),
+    no_interface_id = builtin_blocks(which, raddr_no_interface_id$block)
   )
 }
 
@@ -178,8 +179,9 @@ prefix_index <- function(which) {
 #'
 #' @param x A `raddr_address` vector.
 #' @param which Which table: `"special"` (the IANA special-purpose pair),
-#'   `"space"` (the IANA address-space pair), `"transition"` (the overlay) or
-#'   `"codes"` (the classify-layer rule blocks).
+#'   `"space"` (the IANA address-space pair), `"transition"` (the overlay),
+#'   `"codes"` (the classify-layer rule blocks) or `"no_interface_id"` (the
+#'   blocks in which ISATAP is not read).
 #'
 #' @return An integer vector, one element per address, giving the row of that
 #'   table which matched, or `NA_integer_` where no block contains the address.
@@ -299,13 +301,15 @@ embedded_kind_of <- function(x) {
 # `%in%` is exact on the raw pattern, and that pattern is not a permitted
 # interface identifier, so it correctly does not match.
 #
-# Only a unicast address has an interface identifier (RFC 4291 section 2.5.1).
-# In ff00::/8 the same bits are part of a group ID (section 2.7) (#40).
+# It is ISATAP only where there is an interface identifier, so not in the blocks
+# of `raddr_no_interface_id`: multicast (#40), hashes and segments (#51). Only
+# the few addresses that have the pattern are looked up there.
 has_isatap_iid <- function(x) {
   family <- field(x, "family")
-  !is.na(family) & family != "v4" &
-    address_word(x, 1L) < 0xff000000 &
+  out <- !is.na(family) & family != "v4" &
     field(x, "w3") %in% isatap_iid$permitted
+  out[out] <- is.na(prefix_match(x[out], "no_interface_id"))
+  out
 }
 
 # --- the classify-layer codes (section 5.2.2) --------------------------------
