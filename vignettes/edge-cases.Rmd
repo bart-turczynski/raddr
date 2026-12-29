@@ -351,13 +351,15 @@ kind <- as.character(found$kind)
 found$bits <- mapply(bits_of, kind, as.character(found$role))
 found$source <- prefixes$rfc[match(kind, prefixes$kind)]
 found$source[kind == "isatap"] <- "RFC 5214 section 6.1"
+found$source[kind == "nat64_local"] <- "RFC 6052 section 2.2 (assumed)"
 found[c("input", "kind", "role", "ipv4", "bits", "source")]
 ```
 
 Seven forms are recognized by their prefix. ISATAP is recognized by a pattern
 instead: bits 64 to 95 are `0000:5efe` or `0200:5efe`, under almost any prefix.
 `ipv4_translated` has no source, because no RFC in force defines it. RFC 2765 did,
-and the RFCs that replaced it left the form out.
+and the RFCs that replaced it left the form out. The layout of `nat64_local` is
+an assumption, as the last part of this section explains.
 
 ### Two addresses in one
 
@@ -438,8 +440,9 @@ The second answer is wrong, and nothing about it looks wrong.
 
 **A form that fits is no proof.** An address is an ISATAP address only if its
 prefix belongs to an ISATAP interface (RFC 5214 section 3), and others have to
-treat an interface identifier as bits without a meaning (RFC 7136 section 5).
-Nobody can see from the address which way it was given out. In `64:ff9b:1::/48`
+treat an interface identifier as bits without a meaning, except possibly in the
+local context (RFC 7136 section 5). The address alone doesn't show which way it
+was given out. In `64:ff9b:1::/48`
 the layout itself is a guess: RFC 8215 section 5 says not to assume one. raddr
 reads the bits as RFC 6052 lays them out, and `addr_classify()` adds the code
 `nat64_local_layout_unspecified`.
@@ -448,19 +451,20 @@ reads the bits as RFC 6052 lays them out, and `addr_classify()` adds the code
 recognize them:
 
 - 6over4 is 32 zeros and then the IPv4 address (RFC 2529 section 4). By that rule
-  `2001:db8::1` would hold `0.0.0.1`, and so would almost every short address.
+  `2001:db8::1` would hold `0.0.0.1`, and almost every short address would hold
+  some IPv4 address.
   The address `2002:808:808:1::a00:1` could hold `10.0.0.1` this way, beside the
   `8.8.8.8` that raddr reports.
-- A NAT64 prefix of a network's own is known only to that network. If you know
-  it, give it to `addr_nat64_embeddings()`, as above.
+- A network can use a NAT64 prefix of its own, and the address doesn't say so.
+  If you know the prefix, give it to `addr_nat64_embeddings()`, as above.
 
 ```{r}
 inside("2002:808:808:1::a00:1")
 lengths(addr_embeddings(nat64))
 ```
 
-So an empty answer means that there is no mark. It doesn't mean that there is no
-IPv4 address.
+So an empty answer means that raddr recognized no form. It doesn't mean that
+there is no IPv4 address.
 
 We looked for cases like the ones in this section with a second model of the
 forms, written from the standards alone, and compared its answers with raddr's.
