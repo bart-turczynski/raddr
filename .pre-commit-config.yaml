@@ -22,7 +22,7 @@ repos:
     hooks:
       - id: check-added-large-files
         args: ['--maxkb=5120']
-      # .fleet-ci/ is fleet-ci's bin/vendor output, which seor's fleet
+      # .fleet-ci/ is fleet-ci's bin/vendor output, which rseo's fleet
       # checker requires byte for byte; re-run bin/vendor rather than
       # editing it.
       - id: end-of-file-fixer
@@ -69,7 +69,7 @@ repos:
       # CITATION.cff's `version:` and .zenodo.json's `"version"` must name the
       # release DESCRIPTION's Version points at (X.Y.Z -> X.Y.Z; X.Y.Z.9000 ->
       # X.Y.Z), and every URL those two files declare must also appear in
-      # DESCRIPTION's URL field. Ported from seor, where the rule is
+      # DESCRIPTION's URL field. Ported from rseo, where the rule is
       # design/adr/0001 and design/adr/0002.
       # raddr carries both files (RADD-dxzfcbjx). Offline, stdlib-only and
       # instant, so it runs on every push, after the gate.
@@ -83,7 +83,7 @@ repos:
       # DESCRIPTION's BugReports:, man/raddr-package.Rd and every tracker link
       # (codemeta.json, .bestpractices.json, CONTRIBUTING.md, SECURITY.md)
       # name /-/work_items, and no human-facing file may carry a /-/issues
-      # link (seor ADR 0011, SEOR-sptibjph). Seor's v2, ported; the script's
+      # link (rseo ADR 0011, SEOR-sptibjph). A port of rseo's v2; the script's
       # docstring has the reasoning.
       - id: check-bugreports
         name: BugReports and tracker links name /-/work_items
@@ -94,9 +94,9 @@ repos:
         stages: [pre-push]
       # NEWS.md bullets are one terse line: user-facing changes only, one
       # source line, at most 32 words, at most one reference, no housekeeping
-      # and no Internal section (seor's design/fleet-standard.md, "NEWS.md
-      # bullets"; SEOR-mjrpwnqz). Seor's reference copy, ported byte for
-      # byte; the script's docstring has the reasoning. Its self-test runs
+      # and no Internal section (rseo's design/fleet-standard.md, "NEWS.md
+      # bullets"; SEOR-mjrpwnqz). Ported byte for byte from rseo's
+      # reference copy; the script's docstring has the reasoning. Its self-test runs
       # when the script changes.
       - id: news-terse
         name: NEWS.md bullets are one terse line

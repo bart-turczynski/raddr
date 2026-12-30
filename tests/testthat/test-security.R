@@ -1,5 +1,5 @@
-# OSS Index dependency vulnerability audit (Sonatype Guide), in seor's shape
-# (seor tests/testthat/test-security.R; SEOR-lavybtkr).
+# OSS Index dependency vulnerability audit (Sonatype Guide), in rseo's shape
+# (rseo tests/testthat/test-security.R; SEOR-lavybtkr).
 #
 # `guide_audit_description()` (helper-guide.R) resolves the DESCRIPTION and
 # audits the package's hard dependencies against Sonatype Guide's OSS Index

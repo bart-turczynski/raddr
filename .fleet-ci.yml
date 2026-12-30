@@ -1,6 +1,6 @@
 # The fleet-ci local gate's settings: T0 (docs) and T1 (full) before every
 # push, run by .fleet-ci/gate in the fleet image (fleet-ci README, "The
-# .fleet-ci.yml file"; seor ADR 0012). Read from the pushed commit. The
+# .fleet-ci.yml file"; rseo ADR 0012). Read from the pushed commit. The
 # t2-locale and pages CI jobs read it too. It replaces the former
 # data-raw/verify.sh chain; design/ci.md has the tiers and the gaps.
 version: 1
@@ -45,7 +45,7 @@ docs_gates:
 # floors against the measured transcripts and the R floor leg, with its
 # self-test (RADD-olitgnsw); lintr on the package and on
 # scripts/check-news-version.R, a gate script lint_package() does not reach
-# (the other scripts there are seor's copies); man/, NAMESPACE and
+# (the other scripts there are rseo's copies); man/, NAMESPACE and
 # DESCRIPTION against a fresh run of the pinned roxygen2 (SEOR-nwfmerhu; the
 # export is the pushed commit, so no git archive step is needed); every
 # declared URL (SEOR-lavybtkr; the gate's R CMD check runs with remote

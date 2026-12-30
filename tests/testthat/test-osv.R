@@ -1,5 +1,5 @@
 # OSV (Open Source Vulnerabilities) audit of the package's runtime
-# dependencies, in seor's shape (SEOR-lavybtkr).
+# dependencies, in rseo's shape (SEOR-lavybtkr).
 #
 # Companion to the OSS Index audit (test-security.R), but with no account or
 # token: OSV is free, unauthenticated, and has first-class CRAN coverage (the

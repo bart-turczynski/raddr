@@ -52,7 +52,7 @@
 ^bench$
 ^data-raw$
 ^dev$
-# The citation gate ported from seor (design/adr/0001 and 0002 there).
+# The citation gate ported from rseo (design/adr/0001 and 0002 there).
 # Not part of the installable package; without this, --as-cran reports it
 # as a non-standard top-level directory.
 ^scripts$

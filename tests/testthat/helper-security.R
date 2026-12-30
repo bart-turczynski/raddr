@@ -1,5 +1,5 @@
 # Disposition machinery for the OSS Index dependency audit in
-# test-security.R, in seor's shape (seor tests/testthat/helper-security.R,
+# test-security.R, in rseo's shape (rseo tests/testthat/helper-security.R,
 # SEOR-fkvlzltx; the fleet standard asks every package for it, SEOR-lavybtkr).
 # The allow-list lives here rather than in the test file because more than one
 # test file reads it -- the offline well-formedness check in

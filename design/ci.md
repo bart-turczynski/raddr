@@ -1,6 +1,6 @@
 # Continuous integration
 
-raddr runs fleet-ci's tiered CI (seor ADR 0012) since the fleet-ci migration
+raddr runs fleet-ci's tiered CI (rseo ADR 0012) since the fleet-ci migration
 (`SEOR-aukvuvtw`, 2026-10-30). `.gitlab-ci.yml` includes fleet-ci's
 `templates/r-package.yml`, pinned by commit SHA, and sets only
 package variables plus two `x-*` jobs, `x-floor` and `x-registry`; `.fleet-ci.yml` holds the
@@ -85,7 +85,7 @@ The gate checks the pushed commit, exported from git, never the working
 tree, so an uncommitted fix cannot pass it (the former docs-drift step
 worked on a `git archive` export for the same reason). It needs a running
 Docker daemon and the registry login (`docker login registry.gitlab.com`;
-seor ADR 0013).
+rseo ADR 0013).
 
 The gate skips a push to a local mirror: when the push URL is local by
 git's rule (the `backup` remote's path, or `file:///` with an empty host) it

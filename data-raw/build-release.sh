@@ -270,7 +270,7 @@ not a defect to fix. On a first submission it also reports the package as a
 "should likely be" NOTE: \`tools:::.check_package_CRAN_incoming\` string-tests a
 gitlab.com \`BugReports:\` path for \`/issues\`, which GitLab serves as 404 to
 non-browser clients on every project. On 2026-10-23 CRAN called that NOTE a bug
-in its check for GitLab and invited the \`/-/work_items\` form (seor ADR 0011,
+in its check for GitLab and invited the \`/-/work_items\` form (rseo ADR 0011,
 https://gitlab.com/bart-turczynski/seor/-/blob/main/design/adr/0011-bugreports-names-work-items.md).
 Do not repoint it at \`/-/issues\`. \`URL:\` resolves **200**. If the
 findings block above shows anything other than that NOTE, the block is the
