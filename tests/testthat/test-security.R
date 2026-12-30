@@ -37,7 +37,7 @@
 # skip it does not allow: a developer without credentials would otherwise be
 # blocked, and this audit is the scheduled `security-audit` job's to run. The
 # offline allow-list tests are in test-security-allowlist.R, which the gate
-# does run.
+# runs through scripts/check-audit-tests.R.
 
 test_that("hard dependencies report only allow-listed OSS Index advisories", {
   # The dedicated, credentialed audit job. A precondition it cannot meet is a

@@ -64,13 +64,14 @@ cheap_gates:
   - Rscript scripts/check-news-version.R
   - Rscript data-raw/check-registry-upstream.R --self-test
   - Rscript data-raw/check-packages.R --self-test
+  # The audits' offline tests: .Rbuildignore keeps them out of R CMD check.
+  - Rscript scripts/check-audit-tests.R
 
 # The gate runs R CMD check with NOT_CRAN=true, so skip_on_cran() no longer
-# keeps these out of it. T2 runs both, as osv-audit and security-audit; the
-# OSV test also runs in every T2 leg that runs the suite with NOT_CRAN=true,
-# the OSS Index audit in security-audit only (design/ci.md, "Gaps
-# accepted"). The offline allow-list tests are in
-# test-security-allowlist.R, which the gate runs.
+# keeps these out of it. T2 runs both from the source tree, as osv-audit and
+# security-audit, and nowhere else (design/ci.md, "Gaps accepted"):
+# .Rbuildignore keeps them out of the built package. The offline tests of the
+# audits' own code are the cheap gate scripts/check-audit-tests.R.
 exclude_tests:
   - path: tests/testthat/test-osv.R
     why: queries osv.dev over the network; the osv-audit job runs it in T2

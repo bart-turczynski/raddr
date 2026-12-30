@@ -47,7 +47,7 @@ FROM rocker/r-ver:4.1.0
 
 # pandoc so the vignettes are re-built and not skipped; libhunspell-dev and
 # libxml2-dev for spelling; the curl and OpenSSL headers for curl and openssl,
-# which rosv needs, and the curl program, with which the curl package fetches
+# should a dependency need them, and the curl program, with which the curl package fetches
 # the newer libcurl it wants.
 RUN apt-get update \\
  && apt-get install -y --no-install-recommends \\

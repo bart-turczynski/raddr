@@ -229,7 +229,7 @@ container_row() {
 # libhunspell-dev and libxml2-dev for spelling, which tests/spelling.R runs and
 # which reaches hunspell and xml2 through its own Imports; qpdf for the PDF
 # checks --as-cran performs; the curl and OpenSSL headers for curl and openssl,
-# which rosv needs; locales for the step after this one.
+# should a dependency need them; locales for the step after this one.
 #
 # libuv1-dev is the one entry here that was discovered rather than anticipated,
 # and it is worth naming because it stands for a whole class of difference

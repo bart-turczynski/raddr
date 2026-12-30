@@ -2,8 +2,8 @@
 # rules A, B and C.
 #
 # Nothing here needs the network or credentials, and no test skips, so the
-# local gate runs this file: `.fleet-ci.yml`'s `exclude_tests` does not list
-# it. The credentialed audit of the hard dependencies stays in
+# local gate runs this file through scripts/check-audit-tests.R.
+# The credentialed audit of the hard dependencies stays in
 # test-security.R, which the gate excludes.
 
 test_that("the OSS Index allow-list is well formed", {

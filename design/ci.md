@@ -143,8 +143,7 @@ would inherit it.
   `rocker/r-ver:4.1.3` with no apt step, and that image has no curl binary:
   every R curl since 7.0.0 wants libcurl >= 7.73, focal has 7.68, and curl's
   configure then fetches a static libcurl with that binary or fails.
-  rcmdcheck, rosv and the OSS Index audit's client all need curl. `x-floor`
-  (on `.t2-job`) keeps
+  rcmdcheck needs curl. `x-floor` (on `.t2-job`) keeps
   the former `deep-check:floor` install (the 2026-04-21 p3m snapshot, the
   apt line, every Suggests package, the vctrs assert) and runs
   `R CMD check --as-cran` with incoming off; `.gitlab-ci.yml` has the
@@ -167,25 +166,19 @@ would inherit it.
   `_R_CHECK_CRAN_INCOMING_=false` and `_R_CHECK_CRAN_INCOMING_REMOTE_=false`.
   The incoming feasibility and URL checks run in `t2-ascran` (T2 and T3),
   and `data-raw/check-urls.R` still checks every declared URL in T1.
-- **The live OSS Index audit runs only in `security-audit`; the OSV audit
-  runs in every suite-running job with `NOT_CRAN=true`.** The T2 check
-  legs set `NOT_CRAN=true`, where the former verify left it unset, so
-  `skip_on_cran()` no longer keeps the network tests out. The template
-  drops `OSSINDEX_USER` and `OSSINDEX_TOKEN` in every job except
-  `security-audit`, the one job that sets `OSSINDEX_AUDIT_REQUIRED`, so
-  `test-security.R`'s audit skips in `t2-check-release`,
-  `t2-check-oldrel`, `t2-check-devel`, `t2-locale` and `t3-manual`, and
-  calls OSS Index (Sonatype Guide's compatibility endpoint, through
-  `helper-guide.R`'s client since SEOR-xrxmvpnd) only in `security-audit`.
-  `test-osv.R` needs no credentials and calls osv.dev in all of those
-  legs, so an osv.dev outage turns them red. A Guide outage, an HTTP 429 or
-  a new OSS Index advisory turns only `security-audit` red. Either blocks
-  `pages` on a `v*` tag: `security-audit`, `osv-audit` and the check legs
-  have no `allow_failure`, and `pages`, in the later `deploy` stage with no
-  `needs`, waits for them. raddr's own `x-floor` keeps the credentials (it
-  extends `.t2-job`, which drops nothing), but its `rcmdcheck::rcmdcheck()`
-  leaves `NOT_CRAN` unset, so `skip_on_cran()` skips both audits there, as
-  `t2-ascran`'s unset `NOT_CRAN` does.
+- **Each live audit runs in one job only, from the source tree:
+  `test-osv.R` in `osv-audit`, `test-security.R` in `security-audit`.**
+  `.Rbuildignore` keeps both files, their helpers and their offline tests out
+  of the built package, so no `R CMD check` leg runs them, whatever its
+  `NOT_CRAN` (until 2026-12-30 every leg with `NOT_CRAN=true` called osv.dev;
+  seor#31). `coverage` runs the suite from the source tree with `NOT_CRAN`
+  unset, so `skip_on_cran()` skips both there. An osv.dev outage or a new OSV
+  advisory therefore turns only `osv-audit` red, and a Sonatype Guide outage,
+  an HTTP 429 or a new OSS Index advisory only `security-audit`. Either
+  blocks `pages` on a `v*` tag: neither job has `allow_failure`, and `pages`,
+  in the later `deploy` stage with no `needs`, waits for them. Before a merge
+  the gate runs the offline tests, `test-guide.R` and
+  `test-security-allowlist.R`, through `scripts/check-audit-tests.R`.
 - **No server-side drift checks.** The former `check:linux-release`,
   `readme`, `news-version` and `citation-version` jobs ran the whole verify
   chain (floor drift, lintr, spelling, docs drift, URLs), README drift, the
