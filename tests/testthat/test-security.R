@@ -20,7 +20,7 @@
 # (`repos`).
 #
 # WHERE THIS RUNS, AND WHY THE PRECONDITIONS ARE NOT ALWAYS SKIPS. Everywhere
-# ordinary -- a local `testthat::test_local()`, `R CMD check` -- a missing
+# ordinary, such as a local `testthat::test_local()`, a missing
 # precondition is a skip: a developer without OSS Index credentials is not a
 # security regression. In the one place that exists to run this audit, the
 # `security-audit` CI job, it is not: a job that skips and reports success has
@@ -28,14 +28,11 @@
 # OSSINDEX_AUDIT_REQUIRED=true, and under that flag every precondition below
 # becomes a hard failure naming what is missing. The flag is set by the
 # fleet-ci template's `security-audit` job (pinned in `.gitlab-ci.yml`) and
-# nowhere else. Every other template job drops the credentials, so the test
-# skips there. raddr's own `x-floor` keeps them, but its rcmdcheck call leaves
-# NOT_CRAN unset, so `skip_on_cran()` skips the test there.
+# nowhere else. No R CMD check runs this file: .Rbuildignore keeps it out of
+# the built package.
 #
-# NOTE ON THE LOCAL GATE. `.fleet-ci.yml`'s `exclude_tests` drops this file
-# from the T1 gate, whose R CMD check runs with NOT_CRAN=true and fails on a
-# skip it does not allow: a developer without credentials would otherwise be
-# blocked, and this audit is the scheduled `security-audit` job's to run. The
+# NOTE ON THE LOCAL GATE. The T1 gate does not run this audit either: it needs
+# credentials, and it is the scheduled `security-audit` job's to run. The
 # offline allow-list tests are in test-security-allowlist.R, which the gate
 # runs through scripts/check-audit-tests.R.
 

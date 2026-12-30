@@ -175,8 +175,10 @@ would inherit it.
   unset, so `skip_on_cran()` skips both there. An osv.dev outage or a new OSV
   advisory therefore turns only `osv-audit` red, and a Sonatype Guide outage,
   an HTTP 429 or a new OSS Index advisory only `security-audit`. Either
-  blocks `pages` on a `v*` tag: neither job has `allow_failure`, and `pages`,
-  in the later `deploy` stage with no `needs`, waits for them. Before a merge
+  blocks `pages` in a `v*` tag pipeline that runs the audits (a tag push, or
+  `RELEASE=1` on a tag; `PAGES=1` alone runs neither): neither job has
+  `allow_failure`, and `pages`, in the later `deploy` stage with no `needs`,
+  waits for them. Before a merge
   the gate runs the offline tests, `test-guide.R` and
   `test-security-allowlist.R`, through `scripts/check-audit-tests.R`.
 - **No server-side drift checks.** The former `check:linux-release`,
