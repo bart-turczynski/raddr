@@ -5,7 +5,7 @@
 #     Rscript data-raw/check-urls.R --self-test  # the offline self-test only
 #
 # Ported from sitemapr's `urls` stage in tools/verify.R, which is the fleet
-# standard's shape for this check (seor design/fleet-standard.md, "Local
+# standard's shape for this check (rseo design/fleet-standard.md, "Local
 # pre-push gate"; SEOR-lavybtkr). The fleet-ci local gate's full tier runs
 # it as a cheap gate (.fleet-ci.yml), ahead of `R CMD check`; the former
 # data-raw/verify.sh ran it in the same place.
@@ -17,7 +17,7 @@
 # object.
 #
 # The functions below are sitemapr's, less the BugReports exemption, which
-# seor dropped with SEOR-sptibjph and this copy drops with it.
+# rseo dropped with SEOR-sptibjph and this copy drops with it.
 
 # Sort the rows `tools:::check_url_db()` returns into what they mean for the
 # gate: "red" (a real defect: fail), "warn" (no answer at all: report,
@@ -65,8 +65,8 @@
 # There is no other exemption. Until SEOR-sptibjph, DESCRIPTION's BugReports
 # kept GitLab's `/-/issues` form, which 404s for a non-browser client, and its
 # 404 was waved through (SEOR-ocbtrrnl). BugReports now names `/-/work_items`,
-# as CRAN invited on 2026-10-23 (seor's ADR 0011, design/adr/0011-bugreports-
-# names-work-items.md on seor's GitLab), so a `/-/issues` 404 is red like any
+# as CRAN invited on 2026-10-23 (rseo's ADR 0011, design/adr/0011-bugreports-
+# names-work-items.md in its repository), so a `/-/issues` 404 is red like any
 # other.
 verify_classify_urls <- function(bad, confirmed = logical(nrow(bad))) {
   stopifnot(is.logical(confirmed), length(confirmed) == nrow(bad))

@@ -24,7 +24,6 @@
 * New parse codes `bad_zone` and `zone_scope_not_permitted` explain zone IDs that the glibc and musl `getaddrinfo` dialects reject (`RADD-lbuwbbqs`).
 * The bundled IANA registries are refreshed (retrieved 2026-12-13): their `rfc` values now read like `[RFC 791, Section 3.2]`, and no classification changes (`RADD-vrgkuyxk`).
 * raddr now requires R >= 4.1.0, up from 4.0.0 (`SEOR-lavybtkr`).
-* `curl`, `jsonlite` and `rosv` are new in `Suggests` (`SEOR-fftbjnpl`).
 * `addr_registry_outdated()`'s help says what `TRUE` means: the older of two IANA dates is over `max_age` days old, which need not mean your copy is behind (`RADD-poetjkbw`).
 * `addr_global_reachability()` now returns `NA`, not `FALSE`, for every multicast address: IANA states no reachability for `224.0.0.0/4` or `ff00::/8` (`RADD-pjbkihtb`).
 * `addr_global_reachability()`'s help lists all four special-purpose blocks that answer `NA`, 6to4 and Teredo included.

@@ -27,7 +27,7 @@
 <dc:contributor>Name set in IBM Plex Mono (SIL Open Font License 1.1), converted to outlines.</dc:contributor>
 <dcterms:alternative>raddr logo</dcterms:alternative>
 <dcterms:created>2026-10-04</dcterms:created>
-<dcterms:modified>2026-10-05</dcterms:modified>
+<dcterms:modified>2026-12-29</dcterms:modified>
 <dcterms:dateCopyrighted>2026</dcterms:dateCopyrighted>
 <dcterms:rightsHolder>Bart Turczynski</dcterms:rightsHolder>
 <dcterms:license rdf:resource="https://opensource.org/license/mit"/>
@@ -56,10 +56,10 @@
 <dc:type><rdf:Bag><rdf:li>Image</rdf:li><rdf:li>StillImage</rdf:li></rdf:Bag></dc:type>
 <dc:date><rdf:Seq><rdf:li>2026-10-04</rdf:li></rdf:Seq></dc:date>
 <xmp:CreateDate>2026-10-04</xmp:CreateDate>
-<xmp:ModifyDate>2026-10-05</xmp:ModifyDate>
-<xmp:MetadataDate>2026-10-05</xmp:MetadataDate>
+<xmp:ModifyDate>2026-12-29</xmp:ModifyDate>
+<xmp:MetadataDate>2026-12-29</xmp:MetadataDate>
 <xmp:CreatorTool>Claude Design</xmp:CreatorTool>
-<xmp:Label>seor fleet</xmp:Label>
+<xmp:Label>rseo fleet</xmp:Label>
 <xmp:Nickname>raddr logo</xmp:Nickname>
 <xmp:Identifier><rdf:Bag><rdf:li>https://gitlab.com/bart-turczynski/raddr/-/raw/main/man/figures/logo.svg</rdf:li><rdf:li>https://gitlab.com/bart-turczynski/raddr</rdf:li><rdf:li>https://github.com/bart-turczynski/raddr</rdf:li><rdf:li>https://CRAN.R-project.org/package=raddr</rdf:li><rdf:li>https://bart-turczynski.r-universe.dev/raddr</rdf:li><rdf:li>https://bart-turczynski.gitlab.io/raddr/</rdf:li></rdf:Bag></xmp:Identifier>
 <xmpRights:Marked>True</xmpRights:Marked>
@@ -68,7 +68,7 @@
 <xmpRights:Owner><rdf:Bag><rdf:li>Bart Turczynski</rdf:li></rdf:Bag></xmpRights:Owner>
 <xmpMM:DocumentID>uuid:32a47155-fb40-5679-9b96-6f08f7d232cb</xmpMM:DocumentID>
 <xmpMM:OriginalDocumentID>uuid:32a47155-fb40-5679-9b96-6f08f7d232cb</xmpMM:OriginalDocumentID>
-<xmpMM:InstanceID>uuid:ada961a0-78d5-5f3f-80ea-b3aa70789f5e</xmpMM:InstanceID>
+<xmpMM:InstanceID>uuid:fa9453f0-7381-524c-b552-c16cbe7fb682</xmpMM:InstanceID>
 <photoshop:Headline>raddr: IP address library for R</photoshop:Headline>
 <photoshop:Credit>Bart Turczynski</photoshop:Credit>
 <photoshop:Source>Bart Turczynski</photoshop:Source>

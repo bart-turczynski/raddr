@@ -229,7 +229,7 @@ container_row() {
 # libhunspell-dev and libxml2-dev for spelling, which tests/spelling.R runs and
 # which reaches hunspell and xml2 through its own Imports; qpdf for the PDF
 # checks --as-cran performs; the curl and OpenSSL headers for curl and openssl,
-# which rosv needs; locales for the step after this one.
+# should a dependency need them; locales for the step after this one.
 #
 # libuv1-dev is the one entry here that was discovered rather than anticipated,
 # and it is worth naming because it stands for a whole class of difference
@@ -732,7 +732,7 @@ submission**, which CRAN wants flagged; that part needs the network. And \`BugRe
 be" NOTE: R's incoming check string-tests a gitlab.com \`BugReports:\` path for
 \`/issues\`, which GitLab serves as 404 to non-browser clients on every project. On
 2026-10-23 CRAN called that NOTE a bug in its check for GitLab and invited the
-\`/-/work_items\` form (seor ADR 0011,
+\`/-/work_items\` form (rseo ADR 0011,
 https://gitlab.com/bart-turczynski/seor/-/blob/main/design/adr/0011-bugreports-names-work-items.md).
 Do not repoint it at \`/-/issues\`. \`URL:\` resolves 200.
 

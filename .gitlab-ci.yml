@@ -1,4 +1,4 @@
-# GitLab CI for raddr: fleet-ci's template, pinned by commit SHA (seor
+# GitLab CI for raddr: fleet-ci's template, pinned by commit SHA (rseo
 # ADR 0012, fleet-ci README "The CI template"). The template owns the event
 # table, the jobs and the images; this file sets only the package's switches
 # and adds its x-floor and x-registry jobs. A push to main or a branch, and a merge request,
@@ -22,8 +22,7 @@ variables:
   # has no curl binary: every R curl since 7.0.0 wants libcurl >= 7.73, the
   # image's focal has 7.68, and curl's configure then fetches a static
   # libcurl with that binary or fails (`CURLINFO_EFFECTIVE_METHOD
-  # undeclared`). rcmdcheck, rosv and the OSS Index audit's client all need
-  # curl.
+  # undeclared`). rcmdcheck needs curl.
   # The template installs no apt package, so the floor leg is x-floor, on
   # .t2-job, in its place: the former deep-check:floor recipe.
   FLEET_FLOOR: "false"
@@ -86,9 +85,8 @@ x-floor:
         libcurl4-openssl-dev libssl-dev curl
     - |
       Rscript -e 'options(repos = c(CRAN = Sys.getenv("FLOOR_SNAPSHOT")))
-        p <- c("rlang", "vctrs", "bignum", "bit64", "curl", "digest", "hedgehog",
-          "jsonlite", "knitr", "pillar", "rmarkdown", "rosv", "spelling",
-          "testthat", "rcmdcheck")
+        p <- c("rlang", "vctrs", "bignum", "bit64", "digest", "hedgehog",
+          "knitr", "pillar", "rmarkdown", "spelling", "testthat", "rcmdcheck")
         install.packages(p, Ncpus = 4L)
         ok <- vapply(p, requireNamespace, NA, quietly = TRUE)
         print(ok)
