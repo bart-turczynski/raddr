@@ -480,26 +480,32 @@ mtfrm.raddr_address <- function(x) {
 # control characters would reach the terminal (#27). Only what is shown is
 # escaped: format() and as.character() return the zone as written.
 #
-# A long text is cut before it is escaped, and "..." after the closing quotation
-# mark says so. No address or block comes near the limit.
+# A long text is cut before it is escaped, and "..." at the end, after a closing
+# quotation mark, says so. No address or block comes near the limit.
 quote_text <- function(x) {
-  long <- is.character(x) & !is.na(x) & nchar(x, "bytes") > quote_max_bytes
-  x[long] <- vapply(x[long], cut_text, character(1L), USE.NAMES = FALSE)
-  paste0(encodeString(x, quote = "\""), ifelse(long, "...", ""))
+  escape_text(x, quote = "\"")
 }
 
-quote_max_bytes <- 200L
+escape_text <- function(x, quote = "") {
+  long <- is.character(x) & !is.na(x) & nchar(x, "bytes") > shown_max_bytes
+  x[long] <- vapply(x[long], cut_text, character(1L), USE.NAMES = FALSE)
+  out <- encodeString(x, quote = quote)
+  out[long] <- paste0(out[long], "...")
+  out
+}
 
-# The first `quote_max_bytes` bytes of a longer text, less the start of a UTF-8
-# character that ends after them.
+shown_max_bytes <- 200L
+
+# The first `shown_max_bytes` bytes of a longer text. In what can be UTF-8, a
+# character that ends after them is left out whole: it has up to three bytes
+# from 0x80 to 0xbf behind its first.
 cut_text <- function(s) {
   bytes <- charToRaw(s)
-  end <- quote_max_bytes
-  if (validUTF8(s)) {
-    inside <- bytes >= as.raw(0x80) & bytes < as.raw(0xc0)
-    while (inside[[end + 1L]]) {
-      end <- end - 1L
-    }
+  end <- shown_max_bytes
+  if (!Encoding(s) %in% c("latin1", "bytes")) {
+    after <- bytes[end + 1L - 0:3]
+    inside <- after >= as.raw(0x80) & after < as.raw(0xc0)
+    end <- end - min(which(!inside) - 1L, 3L)
   }
   out <- rawToChar(bytes[seq_len(end)])
   Encoding(out) <- Encoding(s)

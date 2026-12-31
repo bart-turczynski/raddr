@@ -163,3 +163,50 @@ test_that("a tibble shows harmless addresses as pillar would by itself", {
   expect_identical(pillar::pillar_shaft(address), bare)
   expect_identical(pillar::format_glimpse(address), format(address))
 })
+
+expect_cut <- function() {
+  a <- function(n) strrep("a", n)
+  shown <- function(text) paste0("\"", text, "\"...")
+  expect_identical(quote_text(a(200)), paste0("\"", a(200), "\""))
+  expect_identical(quote_text(a(201)), shown(a(200)))
+
+  # A character of two, three or four bytes across the limit, or right up to it.
+  for (char in c("\u00fc", "\u3002", "\U0001f600")) {
+    size <- nchar(char, "bytes")
+    for (over in seq_len(size)) {
+      text <- paste0(a(200 - size + over), char)
+      expect_identical(
+        quote_text(paste0(text, "z")), shown(a(200 - size + over))
+      )
+    }
+    whole <- paste0(a(200 - size), char)
+    expect_identical(quote_text(paste0(whole, "z")), shown(whole))
+  }
+
+  # Every byte is a character of its own here.
+  latin1 <- paste0(a(199), "\xfc\xbf")
+  Encoding(latin1) <- "latin1"
+  expect_identical(quote_text(latin1), shown(paste0(a(199), "\u00fc")))
+  bytes <- paste0(a(199), c("\xc3\xa9", "\xc3"))
+  Encoding(bytes) <- "bytes"
+  expect_identical(
+    quote_text(bytes[[1L]]), paste0(encodeString(bytes[[2L]], quote = "\""), "...")
+  )
+
+  # Text that is no UTF-8 is cut too.
+  expect_identical(quote_text(paste0("\xff", a(200))), shown(
+    paste0("\\xff", a(199))
+  ))
+  expect_identical(quote_text(c(n = NA, m = "b")), c(n = "NA", m = "\"b\""))
+}
+
+test_that("a long text is cut where it is shown, and whole characters stay", {
+  with_ctype(utf8_locales, expect_cut())
+})
+
+test_that("a printed record cuts a long zone", {
+  zone <- strrep("z", 300)
+  lines <- capture.output(print(addr_parse(paste0("fe80::1%", zone))))
+  expect_false(any(grepl(strrep("z", 200), lines)))
+  expect_match(lines, "^  pton    fe80::1%z+[.]{3}", all = FALSE)
+})

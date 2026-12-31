@@ -653,7 +653,7 @@ describe_reading <- function(x, dialect, i) {
   codes <- field(x, "codes")[[dialect]][[i]]
   if (identical(outcome, "ok")) {
     # The zone is the caller's text; see quote_text().
-    reading <- encodeString(addr_format(vec_slice(field(x, dialect), i)))
+    reading <- escape_text(addr_format(vec_slice(field(x, dialect), i)))
     if (!length(codes)) {
       return(reading)
     }
