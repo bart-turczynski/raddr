@@ -189,9 +189,8 @@ expect_cut <- function() {
   expect_identical(quote_text(latin1), shown(paste0(a(199), "\u00fc")))
   bytes <- paste0(a(199), c("\xc3\xa9", "\xc3"))
   Encoding(bytes) <- "bytes"
-  expect_identical(
-    quote_text(bytes[[1L]]), paste0(encodeString(bytes[[2L]], quote = "\""), "...")
-  )
+  cut <- encodeString(bytes[[2L]], quote = "\"")
+  expect_identical(quote_text(bytes[[1L]]), paste0(cut, "..."))
 
   # Text that is no UTF-8 is cut too.
   expect_identical(quote_text(paste0("\xff", a(200))), shown(
