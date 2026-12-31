@@ -144,7 +144,8 @@ integer_digits <- function(x) {
     abort(
       c(
         sprintf(
-          "`x` must be a number or decimal digits, not a <%s>.", class(x)[[1L]]
+          "`x` must be a number or decimal digits, not a <%s>.",
+          escape_text(class(x)[[1L]])
         ),
         i = if (is_raddr_address(x)) {
           "`x` is an address already; `addr_to_integer()` gives its number."
@@ -314,7 +315,7 @@ addr_to_integer <- function(x, output = c("character", "double", "bignum")) {
   check_raddr_address(x)
   # rlang quotes a value it refuses as it was written; see quote_text().
   if (is.character(output)) {
-    output <- encodeString(output, na.encode = FALSE)
+    output <- escape_text(output, na.encode = FALSE)
   }
   output <- arg_match0(output, c("character", "double", "bignum"))
   family <- field(x, "family")
@@ -412,7 +413,7 @@ integer_family <- function(family) {
     abort(
       sprintf(
         "`family` must be a character vector or factor, not %s.",
-        encodeString(class(family)[[1L]])
+        escape_text(class(family)[[1L]])
       ),
       class = "raddr_error_type"
     )

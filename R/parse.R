@@ -291,7 +291,7 @@ check_raddr_parse <- function(x, arg = "x") {
       sprintf(
         "`%s` must be a <raddr_parse> vector, not %s.",
         arg,
-        encodeString(class(x)[[1L]])
+        escape_text(class(x)[[1L]])
       ),
       class = "raddr_error_type"
     )
@@ -418,6 +418,23 @@ readings_agree <- function(readings, accepts, n) {
 
 # --- Accessors ---------------------------------------------------------------
 
+# What was given instead of a dialect, as R code. A long text in anything but a
+# plain character vector is not shown at all.
+describe_dialect <- function(dialect) {
+  if (is.character(dialect) && is.null(attributes(dialect))) {
+    dialect <- shorten_text(dialect)
+  } else {
+    parts <- c(
+      list(dialect), if (is.list(dialect)) unclass(dialect), attributes(dialect)
+    )
+    has_long <- function(part) is.character(part) && any(is_long_text(part))
+    if (any(vapply(parts, has_long, logical(1L)))) {
+      return(sprintf("a <%s>", escape_text(class(dialect)[[1L]])))
+    }
+  }
+  deparse(dialect)[[1L]]
+}
+
 check_dialect <- function(dialect) {
   if (!is_string(dialect) || !dialect %in% raddr_dialects) {
     abort(
@@ -426,7 +443,7 @@ check_dialect <- function(dialect) {
           "`dialect` must be one of %s.",
           paste0("\"", raddr_dialects, "\"", collapse = ", ")
         ),
-        x = sprintf("Got: %s.", deparse(dialect)[[1L]])
+        x = sprintf("Got: %s.", describe_dialect(dialect))
       ),
       class = "raddr_error_dialect"
     )

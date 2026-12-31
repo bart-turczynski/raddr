@@ -61,7 +61,10 @@ expect_messages_escaped <- function() {
       function() addr_status(structure(1, class = text)),
       function() addr_within(one, structure(1, class = text)),
       function() integer_to_addr("1", structure(1, class = text)),
-      function() bytes_to_addr(structure(1, class = text))
+      function() bytes_to_addr(structure(1, class = text)),
+      function() {
+        integer_to_addr(structure(list(), class = c(text, "data.frame")))
+      }
     )
     for (call in calls) {
       message <- conditionMessage(expect_error(call()))
@@ -183,6 +186,15 @@ expect_cut <- function() {
     expect_identical(quote_text(paste0(whole, "z")), shown(whole))
   }
 
+  # A stray byte after a whole character does not divide it.
+  for (char in c("\u00fc", "\u3002", "\U0001f600")) {
+    whole <- paste0(a(200 - nchar(char, "bytes")), char)
+    for (stray in c("\x80", "\x80\x80\x80\x80")) {
+      expect_identical(cut_text(paste0(whole, stray)), whole)
+    }
+  }
+  expect_identical(cut_text(strrep("\x80", 300)), strrep("\x80", 200))
+
   # Every byte is a character of its own here.
   latin1 <- paste0(a(199), "\xfc\xbf")
   Encoding(latin1) <- "latin1"
@@ -203,9 +215,96 @@ test_that("a long text is cut where it is shown, and whole characters stay", {
   with_ctype(utf8_locales, expect_cut())
 })
 
-test_that("a printed record cuts a long zone", {
+test_that("a printed record or address cuts a long zone", {
   zone <- strrep("z", 300)
+  address <- addr_pton(paste0("fe80::1%", zone))
+  cut <- paste0("fe80::1%", strrep("z", 192), "...")
+  local_reproducible_output(width = 300L)
+  expect_identical(capture.output(print(address))[[2L]], paste("[1]", cut))
+  expect_identical(format(address), paste0("fe80::1%", zone))
+  expect_identical(as.character(address), paste0("fe80::1%", zone))
+  expect_identical(addr_zone(address), zone)
+
   lines <- capture.output(print(addr_parse(paste0("fe80::1%", zone))))
   expect_false(any(grepl(strrep("z", 200), lines)))
   expect_match(lines, "^  pton    fe80::1%z+[.]{3}", all = FALSE)
+})
+
+test_that("a tibble cuts a long zone, and an ordinary one stays", {
+  skip_without_pillar()
+  zones <- c(strrep("z", 192), strrep("z", 193), NA)
+  address <- addr_pton(ifelse(is.na(zones), NA, paste0("fe80::1%", zones)))
+  full <- paste0("fe80::1%", strrep("z", 192))
+  shown <- c(full, paste0(full, "..."), NA)
+  expect_identical(pillar::format_glimpse(address), shown)
+  expect_identical(
+    pillar::pillar_shaft(address),
+    pillar::new_pillar_shaft_simple(shown, align = "right")
+  )
+})
+
+test_that("a cut leaves native characters whole outside UTF-8 too", {
+  # Two bytes, of which the second also reads as the inside of a UTF-8 one.
+  with_ctype("ja_JP.SJIS", {
+    char <- rawToChar(as.raw(c(0x82, 0xa0)))
+    whole <- paste0(strrep("a", 198), char)
+    expect_identical(cut_text(paste0(whole, "z")), whole)
+    crossing <- paste0(strrep("a", 199), char)
+    expect_identical(cut_text(crossing), strrep("a", 199))
+    invalid <- paste0(rawToChar(as.raw(c(0x82, 0x20))), strrep("a", 200))
+    expect_identical(nchar(cut_text(invalid), "bytes"), 200L)
+  })
+})
+
+test_that("errors cut a long class name, output and dialect", {
+  one <- addr_strict("::1")
+  text <- strrep("a", 300)
+  classed <- structure(1, class = text)
+  calls <- list(
+    function() addr_zone(classed),
+    function() addr_status(classed),
+    function() addr_within(one, classed),
+    function() integer_to_addr("1", classed),
+    function() bytes_to_addr(classed),
+    function() addr_to_integer(one, output = text),
+    function() addr_reading(addr_parse("::1"), text)
+  )
+  for (call in calls) {
+    message <- conditionMessage(expect_error(call()))
+    expect_match(message, "[^a]a{200}[.]{3}")
+  }
+
+  # Not a plain text, so only its class is shown.
+  others <- list(factor(text), c(x = text), stats::setNames("a", text),
+                 list(text), list(text, mean),
+                 structure(text, foo = mean))
+  shown <- c("factor", "character", "character", "list", "list", "character")
+  for (i in seq_along(others)) {
+    expect_error(
+      addr_reading(addr_parse("::1"), others[[i]]),
+      sprintf("Got: a <%s>.", shown[[i]]),
+      fixed = TRUE, class = "raddr_error_dialect"
+    )
+  }
+})
+
+test_that("a long text is shown in time in line with its length", {
+  skip_on_cran()
+  # Milliseconds of CPU time each. The limit is far above that, so that a slow
+  # machine passes too.
+  cpu <- function(expr) system.time(expr)[["user.self"]]
+  one <- addr_strict("::1")
+  long <- strrep("\u00fc", 1e6)
+  classed <- structure(1, class = long)
+  address <- addr_pton(paste0("fe80::1%", long))
+  parsed <- addr_parse("::1")
+
+  expect_lt(cpu(capture.output(print(address))), 5)
+  expect_lt(cpu(expect_error(addr_zone(classed))), 5)
+  expect_lt(cpu(expect_error(addr_to_integer(one, output = long))), 5)
+  expect_lt(cpu(expect_error(addr_reading(parsed, long))), 5)
+  expect_lt(cpu(expect_error(addr_reading(parsed, factor(long)))), 5)
+  skip_without_pillar()
+  expect_lt(cpu(pillar::format_glimpse(address)), 5)
+  expect_lt(cpu(pillar::pillar_shaft(address)), 5)
 })
