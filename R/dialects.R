@@ -354,7 +354,8 @@ cast_type_needs_escape <- function(x, message = NULL) {
       (is.null(message) || grepl("list_of<", message, fixed = TRUE))) {
     return(cast_type_needs_escape(attr(x, "ptype", exact = TRUE)))
   }
-  label <- class(x)[[1L]]
+  # I() adds AsIs before the class that vctrs shows inside it.
+  label <- if (inherits(x, "AsIs")) class(x) else class(x)[[1L]]
   if (is.null(message) && is.data.frame(x)) {
     columns <- unclass(x)
     if (any(vapply(columns, cast_type_needs_escape, logical(1L)))) {
@@ -373,7 +374,8 @@ cast_type_needs_escape <- function(x, message = NULL) {
 # Match bytes so a name that isn't valid text can still be found.
 cast_label_needs_escape <- function(label, message) {
   for (part in label) {
-    if (is.na(part) || identical(escape_text(part), part)) {
+    if (!is.character(part) || length(part) != 1L || is.na(part) ||
+        identical(escape_text(part), part)) {
       next
     }
     if (is.null(message) ||

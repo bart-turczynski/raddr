@@ -334,10 +334,12 @@ list_with <- function(name) {
 test_that("a cast's error escapes all of the type, and keeps its classes", {
   frame <- data.frame(a = 1)
   names(frame) <- "a\nb"
+  wrapped <- vctrs::new_list_of(list(), 1)
+  attr(wrapped, "ptype") <- I(structure(1, class = "a\033b"))
   # The last one: vctrs lists every class of an object that is no vector.
   objects <- list(
     time_in("a\033b"), time_in("a\nb"), list_with("a\033b"), list_with("a\nb"),
-    vctrs::new_list_of(list(), frame),
+    wrapped, vctrs::new_list_of(list(), frame),
     vctrs::new_list_of(list(), list_with("a\nb")),
     structure(list(), class = c("a", "a\033b"))
   )
@@ -391,7 +393,8 @@ test_that("a cast's error with nothing to escape stays as vctrs words it", {
   }
   frames <- vctrs::new_list_of(list(), data.frame(a = 1, b = 2))
   plain <- list(
-    time_in("UTC"), mean, frames, vctrs::new_list_of(list(), frames),
+    time_in("UTC"), time_in(list(c("a", "b"))),
+    mean, frames, vctrs::new_list_of(list(), frames),
     data.frame(a = 1, b = 2),
     structure(list(), class = c("a", "b")),
     structure(1, class = strrep("k", 150)), I(list(1))
@@ -403,7 +406,7 @@ test_that("a cast's error with nothing to escape stays as vctrs words it", {
       expect_true(startsWith(message, paste0(words(x, character()), "\n")))
       message <- conditionMessage(expect_error(raddr_address(x, family = "v6")))
       expected <- words(x, integer())
-      expect_identical(sub("`w1`", "`x`", message, fixed = TRUE), expected)
+      expect_identical(gsub("`w1`", "`x`", message, fixed = TRUE), expected)
     }
   }
 
