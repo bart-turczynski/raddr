@@ -253,7 +253,7 @@ check_raddr_address <- function(x, arg = "x") {
       sprintf(
         "`%s` must be a <raddr_address> vector, not %s.",
         arg,
-        encodeString(class(x)[[1L]])
+        escape_text(class(x)[[1L]])
       ),
       class = "raddr_error_type"
     )
@@ -486,30 +486,61 @@ quote_text <- function(x) {
   escape_text(x, quote = "\"")
 }
 
-escape_text <- function(x, quote = "") {
-  long <- is.character(x) & !is.na(x) & nchar(x, "bytes") > shown_max_bytes
-  x[long] <- vapply(x[long], cut_text, character(1L), USE.NAMES = FALSE)
-  out <- encodeString(x, quote = quote)
+escape_text <- function(x, quote = "", na.encode = TRUE) {
+  long <- is_long_text(x)
+  x[long] <- cut_text(x[long])
+  out <- encodeString(x, quote = quote, na.encode = na.encode)
   out[long] <- paste0(out[long], "...")
   out
 }
 
+# For text that something else escapes, as print() and deparse() do.
+shorten_text <- function(x) {
+  if (!is.character(x)) {
+    return(x)
+  }
+  long <- is_long_text(x)
+  x[long] <- paste0(cut_text(x[long]), "...")
+  x
+}
+
 shown_max_bytes <- 200L
 
+is_long_text <- function(x) {
+  is.character(x) & !is.na(x) & nchar(x, "bytes") > shown_max_bytes
+}
+
+cut_text <- function(x) {
+  vapply(x, cut_one_text, character(1L), USE.NAMES = FALSE)
+}
+
 # The first `shown_max_bytes` bytes of a longer text. In what can be UTF-8, a
-# character that ends after them is left out whole: it has up to three bytes
-# from 0x80 to 0xbf behind its first.
-cut_text <- function(s) {
+# character that starts in them and ends after them is left out whole.
+cut_one_text <- function(s) {
   bytes <- charToRaw(s)
   end <- shown_max_bytes
   if (!Encoding(s) %in% c("latin1", "bytes")) {
-    after <- bytes[end + 1L - 0:3]
-    inside <- after >= as.raw(0x80) & after < as.raw(0xc0)
-    end <- end - min(which(!inside) - 1L, 3L)
+    end <- whole_characters_end(bytes, end)
   }
   out <- rawToChar(bytes[seq_len(end)])
   Encoding(out) <- Encoding(s)
   out
+}
+
+# Where to cut UTF-8 so that no character is divided: at `end`, or before the
+# character that goes on after it. Its first byte is one of the last three, and
+# says how many it has: two from 0xc0, three from 0xe0, four from 0xf0. In text
+# that is not valid, more bytes from 0x80 to 0xbf can follow than it says.
+whole_characters_end <- function(bytes, end) {
+  inner <- function(byte) byte >= as.raw(0x80) & byte < as.raw(0xc0)
+  last <- end - 0:2
+  start <- last[!inner(bytes[last])]
+  if (!inner(bytes[end + 1L]) || !length(start)) {
+    return(end)
+  }
+  start <- start[[1L]]
+  size <- 1L + sum(bytes[start] >= as.raw(c(0xc0, 0xe0, 0xf0)))
+  if (start + size - 1L > end) start - 1L else end
 }
 
 # The canonical rendering lives in R/format.R.
@@ -523,14 +554,14 @@ obj_print_data.raddr_address <- function(x, ...) {
   if (vec_size(x) == 0L) {
     return(invisible(x))
   }
-  print(format(x), quote = FALSE)
+  print(shorten_text(format(x)), quote = FALSE)
   invisible(x)
 }
 
 # A tibble writes what format() returns as it is, so its two views of a column
-# get the escaped text from here (#28). Otherwise they match pillar's defaults:
-# right-aligned, and never shortened. pillar is only suggested; both methods are
-# registered when it loads.
+# get the escaped text from here (#28), a long zone cut. Otherwise they match
+# pillar's defaults: right-aligned, and never shortened to fit. pillar is only
+# suggested; both methods are registered when it loads.
 #' @exportS3Method pillar::pillar_shaft
 pillar_shaft.raddr_address <- function(x, ...) {
   pillar::new_pillar_shaft_simple(escaped_format(x), align = "right")
@@ -543,7 +574,7 @@ format_glimpse.raddr_address <- function(x, ...) {
 
 # A missing address stays NA, for pillar to style in a column.
 escaped_format <- function(x) {
-  encodeString(format(x), na.encode = FALSE)
+  escape_text(format(x), na.encode = FALSE)
 }
 
 #' @export

@@ -49,6 +49,7 @@
 * `vignette("edge-cases")` has a new section on IPv4 addresses inside IPv6 ones: where each form stores them, and what an empty answer means (#52).
 * `?addr_registry_outdated` says that a copy with every IANA edit often gives `TRUE`, and what a larger `max_age` changes (#47).
 * `integer_to_addr()` and functions that take blocks read a text in time proportional to its length. Errors and printed `addr_parse()` records show the first 200 bytes of a longer text.
+* An address column in a `tibble`, a printed address, and errors that name a class, `output` or `dialect` also show the first 200 bytes of a longer text; `format()` keeps it whole (#58).
 
 # raddr 0.1.2
 

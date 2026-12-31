@@ -291,7 +291,7 @@ check_raddr_parse <- function(x, arg = "x") {
       sprintf(
         "`%s` must be a <raddr_parse> vector, not %s.",
         arg,
-        encodeString(class(x)[[1L]])
+        escape_text(class(x)[[1L]])
       ),
       class = "raddr_error_type"
     )
@@ -426,7 +426,7 @@ check_dialect <- function(dialect) {
           "`dialect` must be one of %s.",
           paste0("\"", raddr_dialects, "\"", collapse = ", ")
         ),
-        x = sprintf("Got: %s.", deparse(dialect)[[1L]])
+        x = sprintf("Got: %s.", deparse(shorten_text(dialect))[[1L]])
       ),
       class = "raddr_error_dialect"
     )
