@@ -57,7 +57,7 @@ parse_within_blocks <- function(blocks, arg = "blocks") {
   }
 
   check_ascii_blocks(blocks, arg)
-  blocks <- trimws(blocks)
+  blocks <- trim_space(blocks)
   if (anyNA(blocks)) {
     abort(
       c(

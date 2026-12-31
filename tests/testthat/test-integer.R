@@ -493,6 +493,36 @@ test_that("an absurdly long input is rejected on its length, not chewed", {
   expect_true(is.na(integer_to_addr(strrep("x", 1e6L), "v6")))
 })
 
+test_that("a long text is read in time in line with its length", {
+  skip_on_cran()
+  # Milliseconds of CPU time each. The limit is far above that, so that a slow
+  # machine passes too.
+  long <- paste0("1", strrep(" \t\r\n", 32768L), "2")
+  cpu <- function(expr) system.time(expr)[["user.self"]]
+
+  expect_lt(cpu(out <- integer_to_addr(long, "v4")), 5)
+  expect_true(is.na(out))
+  expect_lt(cpu(expect_error(
+    addr_within_any(addr_strict("10.0.0.1"), long),
+    class = "raddr_error_block"
+  )), 5)
+  blocks <- c("10.0.0.0/8", strrep("\u00fc", 2e6))
+  expect_lt(cpu(expect_error(
+    addr_within_any(addr_strict("10.0.0.1"), blocks),
+    class = "raddr_error_block"
+  )), 5)
+})
+
+test_that("trim_space() trims as trimws() does", {
+  x <- c(
+    all = " \t\r\n ", none = "", na = NA, ends = "\t a b \r\n",
+    inner = "a \t b", other = "\f a \v", utf8 = " \u00fc \u00a0 ",
+    latin1 = " \xfc "
+  )
+  Encoding(x[["latin1"]]) <- "latin1"
+  expect_identical(trim_space(x), trimws(x))
+})
+
 test_that("a number with a class is read by its value (#36)", {
   v4 <- function(x) addr_format(integer_to_addr(x, "v4"))
   # As text these are base 16 and base 8, and their digits another number.

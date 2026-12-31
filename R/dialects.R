@@ -388,6 +388,14 @@ decoder_text <- function(x) {
   x
 }
 
+# trimws(x), in time in line with the length of the text. The lookbehind lets
+# the second pattern start only at the first character of a run, which is where
+# the leftmost match of trimws()'s own pattern starts, so the results are equal.
+trim_space <- function(x) {
+  x <- sub("^[ \t\r\n]+", "", x, perl = TRUE)
+  sub("(?<![ \t\r\n])[ \t\r\n]+\\z", "", x, perl = TRUE)
+}
+
 # What each dialect is, and how two readings combine, is in R/readers.R.
 #' @rdname dialects
 #' @export

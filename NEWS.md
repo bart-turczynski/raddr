@@ -48,6 +48,7 @@
 * `addr_embedded_kind()` and `addr_embeddings()` report no ISATAP in `2001:10::/28`, `2001:20::/28`, `2001:30::/28` and `5f00::/16`, whose standards give those bits another meaning (#51).
 * `vignette("edge-cases")` has a new section on IPv4 addresses inside IPv6 ones: where each form stores them, and what an empty answer means (#52).
 * `?addr_registry_outdated` says that a copy with every IANA edit often gives `TRUE`, and what a larger `max_age` changes (#47).
+* `integer_to_addr()` and functions that take blocks read a text in time proportional to its length. Errors and printed `addr_parse()` records show the first 200 bytes of a longer text.
 
 # raddr 0.1.2
 
