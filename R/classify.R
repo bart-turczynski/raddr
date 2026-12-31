@@ -897,6 +897,11 @@ addr_embeddings <- function(x) {
 #' layers say, and says nothing about whether a caller should permit the
 #' address.
 #'
+#' `TRUE` doesn't mean that somebody holds the address: `2000::1` answers
+#' `TRUE`, and IANA has not assigned it to anyone. What is assigned is in IANA's
+#' list of IPv6 global unicast assignments,
+#' <https://www.iana.org/assignments/ipv6-unicast-address-assignments>.
+#'
 #' @section The two layers, and why both:
 #'
 #' Neither layer answers alone, and each fixes what the other gets wrong:

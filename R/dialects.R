@@ -282,7 +282,9 @@ as_text <- function(x, arg, call, hint = not_text_hint(x, arg)) {
   }
   text <- tryCatch(
     vec_cast(x, character(), x_arg = arg),
-    vctrs_error = function(cnd) abort_not_text(cnd, hint, call)
+    vctrs_error = function(cnd) {
+      abort_not_text(escape_cast_error(cnd, x, arg, "character"), hint, call)
+    }
   )
   # Names kept here would be stored inside the parse record, whose fields then
   # have two types: one with names and one without (#34).
@@ -310,6 +312,96 @@ abort_not_text <- function(cnd, hint, call) {
   cnd$call <- rlang::error_call(call)
   class(cnd) <- c("raddr_error_type", class(cnd))
   rlang::cnd_signal(cnd)
+}
+
+# Only the type named by the condition counts. A method can cast a part of
+# the argument or give its own message, with its own line breaks and colors.
+escape_cast_error <- function(cnd, x, arg, to) {
+  if (inherits(cnd, "vctrs_error_scalar_type")) {
+    # Here vctrs can show every class, separated by slashes.
+    label <- paste(class(cnd$actual), collapse = "/")
+    change <- cast_label_needs_escape(c(class(cnd$actual), label), cnd$message)
+  } else if (inherits(cnd, "vctrs_error_incompatible_type")) {
+    change <- cast_type_needs_escape(cnd$x, cnd$message) ||
+      cast_type_needs_escape(cnd$y, cnd$message)
+  } else {
+    return(cnd)
+  }
+  if (!change) {
+    return(cnd)
+  }
+  cnd$message <- sprintf(
+    "Can't convert `%s` <%s> to <%s>.", arg, escape_text(class(x)[[1L]]), to
+  )
+  # A lossy cast builds its header and body from the original values. Keep
+  # those values for the restart and use the new message for display only.
+  if (inherits(cnd, "vctrs_error_cast_lossy")) {
+    cnd$header <- cast_error_header
+    cnd$body <- character()
+  }
+  cnd
+}
+
+cast_error_header <- function(cnd, ...) {
+  cnd$message
+}
+
+# Look at the parts of the type, without calling any of its methods again.
+# A list_of indents its prototype, so a line break in a name need not appear
+# verbatim. Check the prototype itself, including any data frame columns.
+cast_type_needs_escape <- function(x, message = NULL) {
+  if (inherits(x, "vctrs_list_of") &&
+      (is.null(message) || grepl("list_of<", message, fixed = TRUE))) {
+    return(cast_type_needs_escape(attr(x, "ptype", exact = TRUE)))
+  }
+  # I() adds AsIs before the class that vctrs shows inside it.
+  label <- if (inherits(x, "AsIs")) class(x) else class(x)[[1L]]
+  if (is.null(message) && is.data.frame(x)) {
+    columns <- unclass(x)
+    if (any(vapply(columns, cast_type_needs_escape, logical(1L)))) {
+      return(TRUE)
+    }
+    label <- c(label, names(columns))
+  } else if (inherits(x, "POSIXt")) {
+    label <- c(label, attr(x, "tzone", exact = TRUE))
+  } else if (inherits(x, "difftime")) {
+    label <- c(label, attr(x, "units", exact = TRUE))
+  }
+  cast_label_needs_escape(label, message)
+}
+
+# The condition can carry a method's own message, with no type in it.
+# Match bytes so a name that isn't valid text can still be found.
+cast_label_needs_escape <- function(label, message) {
+  for (part in label) {
+    if (!is.character(part) || length(part) != 1L || is.na(part) ||
+        identical(escape_text(part), part)) {
+      next
+    }
+    if (is.null(message) ||
+        grepl(part, message, fixed = TRUE, useBytes = TRUE) ||
+        grepl(enc2utf8(part), message, fixed = TRUE, useBytes = TRUE)) {
+      return(TRUE)
+    }
+  }
+  FALSE
+}
+
+# vec_cast() for a function that shows vctrs' error as its own. The handler runs
+# before the stack is unwound, so that vctrs::allow_lossy_cast() around the
+# caller still finds the restart it needs. An error in the argument itself comes
+# first, and is not the cast's.
+cast_argument <- function(x, to, arg, call = rlang::caller_env()) {
+  force(x)
+  withCallingHandlers(
+    vec_cast(x, to, x_arg = arg, call = call),
+    vctrs_error = function(cnd) {
+      shown <- escape_cast_error(cnd, x, arg, typeof(to))
+      if (!identical(shown, cnd)) {
+        rlang::cnd_signal(shown)
+      }
+    }
+  )
 }
 
 not_text_hint <- function(x, arg) {

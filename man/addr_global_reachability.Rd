@@ -23,6 +23,12 @@ The answer the two vendored registry layers give between them, as \code{TRUE},
 layers say, and says nothing about whether a caller should permit the
 address.
 }
+\details{
+\code{TRUE} doesn't mean that somebody holds the address: \verb{2000::1} answers
+\code{TRUE}, and IANA has not assigned it to anyone. What is assigned is in IANA's
+list of IPv6 global unicast assignments,
+\url{https://www.iana.org/assignments/ipv6-unicast-address-assignments}.
+}
 \section{The two layers, and why both}{
 
 

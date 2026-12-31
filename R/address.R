@@ -135,16 +135,16 @@ raddr_address <- function(w1 = integer(),
     if (left[[3L]]) w3 <- 0L
     if (left[[4L]]) w4 <- 0L
   }
-  w1 <- vec_cast(w1, integer())
-  w2 <- vec_cast(w2, integer())
-  w3 <- vec_cast(w3, integer())
-  w4 <- vec_cast(w4, integer())
-  zone <- vec_cast(zone, character())
+  w1 <- cast_argument(w1, integer(), "w1")
+  w2 <- cast_argument(w2, integer(), "w2")
+  w3 <- cast_argument(w3, integer(), "w3")
+  w4 <- cast_argument(w4, integer(), "w4")
+  zone <- cast_argument(zone, character(), "zone")
 
   if (is.factor(family)) {
     family <- as.character(family)
   }
-  family <- vec_cast(family, character())
+  family <- cast_argument(family, character(), "family")
   unknown <- !is.na(family) & !family %in% addr_families
   if (any(unknown)) {
     abort(
