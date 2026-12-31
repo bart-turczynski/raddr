@@ -51,6 +51,7 @@
 * `integer_to_addr()` and functions that take blocks read a text in time proportional to its length. Errors and printed `addr_parse()` records show the first 200 bytes of a longer text.
 * An address column in a `tibble`, a printed address, and errors that name a class, `output` or `dialect` also show the first 200 bytes of a longer text; `format()` keeps it whole (#58).
 * The readers and `raddr_address()` now escape and shorten class names in conversion errors as they do in other errors (#59).
+* `?addr_global_reachability` says that `TRUE` doesn't mean that somebody holds the address, and where IANA lists what is assigned (#65).
 
 # raddr 0.1.2
 
