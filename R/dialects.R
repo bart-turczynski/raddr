@@ -282,7 +282,9 @@ as_text <- function(x, arg, call, hint = not_text_hint(x, arg)) {
   }
   text <- tryCatch(
     vec_cast(x, character(), x_arg = arg),
-    vctrs_error = function(cnd) abort_not_text(cnd, hint, call)
+    vctrs_error = function(cnd) {
+      abort_not_text(escape_cast_error(cnd, x, arg, "character"), hint, call)
+    }
   )
   # Names kept here would be stored inside the parse record, whose fields then
   # have two types: one with names and one without (#34).
@@ -310,6 +312,59 @@ abort_not_text <- function(cnd, hint, call) {
   cnd$call <- rlang::error_call(call)
   class(cnd) <- c("raddr_error_type", class(cnd))
   rlang::cnd_signal(cnd)
+}
+
+# The error of a cast as raddr shows it. vctrs writes the type of the object
+# into the message as it is: its class, a time zone, or the class inside a list.
+# When escape_text() changes one of these, raddr words the message, and the rest
+# of the condition stays. Any other error is returned as it is, with the
+# session's colors and the words of a class's own cast.
+escape_cast_error <- function(cnd, x, arg, to) {
+  message <- conditionMessage(cnd)
+  if (identical(escape_text(message), message)) {
+    return(cnd)
+  }
+  # A class's own cast can fail on a part of `x`, which vctrs then names.
+  named <- list(x, cnd[["x"]], cnd[["actual"]])
+  if (all(vapply(named, has_plain_type, logical(1L)))) {
+    return(cnd)
+  }
+  cnd$message <- sprintf(
+    "Can't convert `%s` <%s> to <%s>.", arg, escape_text(class(x)[[1L]]), to
+  )
+  # rlang builds the shown text from these, or from the methods of the class.
+  cnd$header <- function(cnd, ...) cnd$message
+  cnd$body <- character()
+  cnd$footer <- character()
+  cnd$parent <- NULL
+  cnd
+}
+
+has_plain_type <- function(x) {
+  shown <- paste(class(x), collapse = "/")
+  # Of a data frame vctrs names the class only, and not the columns.
+  if (!is.data.frame(x)) {
+    type <- tryCatch(vctrs::vec_ptype_full(x), error = function(cnd) NULL)
+    shown <- c(shown, type)
+  }
+  identical(escape_text(shown), shown)
+}
+
+# vec_cast() for a function that shows vctrs' error as its own. The handler runs
+# before the stack is unwound, so that vctrs::allow_lossy_cast() around the
+# caller still finds the restart it needs. An error in the argument itself comes
+# first, and is not the cast's.
+cast_argument <- function(x, to, arg, call = rlang::caller_env()) {
+  force(x)
+  withCallingHandlers(
+    vec_cast(x, to, x_arg = arg, call = call),
+    vctrs_error = function(cnd) {
+      shown <- escape_cast_error(cnd, x, arg, typeof(to))
+      if (!identical(shown, cnd)) {
+        rlang::cnd_signal(shown)
+      }
+    }
+  )
 }
 
 not_text_hint <- function(x, arg) {
