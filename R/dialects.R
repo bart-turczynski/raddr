@@ -393,7 +393,7 @@ decoder_text <- function(x) {
 # the leftmost match of trimws()'s own pattern starts, so the results are equal.
 trim_space <- function(x) {
   x <- sub("^[ \t\r\n]+", "", x, perl = TRUE)
-  sub("(?<![ \t\r\n])[ \t\r\n]+$", "", x, perl = TRUE)
+  sub("(?<![ \t\r\n])[ \t\r\n]+\\z", "", x, perl = TRUE)
 }
 
 # What each dialect is, and how two readings combine, is in R/readers.R.
