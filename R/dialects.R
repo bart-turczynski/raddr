@@ -314,40 +314,75 @@ abort_not_text <- function(cnd, hint, call) {
   rlang::cnd_signal(cnd)
 }
 
-# The error of a cast as raddr shows it. vctrs writes the type of the object
-# into the message as it is: its class, a time zone, or the class inside a list.
-# When escape_text() changes one of these, raddr words the message, and the rest
-# of the condition stays. Any other error is returned as it is, with the
-# session's colors and the words of a class's own cast.
+# Only the type named by the condition counts. A method can cast a part of
+# the argument or give its own message, with its own line breaks and colors.
 escape_cast_error <- function(cnd, x, arg, to) {
-  message <- conditionMessage(cnd)
-  if (identical(escape_text(message), message)) {
+  if (inherits(cnd, "vctrs_error_scalar_type")) {
+    # Here vctrs can show every class, separated by slashes.
+    label <- paste(class(cnd$actual), collapse = "/")
+    change <- cast_label_needs_escape(c(class(cnd$actual), label), cnd$message)
+  } else if (inherits(cnd, "vctrs_error_incompatible_type")) {
+    change <- cast_type_needs_escape(cnd$x, cnd$message) ||
+      cast_type_needs_escape(cnd$y, cnd$message)
+  } else {
     return(cnd)
   }
-  # A class's own cast can fail on a part of `x`, which vctrs then names.
-  named <- list(x, cnd[["x"]], cnd[["actual"]])
-  if (all(vapply(named, has_plain_type, logical(1L)))) {
+  if (!change) {
     return(cnd)
   }
   cnd$message <- sprintf(
     "Can't convert `%s` <%s> to <%s>.", arg, escape_text(class(x)[[1L]]), to
   )
-  # rlang builds the shown text from these, or from the methods of the class.
-  cnd$header <- function(cnd, ...) cnd$message
-  cnd$body <- character()
-  cnd$footer <- character()
-  cnd$parent <- NULL
+  # A lossy cast builds its header and body from the original values. Keep
+  # those values for the restart and use the new message for display only.
+  if (inherits(cnd, "vctrs_error_cast_lossy")) {
+    cnd$header <- cast_error_header
+    cnd$body <- character()
+  }
   cnd
 }
 
-has_plain_type <- function(x) {
-  shown <- paste(class(x), collapse = "/")
-  # Of a data frame vctrs names the class only, and not the columns.
-  if (!is.data.frame(x)) {
-    type <- tryCatch(vctrs::vec_ptype_full(x), error = function(cnd) NULL)
-    shown <- c(shown, type)
+cast_error_header <- function(cnd, ...) {
+  cnd$message
+}
+
+# Look at the parts of the type, without calling any of its methods again.
+# A list_of indents its prototype, so a line break in a name need not appear
+# verbatim. Check the prototype itself, including any data frame columns.
+cast_type_needs_escape <- function(x, message = NULL) {
+  if (inherits(x, "vctrs_list_of") &&
+      (is.null(message) || grepl("list_of<", message, fixed = TRUE))) {
+    return(cast_type_needs_escape(attr(x, "ptype", exact = TRUE)))
   }
-  identical(escape_text(shown), shown)
+  label <- class(x)[[1L]]
+  if (is.null(message) && is.data.frame(x)) {
+    columns <- unclass(x)
+    if (any(vapply(columns, cast_type_needs_escape, logical(1L)))) {
+      return(TRUE)
+    }
+    label <- c(label, names(columns))
+  } else if (inherits(x, "POSIXt")) {
+    label <- c(label, attr(x, "tzone", exact = TRUE))
+  } else if (inherits(x, "difftime")) {
+    label <- c(label, attr(x, "units", exact = TRUE))
+  }
+  cast_label_needs_escape(label, message)
+}
+
+# The condition can carry a method's own message, with no type in it.
+# Match bytes so a name that isn't valid text can still be found.
+cast_label_needs_escape <- function(label, message) {
+  for (part in label) {
+    if (is.na(part) || identical(escape_text(part), part)) {
+      next
+    }
+    if (is.null(message) ||
+        grepl(part, message, fixed = TRUE, useBytes = TRUE) ||
+        grepl(enc2utf8(part), message, fixed = TRUE, useBytes = TRUE)) {
+      return(TRUE)
+    }
+  }
+  FALSE
 }
 
 # vec_cast() for a function that shows vctrs' error as its own. The handler runs

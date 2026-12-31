@@ -43,19 +43,6 @@ expect_prints_escaped <- function() {
   }
 }
 
-# Every function that reads one dialect.
-text_readers <- function() {
-  names <- c(
-    "addr_strict", "addr_whatwg", "addr_pton", "addr_aton",
-    "addr_getaddrinfo", "addr_curl",
-    outer(
-      c("addr_pton", "addr_aton", "addr_getaddrinfo", "addr_curl"),
-      c("glibc", "musl"), paste, sep = "_"
-    )
-  )
-  mget(names, envir = asNamespace("raddr"))
-}
-
 # A class as every function that casts an argument shows it.
 expect_cast_errors_escaped <- function(text, shown) {
   classed <- structure(1, class = text)
@@ -73,7 +60,7 @@ expect_cast_errors_escaped <- function(text, shown) {
     function() raddr_address(0L, family = classed),
     function() raddr_address(0L, family = "v6", zone = classed)
   )
-  for (reader in text_readers()) {
+  for (reader in lapply(all_dialects, dialect_fn)) {
     calls <- c(calls, local({
       read <- reader
       function() read(classed)
@@ -345,9 +332,13 @@ list_with <- function(name) {
 }
 
 test_that("a cast's error escapes all of the type, and keeps its classes", {
+  frame <- data.frame(a = 1)
+  names(frame) <- "a\nb"
   # The last one: vctrs lists every class of an object that is no vector.
   objects <- list(
     time_in("a\033b"), time_in("a\nb"), list_with("a\033b"), list_with("a\nb"),
+    vctrs::new_list_of(list(), frame),
+    vctrs::new_list_of(list(), list_with("a\nb")),
     structure(list(), class = c("a", "a\033b"))
   )
   for (x in objects) {
@@ -378,7 +369,7 @@ test_that("a cast's error escapes all of the type, and keeps its classes", {
   )
   expect_identical(conditionCall(error)[[1L]], quote(raddr_address))
   plain <- expect_error(raddr_address(structure(1, class = "a"), family = "v6"))
-  expect_identical(class(error), class(plain))
+  expect_s3_class(error, class(plain), exact = TRUE)
   expect_identical(error$x, classed)
 })
 
@@ -398,8 +389,10 @@ test_that("a cast's error with nothing to escape stays as vctrs words it", {
   words <- function(x, to) {
     conditionMessage(expect_error(vctrs::vec_cast(x, to, x_arg = "x")))
   }
+  frames <- vctrs::new_list_of(list(), data.frame(a = 1, b = 2))
   plain <- list(
-    time_in("UTC"), mean, data.frame(a = 1, b = 2),
+    time_in("UTC"), mean, frames, vctrs::new_list_of(list(), frames),
+    data.frame(a = 1, b = 2),
     structure(list(), class = c("a", "b")),
     structure(1, class = strrep("k", 150)), I(list(1))
   )
@@ -409,7 +402,8 @@ test_that("a cast's error with nothing to escape stays as vctrs words it", {
       message <- conditionMessage(expect_error(addr_strict(x)))
       expect_true(startsWith(message, paste0(words(x, character()), "\n")))
       message <- conditionMessage(expect_error(raddr_address(x, family = "v6")))
-      expect_identical(sub("`w1`", "`x`", message), words(x, integer()))
+      expected <- words(x, integer())
+      expect_identical(sub("`w1`", "`x`", message, fixed = TRUE), expected)
     }
   }
 
@@ -449,13 +443,45 @@ test_that("`allow_lossy_cast()` works around `raddr_address()`", {
   x <- structure(1.5, class = name)
   expect_identical(allow(raddr_address(x, family = "v6")), one)
   expect_identical(allow(raddr_address(x, family = "v6"), x_ptype = x), one)
+  expect_identical(
+    allow(raddr_address(x, family = "v6"), to_ptype = integer()), one
+  )
   error <- expect_error(
     raddr_address(x, family = "v6"), class = "vctrs_error_cast_lossy"
   )
+  expect_error(
+    allow(raddr_address(x, family = "v6"), to_ptype = character()),
+    class = "vctrs_error_cast_lossy"
+  )
+  expect_identical(error$x, x)
+  expect_identical(error$y, integer())
+  expect_identical(error$result, 1L)
+  expect_identical(error$locations, 1L)
   expect_identical(
     conditionMessage(error),
     "Can't convert `w1` <raddr\\033[31mlossy> to <integer>."
   )
+})
+
+test_that("a method's own error keeps its message, call and parent", {
+  name <- "raddr\\method"
+  x <- structure(1, class = name)
+  parent <- simpleError("Reason.")
+  own_cast(name, "integer", function(x, to, ...) {
+    rlang::abort(
+      "Method\nmessage.", class = "vctrs_error", parent = parent,
+      call = quote(my_method(x))
+    )
+  })
+  error <- expect_error(raddr_address(x, family = "v6"), class = "vctrs_error")
+  expect_identical(error$message, "Method\nmessage.")
+  expect_identical(error$parent, parent)
+  expect_identical(conditionCall(error), quote(my_method(x)))
+  own_cast(name, "character", function(x, to, ...) {
+    vctrs::stop_incompatible_cast(x, to, x_arg = "x", to_arg = "",
+                                  message = "Method\nmessage.")
+  })
+  expect_error(addr_strict(x), "^Method\nmessage[.]\n", class = "vctrs_error")
 })
 
 test_that("a calling handler sees one condition, with the text as shown", {
