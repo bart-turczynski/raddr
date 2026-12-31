@@ -144,7 +144,8 @@ integer_digits <- function(x) {
     abort(
       c(
         sprintf(
-          "`x` must be a number or decimal digits, not a <%s>.", class(x)[[1L]]
+          "`x` must be a number or decimal digits, not a <%s>.",
+          escape_text(class(x)[[1L]])
         ),
         i = if (is_raddr_address(x)) {
           "`x` is an address already; `addr_to_integer()` gives its number."

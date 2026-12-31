@@ -61,7 +61,10 @@ expect_messages_escaped <- function() {
       function() addr_status(structure(1, class = text)),
       function() addr_within(one, structure(1, class = text)),
       function() integer_to_addr("1", structure(1, class = text)),
-      function() bytes_to_addr(structure(1, class = text))
+      function() bytes_to_addr(structure(1, class = text)),
+      function() {
+        integer_to_addr(structure(list(), class = c(text, "data.frame")))
+      }
     )
     for (call in calls) {
       message <- conditionMessage(expect_error(call()))
@@ -240,6 +243,19 @@ test_that("a tibble cuts a long zone, and an ordinary one stays", {
   )
 })
 
+test_that("a cut leaves native characters whole outside UTF-8 too", {
+  # Two bytes, of which the second also reads as the inside of a UTF-8 one.
+  with_ctype("ja_JP.SJIS", {
+    char <- rawToChar(as.raw(c(0x82, 0xa0)))
+    whole <- paste0(strrep("a", 198), char)
+    expect_identical(cut_text(paste0(whole, "z")), whole)
+    crossing <- paste0(strrep("a", 199), char)
+    expect_identical(cut_text(crossing), strrep("a", 199))
+    invalid <- paste0(rawToChar(as.raw(c(0x82, 0x20))), strrep("a", 200))
+    expect_identical(nchar(cut_text(invalid), "bytes"), 200L)
+  })
+})
+
 test_that("errors cut a long class name, output and dialect", {
   one <- addr_strict("::1")
   text <- strrep("a", 300)
@@ -256,6 +272,18 @@ test_that("errors cut a long class name, output and dialect", {
   for (call in calls) {
     message <- conditionMessage(expect_error(call()))
     expect_match(message, "[^a]a{200}[.]{3}")
+  }
+
+  # Not a plain text, so only its class is shown.
+  others <- list(factor(text), c(x = text), stats::setNames("a", text),
+                 list(text))
+  shown <- c("factor", "character", "character", "list")
+  for (i in seq_along(others)) {
+    expect_error(
+      addr_reading(addr_parse("::1"), others[[i]]),
+      sprintf("Got: a <%s>.", shown[[i]]),
+      fixed = TRUE, class = "raddr_error_dialect"
+    )
   }
 })
 
@@ -274,6 +302,7 @@ test_that("a long text is shown in time in line with its length", {
   expect_lt(cpu(expect_error(addr_zone(classed))), 5)
   expect_lt(cpu(expect_error(addr_to_integer(one, output = long))), 5)
   expect_lt(cpu(expect_error(addr_reading(parsed, long))), 5)
+  expect_lt(cpu(expect_error(addr_reading(parsed, factor(long)))), 5)
   skip_without_pillar()
   expect_lt(cpu(pillar::format_glimpse(address)), 5)
   expect_lt(cpu(pillar::pillar_shaft(address)), 5)

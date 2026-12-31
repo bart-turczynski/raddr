@@ -496,9 +496,6 @@ escape_text <- function(x, quote = "", na.encode = TRUE) {
 
 # For text that something else escapes, as print() and deparse() do.
 shorten_text <- function(x) {
-  if (!is.character(x)) {
-    return(x)
-  }
   long <- is_long_text(x)
   x[long] <- paste0(cut_text(x[long]), "...")
   x
@@ -520,7 +517,11 @@ cut_one_text <- function(s) {
   bytes <- charToRaw(s)
   end <- shown_max_bytes
   if (!Encoding(s) %in% c("latin1", "bytes")) {
-    end <- whole_characters_end(bytes, end)
+    end <- if (Encoding(s) == "unknown" && is_other_multibyte()) {
+      whole_native_end(bytes, end)
+    } else {
+      whole_characters_end(bytes, end)
+    }
   }
   out <- rawToChar(bytes[seq_len(end)])
   Encoding(out) <- Encoding(s)
@@ -541,6 +542,21 @@ whole_characters_end <- function(bytes, end) {
   start <- start[[1L]]
   size <- 1L + sum(bytes[start] >= as.raw(c(0xc0, 0xe0, 0xf0)))
   if (start + size - 1L > end) start - 1L else end
+}
+
+# A session in Shift-JIS, EUC-JP, GBK and the like. Only R can tell there where
+# an unmarked character ends: the longest valid start is the one to show.
+is_other_multibyte <- function() {
+  l10n_info()[["MBCS"]] && !l10n_info()[["UTF-8"]]
+}
+
+whole_native_end <- function(bytes, end) {
+  for (at in end - 0:3) {
+    if (validEnc(rawToChar(bytes[seq_len(at)]))) {
+      return(at)
+    }
+  }
+  end
 }
 
 # The canonical rendering lives in R/format.R.

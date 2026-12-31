@@ -418,6 +418,20 @@ readings_agree <- function(readings, accepts, n) {
 
 # --- Accessors ---------------------------------------------------------------
 
+# What was given instead of a dialect, as R code. A long text in anything but a
+# plain character vector is not shown at all.
+describe_dialect <- function(dialect) {
+  if (is.character(dialect) && is.null(attributes(dialect))) {
+    dialect <- shorten_text(dialect)
+  } else {
+    texts <- unlist(list(dialect, attributes(dialect)), use.names = FALSE)
+    if (any(is_long_text(texts))) {
+      return(sprintf("a <%s>", escape_text(class(dialect)[[1L]])))
+    }
+  }
+  deparse(dialect)[[1L]]
+}
+
 check_dialect <- function(dialect) {
   if (!is_string(dialect) || !dialect %in% raddr_dialects) {
     abort(
@@ -426,7 +440,7 @@ check_dialect <- function(dialect) {
           "`dialect` must be one of %s.",
           paste0("\"", raddr_dialects, "\"", collapse = ", ")
         ),
-        x = sprintf("Got: %s.", deparse(shorten_text(dialect))[[1L]])
+        x = sprintf("Got: %s.", describe_dialect(dialect))
       ),
       class = "raddr_error_dialect"
     )
