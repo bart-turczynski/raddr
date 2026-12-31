@@ -479,8 +479,31 @@ mtfrm.raddr_address <- function(x) {
 # before raddr writes it with cat() or puts it in a message. Written raw, its
 # control characters would reach the terminal (#27). Only what is shown is
 # escaped: format() and as.character() return the zone as written.
+#
+# A long text is cut before it is escaped, and "..." after the closing quotation
+# mark says so. No address or block comes near the limit.
 quote_text <- function(x) {
-  encodeString(x, quote = "\"")
+  long <- is.character(x) & !is.na(x) & nchar(x, "bytes") > quote_max_bytes
+  x[long] <- vapply(x[long], cut_text, character(1L), USE.NAMES = FALSE)
+  paste0(encodeString(x, quote = "\""), ifelse(long, "...", ""))
+}
+
+quote_max_bytes <- 200L
+
+# The first `quote_max_bytes` bytes of a longer text, less the start of a UTF-8
+# character that ends after them.
+cut_text <- function(s) {
+  bytes <- charToRaw(s)
+  end <- quote_max_bytes
+  if (validUTF8(s)) {
+    inside <- bytes >= as.raw(0x80) & bytes < as.raw(0xc0)
+    while (inside[[end + 1L]]) {
+      end <- end - 1L
+    }
+  }
+  out <- rawToChar(bytes[seq_len(end)])
+  Encoding(out) <- Encoding(s)
+  out
 }
 
 # The canonical rendering lives in R/format.R.
