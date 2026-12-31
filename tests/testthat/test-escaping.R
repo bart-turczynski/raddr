@@ -276,8 +276,9 @@ test_that("errors cut a long class name, output and dialect", {
 
   # Not a plain text, so only its class is shown.
   others <- list(factor(text), c(x = text), stats::setNames("a", text),
-                 list(text))
-  shown <- c("factor", "character", "character", "list")
+                 list(text), list(text, mean),
+                 structure(text, foo = mean))
+  shown <- c("factor", "character", "character", "list", "list", "character")
   for (i in seq_along(others)) {
     expect_error(
       addr_reading(addr_parse("::1"), others[[i]]),

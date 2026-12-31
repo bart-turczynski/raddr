@@ -424,8 +424,11 @@ describe_dialect <- function(dialect) {
   if (is.character(dialect) && is.null(attributes(dialect))) {
     dialect <- shorten_text(dialect)
   } else {
-    texts <- unlist(list(dialect, attributes(dialect)), use.names = FALSE)
-    if (any(is_long_text(texts))) {
+    parts <- c(
+      list(dialect), if (is.list(dialect)) unclass(dialect), attributes(dialect)
+    )
+    has_long <- function(part) is.character(part) && any(is_long_text(part))
+    if (any(vapply(parts, has_long, logical(1L)))) {
       return(sprintf("a <%s>", escape_text(class(dialect)[[1L]])))
     }
   }
